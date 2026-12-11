@@ -1,8 +1,9 @@
 [gd_scene load_steps=2 format=3]
 
-[ext_resource type="Script" path="res://scripts/Game.cs"]
+[ext_resource type="Script" id="1_game" path="res://scripts/Game.cs"]
 
 [node name="Game" type="Node3D"]
+script = ExtResource("1_game")
 
 [node name="Camera3D" type="Camera3D" parent="."]
 transform = Transform3D(0.707107, 0, -0.707107, 0, 1, 0, 0.707107, 0, 0.707107, 0, 10, 10)

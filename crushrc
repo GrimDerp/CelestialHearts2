@@ -25,13 +25,16 @@ option request-timeout 0
 	model large ollama/final-friday-VI:latest
 	model small ollama/fantastic-friday:latest
 
-	# 4. MCP server 1 (port 8000)
-	mcp add my-mcp --type http --url "http://localhost:8000/mcp" --timeout 0
+	# 4. MCP server 1 - RAG read/search (port 8000)
+	mcp add my-mcp --type sse --url "http://localhost:8000/sse" --timeout 0
 
-	# 5. MCP server 2 - write server (port 8001)
-	mcp add write-mcp --type http --url "http://localhost:8001/mcp" --timeout 0
+	# 5. MCP server 2 - web browse / search (port 8001, Playwright)
+	mcp add browser-mcp --type sse --url "http://localhost:8001/sse" --timeout 0
 
-	# 6.Conditional Godot AI MCP bridge (auto-activates only in Godot project folders)
+	# 6. MCP server 3 - journal write (port 8003)
+	mcp add write-mcp --type sse --url "http://localhost:8003/sse" --timeout 0
+
+	# 7.Conditional Godot AI MCP bridge (auto-activates only in Godot project folders)
 	if [ -f "project.godot" ]; then
 	  GODOT_PORT="${GODOT_PORT:-8002}"
 	  GODOT_WS_PORT="${GODOT_WS_PORT:-9500}"

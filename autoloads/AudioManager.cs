@@ -50,9 +50,13 @@ public partial class AudioManager : Node
 		string[] buses = { BusMusic, BusSfx, BusUi };
 		foreach (string bus in buses)
 		{
-			if (AudioServer.GetBusIndex(bus) < 0)
+			int index = AudioServer.GetBusIndex(bus);
+			if (index < 0)
+			{
 				AudioServer.AddBus();
-			AudioServer.SetBusName(AudioServer.GetBusIndex(bus), bus);
+				index = AudioServer.BusCount - 1;
+				AudioServer.SetBusName(index, bus);
+			}
 		}
 	}
 }

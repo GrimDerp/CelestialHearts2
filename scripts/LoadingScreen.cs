@@ -1,4 +1,5 @@
 using Godot;
+using CelestialHearts2.Systems.Tracery;
 
 public partial class LoadingScreen : Control
 {
@@ -11,6 +12,7 @@ public partial class LoadingScreen : Control
 	};
 
 	private Label _statusLabel;
+	private string[] _activeLines;
 	private ProgressBar _progressBar;
 	private Tween _progressTween;
 
@@ -25,6 +27,8 @@ public partial class LoadingScreen : Control
 		_statusLabel = GetNode<Label>("CenterBox/VBox/StatusLabel");
 		_progressBar = GetNode<ProgressBar>("CenterBox/VBox/ProgressBar");
 		_statusLabel.Text = "";
+
+		_activeLines = GenerateIntroLines();
 
 		AudioManager.Instance.PlayMenuMusic();
 
@@ -54,16 +58,22 @@ public partial class LoadingScreen : Control
 			Skip();
 	}
 
+	private string[] GenerateIntroLines()
+	{
+		var lines = TracerySimulator.Resolve(BuiltInScripts.LoadingIntro(), (int)Godot.Time.GetTicksMsec());
+		return lines.Count > 0 ? lines.ToArray() : IntroLines;
+	}
+
 	private void TypeNextChar()
 	{
-		string line = IntroLines[_lineIndex];
+		string line = _activeLines[_lineIndex];
 		_charCount = Mathf.Min(_charCount + 1, line.Length);
 		_statusLabel.Text = line.Substring(0, _charCount);
 		if (_charCount >= line.Length)
 		{
 			_lineIndex++;
 			_charCount = 0;
-			if (_lineIndex >= IntroLines.Length)
+			if (_lineIndex >= _activeLines.Length)
 				_textDone = true;
 		}
 	}
