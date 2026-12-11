@@ -1,0 +1,62 @@
+using Godot;
+
+public partial class MainMenu : Control
+{
+	private Button _newGameButton;
+	private Button _continueButton;
+	private Button _settingsButton;
+	private Button _creditsButton;
+	private Button _quitButton;
+
+	public override void _Ready()
+	{
+		_newGameButton = GetNode<Button>("CenterBox/VBox/NewGameButton");
+		_continueButton = GetNode<Button>("CenterBox/VBox/ContinueButton");
+		_settingsButton = GetNode<Button>("CenterBox/VBox/SettingsButton");
+		_creditsButton = GetNode<Button>("CenterBox/VBox/CreditsButton");
+		_quitButton = GetNode<Button>("CenterBox/VBox/QuitButton");
+
+		_newGameButton.Pressed += OnNewGamePressed;
+		_continueButton.Pressed += OnContinuePressed;
+		_settingsButton.Pressed += OnSettingsPressed;
+		_creditsButton.Pressed += OnCreditsPressed;
+		_quitButton.Pressed += OnQuitPressed;
+
+		UpdateContinueState();
+		_newGameButton.GrabFocus();
+	}
+
+	private void UpdateContinueState()
+	{
+		bool hasSave = SaveManager.Instance.HasSave();
+		_continueButton.Disabled = !hasSave;
+		_continueButton.Text = hasSave ? "Continue" : "Continue (no save)";
+	}
+
+	private void OnNewGamePressed()
+	{
+		SaveManager.Instance.NewGame();
+		SceneManager.Instance.GoTo(SceneManager.GamePath);
+	}
+
+	private void OnContinuePressed()
+	{
+		// Placeholder: load save data once gameplay exists.
+		SceneManager.Instance.GoTo(SceneManager.GamePath);
+	}
+
+	private void OnSettingsPressed()
+	{
+		SceneManager.Instance.GoTo(SceneManager.SettingsMenuPath);
+	}
+
+	private void OnCreditsPressed()
+	{
+		SceneManager.Instance.GoTo(SceneManager.CreditsScreenPath);
+	}
+
+	private void OnQuitPressed()
+	{
+		GetTree().Quit();
+	}
+}

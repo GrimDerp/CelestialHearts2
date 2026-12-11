@@ -1,0 +1,104 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/SettingsMenu.cs"]
+
+[node name="SettingsMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.06, 0.14, 1)
+
+[node name="CenterBox" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="CenterBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="CenterBox/VBox"]
+layout_mode = 2
+text = "Settings"
+horizontal_alignment = 1
+
+[node name="MasterVolumeRow" type="HBoxContainer" parent="CenterBox/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Label" type="Label" parent="CenterBox/VBox/MasterVolumeRow"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+text = "Master Volume"
+
+[node name="Value" type="HSlider" parent="CenterBox/VBox/MasterVolumeRow"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+
+[node name="MusicVolumeRow" type="HBoxContainer" parent="CenterBox/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Label" type="Label" parent="CenterBox/VBox/MusicVolumeRow"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+text = "Music Volume"
+
+[node name="Value" type="HSlider" parent="CenterBox/VBox/MusicVolumeRow"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+
+[node name="SfxVolumeRow" type="HBoxContainer" parent="CenterBox/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Label" type="Label" parent="CenterBox/VBox/SfxVolumeRow"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+text = "SFX Volume"
+
+[node name="Value" type="HSlider" parent="CenterBox/VBox/SfxVolumeRow"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+
+[node name="UiVolumeRow" type="HBoxContainer" parent="CenterBox/VBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="Label" type="Label" parent="CenterBox/VBox/UiVolumeRow"]
+custom_minimum_size = Vector2(200, 0)
+layout_mode = 2
+text = "UI Volume"
+
+[node name="Value" type="HSlider" parent="CenterBox/VBox/UiVolumeRow"]
+custom_minimum_size = Vector2(400, 0)
+layout_mode = 2
+
+[node name="BottomBar" type="MarginContainer" parent="."]
+layout_mode = 1
+anchors_preset = 12
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -96.0
+grow_vertical = 1
+
+[node name="BackButton" type="Button" parent="BottomBar"]
+custom_minimum_size = Vector2(240, 56)
+layout_mode = 2
+size_flags_horizontal = 4
+text = "Back"

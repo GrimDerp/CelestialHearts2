@@ -1,0 +1,62 @@
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://scripts/MainMenu.cs"]
+
+[node name="MainMenu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="Background" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+color = Color(0.04, 0.06, 0.14, 1)
+
+[node name="CenterBox" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+
+[node name="VBox" type="VBoxContainer" parent="CenterBox"]
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TitleLabel" type="Label" parent="CenterBox/VBox"]
+layout_mode = 2
+text = "Celestial Hearts"
+horizontal_alignment = 1
+
+[node name="NewGameButton" type="Button" parent="CenterBox/VBox"]
+custom_minimum_size = Vector2(320, 56)
+layout_mode = 2
+text = "New Game"
+
+[node name="ContinueButton" type="Button" parent="CenterBox/VBox"]
+custom_minimum_size = Vector2(320, 56)
+layout_mode = 2
+text = "Continue"
+
+[node name="SettingsButton" type="Button" parent="CenterBox/VBox"]
+custom_minimum_size = Vector2(320, 56)
+layout_mode = 2
+text = "Settings"
+
+[node name="CreditsButton" type="Button" parent="CenterBox/VBox"]
+custom_minimum_size = Vector2(320, 56)
+layout_mode = 2
+text = "Credits"
+
+[node name="QuitButton" type="Button" parent="CenterBox/VBox"]
+custom_minimum_size = Vector2(320, 56)
+layout_mode = 2
+text = "Quit"

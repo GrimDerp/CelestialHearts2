@@ -1,0 +1,77 @@
+using Godot;
+using System.Collections.Generic;
+
+public partial class SceneManager : Node
+{
+	public const string LoadingScreenPath = "res://scenes/LoadingScreen.tscn";
+	public const string MainMenuPath = "res://scenes/MainMenu.tscn";
+	public const string GamePath = "res://scenes/Game.tscn";
+	public const string SettingsMenuPath = "res://scenes/SettingsMenu.tscn";
+	public const string CreditsScreenPath = "res://scenes/CreditsScreen.tscn";
+
+	private static SceneManager _instance;
+	private readonly List<string> _history = new();
+	private CanvasLayer _overlayLayer;
+	private ColorRect _overlay;
+
+	public static SceneManager Instance => _instance ?? (Engine.GetMainLoop() as SceneTree).Root.GetNode<SceneManager>("SceneManager");
+
+	public override void _Ready()
+	{
+		_instance = this;
+
+		_overlayLayer = new CanvasLayer { Name = "SceneTransitionOverlay" };
+		_overlay = new ColorRect
+		{
+			Name = "FadeRect",
+			Color = new Color(0, 0, 0, 1),
+			MouseFilter = Control.MouseFilterEnum.Ignore,
+			Visible = false
+		};
+		AddChild(_overlayLayer);
+		_overlayLayer.AddChild(_overlay);
+	}
+
+	public void GoTo(string scenePath)
+	{
+		GoTo(scenePath, 0.35f);
+	}
+
+	public void GoTo(string scenePath, float fadeSeconds)
+	{
+		string current = GetTree().CurrentScene?.SceneFilePath ?? "";
+		if (!string.IsNullOrEmpty(current))
+			_history.Add(current);
+
+		FadeOut(fadeSeconds, () =>
+		{
+			GetTree().ChangeSceneToFile(scenePath);
+			FadeIn(fadeSeconds);
+		});
+	}
+
+	public void GoBack()
+	{
+		if (_history.Count > 0)
+		{
+			string previous = _history[_history.Count - 1];
+			_history.RemoveAt(_history.Count - 1);
+			GoTo(previous);
+		}
+	}
+
+	private void FadeOut(float seconds, System.Action onDone)
+	{
+		_overlay.Visible = true;
+		Tween tween = CreateTween();
+		tween.TweenProperty(_overlay, "color:a", 1f, seconds).SetTrans(Tween.TransitionType.Sine);
+		tween.Chain().TweenCallback(Callable.From(onDone));
+	}
+
+	private void FadeIn(float seconds)
+	{
+		Tween tween = CreateTween();
+		tween.TweenProperty(_overlay, "color:a", 0f, seconds).SetTrans(Tween.TransitionType.Sine);
+		tween.Chain().TweenCallback(Callable.From(() => _overlay.Visible = false));
+	}
+}
