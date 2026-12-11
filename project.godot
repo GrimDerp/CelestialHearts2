@@ -21,6 +21,8 @@ SettingsManager="*uid://cpacai4j4iac3"
 SaveManager="*uid://kv16wsdq46hs"
 SceneManager="*uid://csh4i3gqeqaqp"
 AudioManager="*uid://bjy30w76h31r5"
+StarLight="*uid://cmlswhs2jh7n8"
+Constellation="*uid://21ikqn0f3r22"
 _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 
 [display]
