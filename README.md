@@ -11,7 +11,7 @@ A modern take on a SNES-era JRPG in Godot 4.7 (C#/.NET) with dynamic character, 
 dotnet build
 
 # run headless smoke test (N frames)
-python C:/Users/admin/.claude/skills/godot-core/scripts/run_godot.py smoke --frames 180
+python /.../.claude/skills/godot-core/scripts/run_godot.py smoke --frames 180
 ```
 
 Or open the project in Godot 4.7 (.NET build) and press F5. Main scene: `scenes/LoadingScreen.tscn` → MainMenu → Game.
