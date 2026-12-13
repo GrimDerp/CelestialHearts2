@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using CelestialHearts2.Systems.AetherWeave;
+using CelestialHearts2.Systems.Tracery;
 using CelestialHearts2.Systems.Zones;
 
 namespace CelestialHearts2.Autoloads;
@@ -48,7 +49,9 @@ public partial class ZoneManager : Node3D
 	/// </summary>
 	public Zone GetStartingPlanetZone()
 	{
-		return new Zone("origin_planet", "Home World", WorldSeed, 0, 0, 0)
+		// Same Derive chain as GenerateNextZone — origin is just zone 0 with a better name.
+		int seed = TracerySeedRegistry.Derive(WorldSeed, "zone:origin_planet");
+		return new Zone("origin_planet", "Home World", seed, 0, 0, 0)
 		{
 			PrimaryTag = new NarrativeTag(
 				"home_tag", "The Origin", "The cradle of existence.", "TerraNova", "terranova")
@@ -62,7 +65,8 @@ public partial class ZoneManager : Node3D
 	{
 		// Simplified logic: In full implementation, this would use Tracery storyGrowth 
 		// to determine the next zone's name and unique properties.
-		int newSeed = (CurrentZone.Seed + WorldSeed) % 1000;
+		// Derive the next zone's seed from Tracery — stable and well-spread, no modulo roulette.
+		int newSeed = TracerySeedRegistry.Derive(WorldSeed, "zone:" + _allZones.Count);
 		var newZone = new Zone(
 			$"zone_{_allZones.Count}", 
 			$"New {kind} Region", 

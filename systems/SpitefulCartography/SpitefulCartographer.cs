@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot.Collections;
 using CelestialHearts2.Autoloads;
 using CelestialHearts2.Systems.AetherWeave;
+using CelestialHearts2.Systems.Tracery;
 
 namespace CelestialHearts2.Systems.SpitefulCartography;
 
@@ -24,6 +25,7 @@ public partial class SpitefulCartographer : Node3D
 
     private readonly List<ChunkPair> _pool = new();
     private readonly System.Collections.Generic.Dictionary<Vector2I, ChunkPair> _activeChunks = new();
+    private int _zoneSeed;
 
     public override void _Ready()
     {
@@ -34,9 +36,16 @@ public partial class SpitefulCartographer : Node3D
             return;
         }
 
+        // Palette seed derives from world seed + zone id (not zone.Seed), so the look
+        // stays in lockstep with dialogue/quest seeds even if the terrain re-rolls.
+        _zoneSeed = TracerySeedRegistry.Derive(ZoneManager.Instance.WorldSeed, "palette:" + zone.Id);
+
         // Stub-first: forge one chunk synchronously at the origin.
         // Worker-thread offload lands with the intro flight system.
-        var data = LithoForgeBasalt.Forge(zone.Seed, ChunkGridSize, ChunkCellSize, padRadius: 12f);
+        // Terrain noise rides the same Tracery chain as the palette — hills and hues
+        // are born from one seed, so a zone always looks like it sounds.
+        int terrainSeed = TracerySeedRegistry.Derive(ZoneManager.Instance.WorldSeed, "terrain:" + zone.Id);
+        var data = LithoForgeBasalt.Forge(terrainSeed, ChunkGridSize, ChunkCellSize, padRadius: 12f);
         SpawnChunk(Vector2I.Zero, data);
     }
 
@@ -68,16 +77,14 @@ public partial class SpitefulCartographer : Node3D
         arrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
 
         pair.Mesh.Mesh = arrayMesh;
-        pair.Mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial();
+        pair.Mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(_zoneSeed);
         pair.Mesh.Position = new Vector3(cell.X * ChunkGridSize * ChunkCellSize, 0, cell.Y * ChunkGridSize * ChunkCellSize);
         pair.Shape.Shape = data.CollisionShape;
         // Forge pre-scales map heights by 1/cellSize; scale the body to match.
         pair.Body.Scale = new Vector3(ChunkCellSize, ChunkCellSize, ChunkCellSize);
         pair.Body.Position = pair.Mesh.Position;
 
-        // Drive biome color from the zone's primary NarrativeTag.
-        var tag = ZoneManager.Instance.CurrentZone?.PrimaryTag;
-        PainterAdeptRydia.ApplyBiomeColor(pair.Mesh, tag);
+        PainterAdeptRydia.ApplyBiomeColor(pair.Mesh, _zoneSeed);
 
         _activeChunks[cell] = pair;
     }

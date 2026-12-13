@@ -1,35 +1,49 @@
 shader_type spatial;
 
-// Per-instance biome color, set via SetInstanceShaderParameter.
-instance uniform vec4 biome_color : source_color = vec4(0.3, 0.5, 0.6, 1.0);
+// Palette texture: 4x4 RGBA (row 0 = grass caps, row 1 = rock/cliff trims,
+// row 2 = accents, row 3 = dark dither variants). Built by PixelPaletteForge.
+uniform sampler2D palette_tex : hint_default_white, filter_nearest, repeat_disable;
 
-uniform float detail_scale = 8.0;
-uniform float detail_strength = 0.35;
+// Per-instance column offset (0..3): same palette table, different starting
+// column per chunk. Variety for free — the GPU does not know we are cheap.
+instance uniform float palette_shift = 0.0;
+
+const float TEXELS_PER_METER = 32.0;
 
 varying vec3 wp;
+varying vec3 wn;
 
 void vertex() {
 	wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	wn = NORMAL;
 }
 
-// Triplanar projection: pick dominant normal axis, project UV along it.
-vec2 triplanar_uv(vec3 n, vec3 p) {
-	vec3 a = abs(n);
-	if (a.x > a.y && a.x > a.z) {
-		return p.yz * detail_scale;
-	} else if (a.y > a.x && a.y > a.z) {
-		return p.xz * detail_scale;
-	}
-	return p.xy * detail_scale;
+// 4x4 Bayer ordered-dither matrix via bit tricks.
+float bayer2(vec2 p) {
+	return mod(p.y + 2.0 * p.x, 4.0);
+}
+
+float bayer4(vec2 p) {
+	p = floor(p);
+	return (bayer2(floor(p / 2.0)) * 4.0 + bayer2(mod(p, 2.0))) / 16.0;
 }
 
 void fragment() {
-	vec2 uv = triplanar_uv(NORMAL, wp);
+	vec3 a = abs(wn);
+	// Normal points up -> grass cap row; normal points sideways -> cliff trim row.
+	float vertical = step(a.y, max(a.x, a.z));
 
-	// Procedural noise detail (no texture assets yet).
-	float n = fract(sin(dot(floor(uv), vec2(12.9898, 78.233))) * 43758.5453);
-	float detail = mix(1.0 - detail_strength, 1.0 + detail_strength, n);
+	float row = vertical;
+	float col = floor(mod(palette_shift, 4.0) + 0.5);
 
-	ALBEDO = biome_color.rgb * detail;
-	EMISSION = biome_color.rgb * detail * 0.25;
+	// Dither between adjacent palette columns at texel scale (CPS1/SNES gradients).
+	// The 4x4 Bayer matrix is the difference between "arcade" and "spreadsheet".
+	vec2 dith = wp * TEXELS_PER_METER / 4.0;
+	float dithered_col = mod(col + step(0.5, bayer4(dith)), 4.0);
+
+	vec2 uv = vec2((dithered_col + 0.5) / 4.0, (row + 0.5) / 4.0);
+	vec3 albedo = textureLod(palette_tex, uv, 0.0).rgb;
+
+	ALBEDO = albedo;
+	EMISSION = albedo * 0.18;
 }
