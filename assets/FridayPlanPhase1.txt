@@ -1,0 +1,228 @@
+Final-Friday-VI
+phase 1 plan:
+
+Thought for 11m15s
+
+ Conversation Summary — CelestialHearts2: Intro Flight Sequence + Zone System (resuming mid-task)
+
+For the resuming assistant: Keep using the `todos` tool every turn so the task list below survives. Item 1 is in_progress; items 2–8 are pending. Do not drop track of these across turns.
+
+--------
+
+## Current State
+
+### The two requests driving this work (both still in scope)
+
+Request A — root/original request (provenance, mostly DONE):
+
+│ "awesome so lets do two things: lets plan out how we're going to get the loading screen and menus to instantiate upon │ launch (currently the game has no build errors but upon launch it's just a blank grey screen.) and let also work on │ connecting tracery to other systems(quest and dialogue engines to start), and a descriptive tag system that, similar to
+│ tracery, talks to lots of other systems - these narrative descriptive tags grant special abilities and cause │ interesting interactions, and can be applied to entities, zones, etc. also for the UI, lets use a dos/terminal │ aesthetic as previously mentioned, with cyan/orange accents, scanlines, chromatic aberration, and flickering │ typography."
+
+• The blank grey screen part of Request A was already fixed in a PRIOR session (3-part change, verified green). Flow now works: LoadingScreen → MainMenu → Game/Settings/Credits. Boss confirmed "the menu is super tight."
+• The rest of Request A (tracery→QuestEngine/DialogueMachine, the tag/NarrativeTags system, DOS/terminal UI) maps to todos #2, #4, #5, #7 below and is not yet built.
+
+Request B — active request (the one we are executing now):
+
+│ "Amazing Work! its looking great, and the menu is super tight! Keep on going, loving this flow/momentum :) i think next
+│ on our to-do, we should plan out how the game will look aesthetically once the use hit game start. i'd like to keep │ current aesthetics in mind, and perhaps the game starts off simulating a flight through outerspace, through a few │ different nebulae and starfields, past some planets, about 15 seconds total, with 3-5 (skippable) splash screens, until
+│ finally the camera, after a 10-15 second simulated free-fall, lands on the surface of a planetZone. (as opposed to │ explorable SpaceZones, we'll likely also need a manager to generate these as the game progresses, but maybe we always │ use the same one to start with, similar to the tracery storyGrowth function that can be applied to entities. should │ zones be a type of entity? that way we could apply NarrativeTags :hmmm: also, some names i thought of, maybe for │ special abilities or systems or both, "LunarFlux, SolarFlux, VoidFLux, AstralFlux, TerraNova, etc"
+
+Decomposed into deliverables (all captured in the todo list):
+
+• Plan first — write the design into `DesignPlan.md`, then stub-first build. (todo #1)
+• Intro flight: on New Game, ~15s space transit (nebulae + starfields, passing planets) with 3–5 skippable splash cards overlaid, then a 10–15s simulated free-fall, landing the camera on the surface of a planetZone. (todo #6)
+• Zone generation manager: generates zones as the game progresses; distinguishes explorable SpaceZones from landed-on planetZones; always uses the SAME deterministic starting zone (Tracery "storyGrowth" pattern per entity). (todo #3)
+• Design question to answer: Should zones be a type of entity? Boss leans yes → so NarrativeTags apply. Answered in plan: yes. (todo #1)
+• NarrativeTags + Flux abilities: `LunarFlux, SolarFlux, VoidFlux, AstralFlux, TerraNova` as ability/system identifiers. (todo #2)
+
+### Progress THIS session (concrete)
+
+1. Created the 8-item todo list via the `todos` tool (see below). Confirmed: 1 in_progress, 7 pending, 0 completed.
+2. Wrote the plan into `DesignPlan.md` — applied 7 edits, all successful ("Applied 7 edits to file"). This completes the core deliverable of todo #1. Details under Files & Changes.
+3. Read and analyzed every file needed for the build (listed below). No new `.cs`/`.tscn`/shader code has been written yet — we are at the end of planning, about to start building (todo #2 onward).
+
+### What remains / immediate next move
+
+• Todo #1's doc work is DONE. The only residual on it is a brief Boss confirmation of three design questions (zones-as- entity = yes?; starting planetZone fixed-seed = yes?; palette cyan/orange canonical?). Given the boss's explicit "keep on going" momentum, this is non-blocking — recommend marking #1 complete and proceeding to build, noting the confirmations for Boss.
+• Then start todo #2 (NarrativeTags) as the first pure-C# build unit.
+
+### Current todo state (track with `todos` tool)
+
+• [in_progress] Plan intro flight sequence + zone system in DesignPlan.md (zones-as-entities, Flux naming) — doc edits applied; mark complete after optional Boss confirm
+• [pending] NarrativeTags system with Flux abilities (Lunar/Solar/Void/Astral/TerraNova), pure C#
+• [pending] Zone-as-entity model + ZoneManager autoload (deterministic starting planetZone)
+• [pending] QuestEngine stub wired to Tracery (pure C#)
+• [pending] DialogueMachine stub wired to Tracery (pure C#)
+• [pending] IntroFlight scene: space transit + splash cards + free-fall landing onto planetZone
+• [pending] DOS/terminal UI: CRT shader (scanlines, chromatic aberration), cyan/orange theme, flicker typography
+• [pending] Green dotnet build + headless smoke after each landing
+
+--------
+
+## Files & Changes
+
+### Modified THIS session
+
+• `DesignPlan.md` — 7 edits applied successfully. This is the plan deliverable for todo #1:
+  1. §5 Buses table (`StarLight` row): added `zone.generated`, `zone.landed` to the predefined topics list.   2. §5 Generators & Managers table: added two rows — `ZoneManager` (deterministic zone entities from a seed, Tracery   storyGrowth pattern; fixed-seed starting planetZone, fresh seeds later; zones are entities; publishes `zone.   generated`/`zone.landed`; autoload after Constellation) and `NarrativeTags` (descriptive tags grant abilities / cause   interactions on any entity incl. zones; pure C# registry apply/query/resolve; initial Flux set: LunarFlux, SolarFlux,   VoidFlux, AstralFlux, TerraNova).
+  3. §7 UI language line: changed "terminal green/amber phosphor" → "terminal cyan/orange phosphor text over near-black"   and added CRT overlay on every surface (scanlines + chromatic aberration + subtle flicker) and flickering typography   on titles.
+  4. §7 Palette line: now "terminal cyan (#00FFFF) primary / orange (#FF8C00) accent on near-black for UI — canonical   per Boss's latest direction (supersedes earlier green/amber)". This resolves the prior green/amber-vs-cyan/orange   discrepancy in favor of cyan/orange.
+  5. §9 Feature List: replaced the two `[ ] TBD` placeholders with a real list — launch flow fix ([x] done), intro   flight sequence (MVP), zone system (MVP), NarrativeTags (MVP), QuestEngine+DialogueMachine stubs (MVP), DOS/terminal   UI pass (MVP).
+  6. §10 M2 milestone definition: appended "QuestEngine / DialogueMachine / ZoneManager / NarrativeTags stubs wired to   Tracery."
+  7. Added a brand-new §12 "Intro Flight & Zone System (planned — Boss to confirm)" with subsections: New Game flow   (`MainMenu → IntroFlight scene → landed planetZone surface (Game)`, time-driven progress 0→1 via `delta`, skippable   like LoadingScreen); a Sequence table (~25–30s total: Space transit ~15s / Free-fall 10–15s / Landing); Zones are   entities (decision: yes); ZoneManager autoload API (`GetStartingPlanetZone()`, `GenerateZone(seed, kind)`, publishes   on StarLight); NarrativeTags + Flux abilities. Also updated the "Last updated" footer to reflect §12 + cyan/orange CRT   canonicalization.
+
+
+### Read/analyzed THIS session (why relevant — all ground truth for the build) 
+
+• `systems/Tracery/StoryNode.cs` (30 lines) — `namespace CelestialHearts2.Systems.Tracery;`, `public sealed class StoryNode`. Members: `string Text = ""`; `List<StoryNode> Children = new()`; `float[] Weights` (optional relative pick- weight per child, must match Children count when set); `static StoryNode FromText(string)`; `AddChild(child, weight=1f)` Pure C#, no Godot.
+• `systems/Tracery/TracerySimulator.cs` (123 lines) — `public sealed class TracerySimulator`, `private const int MaxDepth = 512;`. `static List<string> Resolve(StoryNode root, int seed, IReadOnlyDictionary<string,string>? context=null)` → deterministic per (root, seed); uses `new Random(seed)`. Private `ResolveNode` (appends substituted Text, recurses via `PickBranches`, depth guard), `PickBranches` (single child = linear; else weighted-random pick: `roll = rng.NextSingle() * total`, running-sum select), `SumWeights`/`WeightFor` (default 1f when null or <=0), `Substitute` (replaces `{key}` with context value, leaves unknown keys intact).
+• `systems/Tracery/BuiltInScripts.cs` (39 lines) — `public static class BuiltInScripts`. `LoadingIntro()` builds a 3- slot grid from pools of weighted alternative lines via `BuildGrid(pools)`. `BuildGrid(string[][] pools, int level=0)` is recursive: junction StoryNode; for each line in `pools[level]` create beat `{Text=line}`, attach `BuildGrid(pools, level+1)` as its child, `AddChild(beat)`. This "slot of weighted alternatives" grid is the exact pattern to mirror for zone/quest/dialogue generation.
+• `autoloads/StarLight.cs` (59 lines) — `public partial class StarLight : Node`. Topic consts currently: `TopicSceneChanged="scene.changed"`, `TopicGameState="game.state"`, `TopicSaveLoaded="save.loaded"`, `TopicSaveSaved="save.saved"`, `TopicMusicChanged="music.changed"`, `TopicEntitySpawned="entity.spawned"`, `TopicEntityDespawned="entity.despawned"`. NOTE: I added the zone topics to the DesignPlan DOC only — the CODE still needs `TopicZoneGenerated`/`TopicZoneLanded` consts added (todo #3). `_channels = Dictionary<string, List<Delegate>>`; channel key = `topic + ":" + typeof(T).FullName`; `Subscribe<T>`/`Unsubscribe<T>`/`Publish<T>`; `Instance` falls back to `(Engine.GetMainLoop() as SceneTree).Root.GetNode<StarLight>("StarLight")`.
+• `autoloads/SaveManager.cs` (72 lines) — `public partial class SaveManager : Node`, `private const string SavePath = "user://save.json";`. `HasSave()`; `NewGame()` writes `{version:1, playtime_seconds:0f, created_at}`; `SaveProgress(float)` updates playtime + last_saved_at; `LoadRaw()` validates a `"version"` key exists else returns empty dict; `WriteSave` via `Json.Stringify`. NOTE: does NOT yet persist zone id + seed — must be extended (todo #3) so the deterministic starting planetZone / mid-game zones are reproducible across sessions.
+• `project.godot` (89 lines) — line 14 `run/main_scene="res://scenes/LoadingScreen.tscn"`. `[autoload]` at lines 20–26: SettingsManager, SaveManager, SceneManager, AudioManager, StarLight, Constellation, `_mcp_game_helper` (the last uses `*res://addons/godot_ai/runtime/game_helper.gd`; the others use `*uid://...`). ZoneManager must be inserted after Constellation (line 25). Viewport 1920×1080, stretch `canvas_items`/`expand`; d3d12 driver + gl_compatibility renderer; Jolt physics. Input map: WASD strafe/move, Space jump, E interact, Esc pause.
+• `scripts/LoadingScreen.cs` (103 lines) — `public partial class LoadingScreen : Control`. Exports `LoadDuration=2.5f`, `CharactersPerSecond=45f`, `IntroLines[3]`. Nodes: `_statusLabel`="CenterBox/VBox/StatusLabel",
+`_progressBar`="CenterBox/VBox/ProgressBar". `_Ready()` → GenerateIntroLines + PlayMenuMusic + progress Tween to 100 then CheckComplete. `_Process(delta)` typewriter (accumulate `_charTimer`, `TypeNextChar` per interval until `_textDone`). `_GuiInput`: any key press (not echo) → `Skip()`. `GenerateIntroLines()` = `TracerySimulator. Resolve(BuiltInScripts.LoadingIntro(), (int)Time.GetTicksMsec())` with fallback to `IntroLines`. `Skip()` kills tween, sets bar 100, `Finish()`; `Finish()` guards `_finished`, `GoTo(MainMenuPath)`. This is the model for the skippable splash cards in IntroFlight.
+• `autoloads/SceneManager.cs` (77 lines) — `public partial class SceneManager : Node`. Path consts at lines 6–10: `LoadingScreenPath`, `MainMenuPath`, `GamePath`, `SettingsMenuPath`, `CreditsScreenPath`. Need to add an `IntroFlightPath` const (near line 10). Has `_history` stack, a `CanvasLayer "SceneTransitionOverlay"` + `ColorRect "FadeRect"` (black, mouse-ignore, invisible). `GoTo(path)` → `GoTo(path, 0.35f)`; `GoTo(path, fadeSeconds)` pushes current to history then FadeOut→ChangeSceneToFile→FadeIn. `GoBack()`, `FadeOut(seconds,onDone)`, `FadeIn(seconds)` are Tween-based. The fade machinery is reusable for the intro→landing handoff.
+• `scripts/MainMenu.cs` (62 lines, read prior session / referenced) — `public partial class MainMenu : Control`. Buttons under "CenterBox/VBox/". `OnNewGamePressed()` (lines 36–40): `SaveManager.Instance.NewGame(); SceneManager.Instance. GoTo(SceneManager.GamePath);` — THIS is the hook point to change so New Game routes to IntroFlight instead of straight to Game.
+
+### NOT yet touched but WILL need changes
+
+• New files to create:
+  • `systems/NarrativeTags/` — `NarrativeTag.cs` (id, name, description, effects list) + `NarrativeTagRegistry.cs`   (apply-to-entity, query-tags-by-entity, resolve-abilities-by-tag). Include the five Flux ability defs. Pure C# (`using   System; using System.Collections.Generic;`).
+  • A zone/entity model file (e.g., `systems/Zones/Zone.cs`) — make zones a type of entity so
+  NarrativeTags/CreativeSeed/Tracery attach uniformly.
+  • `autoloads/ZoneManager.cs` plus a matching `.tscn` (see autoload gotcha below) — deterministic zone generation from   a seed via Tracery; fixed-seed starting planetZone.
+  • `scenes/IntroFlight.tscn` + `scripts/IntroFlight.cs` — space-transit camera animation, splash cards, free-fall,   landing onto the planetZone surface.
+  • `res://shaders/crt_effect.gdshader` — scanlines + chromatic aberration (for the DOS/terminal UI todo).
+• Existing files to edit:
+  • `scripts/MainMenu.cs` — `OnNewGamePressed()` → `GoTo(IntroFlightPath)`.
+  • `autoloads/SceneManager.cs` — add `IntroFlightPath` const.
+  • `autoloads/StarLight.cs` — add `TopicZoneGenerated` / `TopicZoneLanded` consts (doc already lists them).   • `autoloads/SaveManager.cs` — persist zone id + generation seed in the save dict.
+  • `project.godot` — register ZoneManager autoload after Constellation (line ~25).
+  • `scenes/Game.tscn` / `scripts/Game.cs` — host (or receive) the landed planetZone surface content.   • `scenes/LoadingScreen.tscn` / `MainMenu.tscn` (+ IntroFlight splash cards, Game HUD) — DOS/terminal restyling:   cyan/orange theme + CRT overlay + flicker.
+
+
+--------
+
+## Technical Context
+
+### Tracery API (shared dependency for QuestEngine + DialogueMachine + zone generation)
+
+• `StoryNode`: `Text`, `Children`, `Weights`, `FromText(text)`, `AddChild(child, weight=1f)`. Pure C#.
+• `TracerySimulator.Resolve(root, seed, context?) → List<string>` — deterministic per (root, seed); weighted-random branch pick; MaxDepth 512; `{key}` substitution from a context dict.
+• `BuiltInScripts.LoadingIntro()` / `BuildGrid(pools, level)` — the "slot of weighted alternatives" grid pattern to reuse for any generated content (zone features, quest beats, dialogue lines).
+
+### The "storyGrowth applied to entities" concept (boss's reference)
+
+Zone generation must work like Tracery growth: a per-entity/zone seed deterministically resolves its content (features, resident entity seeds, narrative beats) via Tracery. Starting planetZone = fixed constant seed → always identical; later zones = fresh seeds as the game progresses. This is the core pattern for `ZoneManager`.
+
+### Architecture constraints (DesignPlan.md §2, locked)
+
+• Standalone single-player; C# on Godot 4.7 (.NET mono), target net8.0, root namespace `CelestialHearts2`.
+• Build stays green (`dotnet build`) and playable at all times (verify with smoke test).
+• Stub-first systems: exist in scene graph/call chain, do nothing harmful, clear TODO boundary.
+• One feature at a time; each lands behind green build + smoke before the next.
+• Don't overthink it — industry-standard patterns; novelty reserved for names/feel.
+• Autoload load order currently: SettingsManager → SaveManager → SceneManager → AudioManager → StarLight → Constellation → _mcp_game_helper. Insert ZoneManager after Constellation.
+• Time/rendering: camera at monitor rate, 24fps paint cadence, deltaTime-based systems (rate-independent). So the flight/free-fall animation must be time-driven (progress 0→1 over N seconds via `delta`), not frame-count driven — this makes it rate-independent and skippable by jumping progress.
+
+### Palette — RESOLVED this session
+whenever you are about to work on the UI/menu/aesthetics/SpitefulCartography/PlanetZone/SpaceZone systems:
+ first check out the new DesignAstheticsNotes.md file in assets
+
+The prior green/amber-vs-cyan/orange discrepancy is settled in the doc: cyan (#00FFFF) primary / orange (#FF8C00) accent on near-black is canonical, per boss's latest direction ("keep current aesthetics in mind", "cyan/orange accents"). Use cyan/orange for all UI restyling.
+
+### Critical gotcha — smoke test JSON can swallow Godot errors
+
+When `run_godot.py smoke` returns `{"ok":false,"rc":1}` with empty `errors`/`stdout_tail`, the real error is lost (wrapper uses a `.CMD` batch file; stderr not captured into parsed messages). Reliable diagnostic = run Godot directly:
+
+  cd "F:/AiStuff/Projects/Shell/CelestialHearts2" && "D:/Godot4cSharp/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2- stable_mono_win64/godot.CMD" --headless --quit-after 30
+
+Use this whenever the smoke JSON is empty-but-failing.
+
+### Gotcha — autoload entries need a scene, and Godot 4 `.tscn` needs `id=` on `[ext_resource]`
+
+Existing autoloads in `project.godot` are referenced by `*uid://...` (they are scenes). A C# Node singleton like ZoneManager therefore needs its own `.tscn` whose root node has the C# script attached, then reference that scene in `[autoload]`. When writing any `.tscn`, follow the corrected Godot 4 format: `[ext_resource type="Script" id="<id>" path="res://.../ZoneManager.cs"]` and `script = ExtResource("<same id>")`. (Prior session fixed all five `.tscn` files for exactly this missing-`id=` + missing-script-attachment bug.) Before writing ZoneManager.tscn, open an existing autoload scene (e.g., StarLight or Constellation) as a template to copy the exact corrected format.
+
+### Commands that worked (exact)
+
+  # Build (green = 0 warnings, 0 errors)
+  cd F:/AiStuff/Projects/Shell/CelestialHearts2 && dotnet build
+
+  # Headless smoke test
+  cd F:/AiStuff/Projects/Shell/CelestialHearts2 && python C:/Users/admin/.claude/skills/godot-core/scripts/run_godot.py smoke --frames 180
+
+  # Direct Godot run — use to see real stderr when smoke JSON is empty
+  cd "F:/AiStuff/Projects/Shell/CelestialHearts2" && "D:/Godot4cSharp/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2- stable_mono_win64/godot.CMD" --headless --quit-after 30
+
+  # Engine version
+  cd F:/AiStuff/Projects/Shell/CelestialHearts2 && python C:/Users/admin/.claude/skills/godot-core/scripts/run_godot.py version
+
+### Environment
+
+• Windows. Godot 4.7.2.stable.mono at `D:\Godot4cSharp\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64\`. Only `godot.CMD` exists (NOT `godot.exe`).
+• GPU: AMD Radeon RX 6800 XT, OpenGL API 3.3.0 Core Profile; driver d3d12, renderer gl_compatibility.
+• csproj uses the standard Godot SDK glob → new `.cs` files compile automatically (no csproj edit needed).
+• Godot C# has NO implicit usings — always add `using System;`, `using System.Collections.Generic;` explicitly in new files.
+
+### MCP port map (confirmed working prior session)
+
+• 8000 = RAG read/search SSE (`my-mcp`) → 200
+• 8001 = Browser/search SSE, Playwright (`browser-mcp`) → 200
+• 8002 = Godot AI MCP (stdio bridge, auto-starts with editor)
+• 8003 = Journal write SSE → `file_storage/journal/` (`write-mcp`) → 200
+
+--------
+
+## Strategy & Approach
+
+### Overall plan (now documented in DesignPlan.md §12; build stub-first after it)
+
+1. Zones ARE a type of entity — cleanest fit, matches boss's intuition; lets NarrativeTags/CreativeSeed/Tracery attach to zones exactly like other entities (no parallel tag/seed system). Model a lightweight taggable-entity base (or make `Zone` an entity subclass).
+2. ZoneManager — autoload that generates zones deterministically from a seed using the Tracery storyGrowth pattern (mirror `BuiltInScripts.BuildGrid`). Starting planetZone = fixed constant seed → always identical; later zones get fresh seeds. Distinguish SpaceZones (explorable) vs planetZones (landed-on). Publish `zone.generated` / `zone.landed` on StarLight. perhaps a subsystem of SpitefulCartography?
+3. IntroFlight scene — new scene between MainMenu and Game. On New Game: route to IntroFlight (change `MainMenu. OnNewGamePressed`). Sequence: ~15s space transit (camera path through nebulae/starfields, passing planets) with 3–5 skippable splash cards overlaid (reuse LoadingScreen typewriter/skip pattern), then a 10–15s simulated free-fall, then land on the planetZone surface and hand off to Game. Any key / skip fast-forwards.
+4. NarrativeTags + Flux abilities — pure C# library in `systems/NarrativeTags/`. `NarrativeTag` (id, name, description, effects list) + registry (apply-to-entity, query-by-entity, resolve-abilities-by-tag). Define LunarFlux, SolarFlux, VoidFlux, AstralFlux, TerraNova. Unit-testable in isolation like Tracery.
+5. DOS/terminal UI — cyan primary / orange accent on near-black; `res://shaders/crt_effect.gdshader` (scanlines + chromatic aberration) as full-screen overlay; flicker typography via Tween opacity/position jitter or shader time uniform. Apply to visible surfaces first (LoadingScreen, MainMenu), then IntroFlight splash cards and Game HUD.
+
+### Why this approach
+
+• Plan-first because the boss explicitly said "plan out how the game will look" — design + zones-as-entities decision documented before heavy build, so the stub-first build has a clear target.
+• Zones-as-entities avoids a parallel tag/seed system and reuses existing entity + Tracery + NarrativeTags machinery (don't overthink it).
+• Deterministic seed generation keeps the starting zone stable (boss requirement) while enabling varied later zones, exactly like Tracery's (root, seed) determinism.
+• Stub-first + green build/smoke between each landing per locked constraints; pure C# cores for testability.
+
+### Key insights / gotchas discovered
+
+• The intro flight is a new scene in the flow, not a modification of Game.tscn — keep Game.tscn as the "landed" destination and insert IntroFlight before it (cleaner, keeps pause/world code isolated).
+• Splash-card skip should reuse the proven LoadingScreen pattern (any key skips) for consistency.
+• The 24fps paint cadence + deltaTime constraint means flight/free-fall must be time-driven (progress 0→1 over N seconds via `delta`), not frame-count driven — rate-independent and skippable by jumping progress.
+
+### Assumptions (validate with Boss, non-blocking)
+
+• "Plan out" = write the design into DesignPlan.md now (DONE), then proceed to stub-first build in the same momentum pass (boss said "keep on going").
+• Zones-as-entity is the recommended answer; confirm.
+• Starting planetZone uses a fixed seed constant; later zones get fresh seeds.
+• Flux names are ability/system identifiers for NarrativeTags; exact effect semantics are stub-level for now (define concretely as we implement).
+
+### Blockers / risks
+
+• No hard blockers.
+• Scope risk: "grants special abilities and cause interesting interactions" is broad — keep Flux effects stub-level (data descriptor + query API) until concrete gameplay lands.
+• Intro flight visuals (nebulae, planets, free-fall) won't render meaningfully in headless smoke test — expect visual- only verification by Boss via F5 in-editor; smoke test only confirms no script errors and the scene loads/transitions.
+
+--------
+
+## Exact Next Steps
+
+1. summaries need to be smaller; don't overthink things too much (exception for code logic of course) - your first thought is often correct, we can always fix it next pass if not. save tokens ;)
+2. done, but worth a quick double-check: Build `systems/NarrativeTags/`, re-named 'AetherWeave' (todo #2): create AetherWeaveTag (renamed ot`NarrativeTag.cs`) + `NarrativeTagRegistry.cs`, pure C# (`using System; using System.Collections.Generic;`), with the five Flux ability defs (LunarFlux, SolarFlux, VoidFlux, AstralFlux TerraNova). Registry API: apply-to-entity, query-tags-by-entity, resolve-abilities-by-tag. Unit-testable, no Godot types
+3. re-Build zone model SpitefulCartography (replacing/absorbing ZoneManager) autoload (todo #3): entity-base so zones are entities; `Zone` model (id, seed, kind Space/planet, name, features, resident seeds, narrative beats) resolved deterministically from seed via Tracery. `ZoneManager` with `GetStartingPlanetZone()` (fixed constant seed, cached per save) and `GenerateZone(seed, kind)`; publishes `zone.generated`/`zone.landed`. First open an existing autoload `.tscn` (StarLight/Constellation) as a template, then create `autoloads/ZoneManager.cs` + `autoloads/ZoneManager.tscn` (Godot 4 format: `[ext_resource type="Script" id="<id>" ...]`, `script = ExtResource("<id>")`). Register in `project.godot` after Constellation (line ~25). Add `TopicZoneGenerated`/`TopicZoneLanded` consts to `StarLight.cs`. Extend `SaveManager.NewGame()`/save dict to persist zone id + seed.
+4. Wire QuestEngine (todo #4): create `systems/QuestEngine/QuestEngine.cs`, pure C#, `Generate(int seed, string zoneId)` builds a Tracery StoryNode tree (mirror `BuiltInScripts.BuildGrid`) and returns `TracerySimulator.Resolve(root, seed, context)`.
+5. Wire DialogueMachine (todo #5): same pattern, `systems/DialogueMachine/DialogueMachine.cs`, `Generate(int seed, string npcId)`.
+6. Build IntroFlight scene (todo #6): `scenes/IntroFlight.tscn` + `scripts/IntroFlight.cs`; add `IntroFlightPath` const to `SceneManager.cs` (near line 10); change `MainMenu.OnNewGamePressed()` (lines 36–40) to `GoTo(IntroFlightPath)`; implement time-driven transit → splash cards (skippable, reuse LoadingScreen skip pattern via `_GuiInput` any-key) → free-fall → land on planetZone (instantiate from ZoneManager) → hand off to Game via SceneManager fade.
+7. Apply DOS/terminal UI (todo #7): create `res://shaders/crt_effect.gdshader` (scanlines + chromatic aberration); add full-screen overlay to LoadingScreen/MainMenu (+ IntroFlight splash cards, Game HUD); set cyan ~#00FFFF primary / orange ~#FF8C00 accent / near-black bg theme; add flicker (Tween opacity jitter in `_Process` or shader time uniform).
+8. After each major landing (todo #8): `cd F:/AiStuff/Projects/Shell/CelestialHearts2 && dotnet build` (must be green) → `python C:/Users/admin/.claude/skills/godot-core/scripts/run_godot.py smoke --frames 180` (no script errors). If smoke JSON is empty-but-failing, run Godot directly via `godot.CMD --headless --quit-after N` to see real stderr.
+9. Ask Boss for visual confirmation (F5 in-editor) once the intro flight + UI aesthetic land — headless can't show shaders/flicker/camera animation.
+10. Keep the `todos` tool updated as each item completes; do not lose track of the 8-item list across turns
+
+

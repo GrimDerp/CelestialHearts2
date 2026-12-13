@@ -1,0 +1,337 @@
+"@echo": executable file not found in $PATH
+Godot Engine v4.7.2.stable.mono.official.ed1daf0bf - https://godotengine.org
+OpenGL API 3.3.0 Core Profile Context 26.11.2.261112 - Compatibility - Using Device: ATI Technologies Inc. - AMD Radeon RX 6800 XT
+
+[godot_ai game_helper] registered mcp capture (debugger active=false, logger=true)
+[Audio] Menu music requested (placeholder - no asset)
+ERROR: Bones array must be a PackedInt32Array.
+   at: mesh_create_surface_data_from_arrays (servers/rendering/rendering_server.cpp:1230)
+   C# backtrace (most recent call first):
+       [0] void Godot.NativeCalls.godot_icall_5_206(nint, nint, int, Godot.NativeInterop.godot_array, Godot.NativeInterop.godot_array, Godot.NativeInterop.godot_dictionary, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:1826)
+       [1] void Godot.ArrayMesh.AddSurfaceFromArrays(Godot.Mesh+PrimitiveType, Godot.Collections.Array, Godot.Collections.Array`1[Godot.Collections.Array], Godot.Collections.Dictionary, Godot.Mesh+ArrayFormat) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/ArrayMesh.cs:226)
+       [2] void CelestialHearts2.Systems.SpitefulCartography.SpitefulCartographer.SpawnChunk(Godot.Vector2I, CelestialHearts2.Systems.SpitefulCartography.LithoForgeBasalt+ChunkData) (F:\AiStuff\Projects\Shell\CelestialHearts2\systems\SpitefulCartography\SpitefulCartographer.cs:76)
+       [3] void CelestialHearts2.Systems.SpitefulCartography.SpitefulCartographer._Ready() (F:\AiStuff\Projects\Shell\CelestialHearts2\systems\SpitefulCartography\SpitefulCartographer.cs:40)
+       [4] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [5] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [6] bool CelestialHearts2.Systems.SpitefulCartography.SpitefulCartographer.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (F:\AiStuff\Projects\Shell\CelestialHearts2\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\CelestialHearts2.Systems.SpitefulCartography.SpitefulCartographer_ScriptMethods.generated.cs:60)
+       [7] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+       [8] void Godot.NativeInterop.NativeFuncs.godotsharp_method_bind_ptrcall(nint, nint, System.Void**, System.Void*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Godot.SourceGenerators.Internal/Godot.SourceGenerators.Internal.UnmanagedCallbacksGenerator/Godot.NativeInterop.NativeFuncs.generated.cs:380)
+       [9] void Godot.NativeCalls.godot_icall_3_912(nint, nint, nint, Godot.NativeInterop.godot_bool, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:8061)
+       [10] void Godot.Node.AddChild(Godot.Node, bool, Godot.Node+InternalMode) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:848)
+       [11] void Game._Ready() (F:\AiStuff\Projects\Shell\CelestialHearts2\scripts\Game.cs:22)
+       [12] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [13] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [14] bool Game.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (F:\AiStuff\Projects\Shell\CelestialHearts2\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\Game_ScriptMethods.generated.cs:188)
+       [15] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+ERROR: Condition "err != OK" is true.
+   at: add_surface_from_arrays (scene/resources/mesh.cpp:1827)
+   C# backtrace (most recent call first):
+       [0] void Godot.NativeCalls.godot_icall_5_206(nint, nint, int, Godot.NativeInterop.godot_array, Godot.NativeInterop.godot_array, Godot.NativeInterop.godot_dictionary, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:1826)
+       [1] void Godot.ArrayMesh.AddSurfaceFromArrays(Godot.Mesh+PrimitiveType, Godot.Collections.Array, Godot.Collections.Array`1[Godot.Collections.Array], Godot.Collections.Dictionary, Godot.Mesh+ArrayFormat) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/ArrayMesh.cs:226)
+       [2] void CelestialHearts2.Systems.SpitefulCartography.SpitefulCartographer.SpawnChunk(Godot.Vector2I, CelestialHearts2.Systems.SpitefulCartography.LithoForgeBasalt+ChunkData) (F:\AiStuff\Projects\Shell\CelestialHearts2\systems\SpitefulCartography\SpitefulCartographer.cs:76)
+       [3] void CelestialHearts2.Systems.SpitefulCartography.SpitefulCartographer._Ready() (F:\AiStuff\Projects\Shell\CelestialHearts2\systems\SpitefulCartography\SpitefulCartographer.cs:40)
+       [4] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [5] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [6] bool CelestialHearts2.Systems.SpitefulCartography.SpitefulCartographer.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (F:\AiStuff\Projects\Shell\CelestialHearts2\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\CelestialHearts2.Systems.SpitefulCartography.SpitefulCartographer_ScriptMethods.generated.cs:60)
+       [7] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+       [8] void Godot.NativeInterop.NativeFuncs.godotsharp_method_bind_ptrcall(nint, nint, System.Void**, System.Void*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Godot.SourceGenerators.Internal/Godot.SourceGenerators.Internal.UnmanagedCallbacksGenerator/Godot.NativeInterop.NativeFuncs.generated.cs:380)
+       [9] void Godot.NativeCalls.godot_icall_3_912(nint, nint, nint, Godot.NativeInterop.godot_bool, int) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/NativeCalls.cs:8061)
+       [10] void Godot.Node.AddChild(Godot.Node, bool, Godot.Node+InternalMode) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:848)
+       [11] void Game._Ready() (F:\AiStuff\Projects\Shell\CelestialHearts2\scripts\Game.cs:22)
+       [12] bool Godot.Node.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node.cs:2660)
+       [13] bool Godot.Node3D.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Node3D.cs:1127)
+       [14] bool Game.InvokeGodotClassMethod(Godot.NativeInterop.godot_string_name&, Godot.NativeInterop.NativeVariantPtrArgs, Godot.NativeInterop.godot_variant&) (F:\AiStuff\Projects\Shell\CelestialHearts2\Godot.SourceGenerators\Godot.SourceGenerators.ScriptMethodsGenerator\Game_ScriptMethods.generated.cs:188)
+       [15] Godot.NativeInterop.godot_bool Godot.Bridge.CSharpInstanceBridge.Call(nint, Godot.NativeInterop.godot_string_name*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant_call_error*, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/Bridge/CSharpInstanceBridge.cs:24)
+[debug] avatarY=-0.10 onFloor=False introDone=False
+[debug] avatarY=-0.21 onFloor=False introDone=False
+[debug] avatarY=-0.25 onFloor=False introDone=False
+[debug] avatarY=-0.29 onFloor=False introDone=False
+[debug] avatarY=-0.37 onFloor=False introDone=False
+[debug] avatarY=-0.47 onFloor=False introDone=False
+[debug] avatarY=-0.57 onFloor=False introDone=False
+[debug] avatarY=-0.69 onFloor=False introDone=False
+[debug] avatarY=-0.75 onFloor=False introDone=False
+[debug] avatarY=-0.88 onFloor=False introDone=False
+[debug] avatarY=-1.03 onFloor=False introDone=False
+[debug] avatarY=-1.18 onFloor=False introDone=False
+[debug] avatarY=-1.27 onFloor=False introDone=False
+[debug] avatarY=-1.44 onFloor=False introDone=False
+[debug] avatarY=-1.62 onFloor=False introDone=False
+[debug] avatarY=-1.81 onFloor=False introDone=False
+[debug] avatarY=-2.02 onFloor=False introDone=False
+[debug] avatarY=-2.23 onFloor=False introDone=False
+[debug] avatarY=-2.34 onFloor=False introDone=False
+[debug] avatarY=-2.58 onFloor=False introDone=False
+[debug] avatarY=-16.02 onFloor=False introDone=False
+[debug] avatarY=-16.32 onFloor=False introDone=False
+[debug] avatarY=-16.92 onFloor=False introDone=False
+[debug] avatarY=-17.23 onFloor=False introDone=False
+[debug] avatarY=-17.84 onFloor=False introDone=False
+[debug] avatarY=-18.16 onFloor=False introDone=False
+[debug] avatarY=-18.79 onFloor=False introDone=False
+[debug] avatarY=-19.44 onFloor=False introDone=False
+[debug] avatarY=-20.09 onFloor=False introDone=False
+[debug] avatarY=-20.76 onFloor=False introDone=False
+[debug] avatarY=-21.10 onFloor=False introDone=False
+[debug] avatarY=-21.78 onFloor=False introDone=False
+[debug] avatarY=-22.47 onFloor=False introDone=False
+[debug] avatarY=-23.18 onFloor=False introDone=False
+[debug] avatarY=-23.90 onFloor=False introDone=False
+[debug] avatarY=4.27 onFloor=False introDone=True
+[debug] avatarY=3.91 onFloor=False introDone=True
+[debug] avatarY=3.16 onFloor=False introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.90 onFloor=True introDone=True
+[debug] avatarY=2.92 onFloor=True introDone=True
+ERROR: System.InvalidCastException: Unable to cast object of type 'Game' to type 'CelestialHearts2.Systems.WorldBoot.ZoneMarker'.
+   at Game.OnMarkerEntered(Node3D body) in F:\AiStuff\Projects\Shell\CelestialHearts2\scripts\Game.cs:line 111
+   at CelestialHearts2.Systems.WorldBoot.ZoneMarker.OnBodyEntered(Node3D body) in F:\AiStuff\Projects\Shell\CelestialHearts2\systems\WorldBoot\ZoneMarker.cs:line 41
+   at Godot.Area3D.BodyEnteredTrampoline(Object delegateObj, NativeVariantPtrArgs args, godot_variant& ret) in /root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Area3D.cs:line 941
+   at Godot.DelegateUtils.InvokeWithVariantArgs(IntPtr delegateGCHandle, Void* trampoline, godot_variant** args, Int32 argc, godot_variant* outRet) in /root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/DelegateUtils.cs:line 86
+   at: void Godot.NativeInterop.ExceptionUtils.LogException(System.Exception) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/ExceptionUtils.cs:113)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushError(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:366)
+       [1] void Godot.NativeInterop.ExceptionUtils.LogException(System.Exception) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/ExceptionUtils.cs:113)
+       [2] void Godot.DelegateUtils.InvokeWithVariantArgs(nint, System.Void*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/DelegateUtils.cs:86)
+[debug] avatarY=2.98 onFloor=True introDone=True
+[debug] avatarY=3.01 onFloor=True introDone=True
+[debug] avatarY=3.06 onFloor=True introDone=True
+[debug] avatarY=3.15 onFloor=True introDone=True
+[debug] avatarY=3.28 onFloor=True introDone=True
+[debug] avatarY=3.33 onFloor=True introDone=True
+[debug] avatarY=3.41 onFloor=True introDone=True
+[debug] avatarY=3.48 onFloor=True introDone=True
+[debug] avatarY=3.50 onFloor=True introDone=True
+[debug] avatarY=3.52 onFloor=True introDone=True
+[debug] avatarY=3.55 onFloor=True introDone=True
+[debug] avatarY=3.57 onFloor=True introDone=True
+[debug] avatarY=3.59 onFloor=True introDone=True
+[debug] avatarY=3.55 onFloor=True introDone=True
+[debug] avatarY=3.54 onFloor=True introDone=True
+[debug] avatarY=2.65 onFloor=True introDone=True
+[debug] avatarY=2.65 onFloor=True introDone=True
+[debug] avatarY=2.65 onFloor=True introDone=True
+[debug] avatarY=2.65 onFloor=True introDone=True
+[debug] avatarY=2.65 onFloor=True introDone=True
+[debug] avatarY=2.65 onFloor=True introDone=True
+[debug] avatarY=2.65 onFloor=True introDone=True
+[debug] avatarY=2.68 onFloor=True introDone=True
+[debug] avatarY=2.73 onFloor=True introDone=True
+[debug] avatarY=2.79 onFloor=True introDone=True
+[debug] avatarY=2.85 onFloor=True introDone=True
+[debug] avatarY=2.91 onFloor=True introDone=True
+[debug] avatarY=3.00 onFloor=True introDone=True
+[debug] avatarY=3.07 onFloor=True introDone=True
+[debug] avatarY=3.13 onFloor=True introDone=True
+[debug] avatarY=3.20 onFloor=True introDone=True
+[debug] avatarY=3.27 onFloor=True introDone=True
+[debug] avatarY=3.34 onFloor=True introDone=True
+[debug] avatarY=3.36 onFloor=True introDone=True
+[debug] avatarY=3.35 onFloor=True introDone=True
+[debug] avatarY=3.31 onFloor=True introDone=True
+[debug] avatarY=3.25 onFloor=True introDone=True
+[debug] avatarY=3.19 onFloor=True introDone=True
+[debug] avatarY=3.11 onFloor=True introDone=True
+[debug] avatarY=2.99 onFloor=True introDone=True
+[debug] avatarY=2.94 onFloor=True introDone=True
+[debug] avatarY=2.91 onFloor=True introDone=True
+[debug] avatarY=2.84 onFloor=True introDone=True
+[debug] avatarY=2.54 onFloor=True introDone=True
+[debug] avatarY=2.53 onFloor=True introDone=True
+[debug] avatarY=2.50 onFloor=True introDone=True
+[debug] avatarY=2.48 onFloor=True introDone=True
+[debug] avatarY=2.45 onFloor=True introDone=True
+[debug] avatarY=2.38 onFloor=True introDone=True
+[debug] avatarY=2.31 onFloor=True introDone=True
+[debug] avatarY=2.26 onFloor=True introDone=True
+[debug] avatarY=2.21 onFloor=True introDone=True
+[debug] avatarY=2.17 onFloor=True introDone=True
+[debug] avatarY=2.16 onFloor=True introDone=True
+[debug] avatarY=2.11 onFloor=True introDone=True
+[debug] avatarY=2.07 onFloor=True introDone=True
+[debug] avatarY=2.05 onFloor=True introDone=True
+[debug] avatarY=2.10 onFloor=True introDone=True
+[debug] avatarY=2.17 onFloor=True introDone=True
+[debug] avatarY=2.21 onFloor=True introDone=True
+[debug] avatarY=2.25 onFloor=True introDone=True
+[debug] avatarY=2.31 onFloor=True introDone=True
+[debug] avatarY=2.37 onFloor=True introDone=True
+[debug] avatarY=2.42 onFloor=True introDone=True
+[debug] avatarY=2.50 onFloor=True introDone=True
+ERROR: System.InvalidCastException: Unable to cast object of type 'Game' to type 'CelestialHearts2.Systems.WorldBoot.ZoneMarker'.
+   at Game.OnMarkerEntered(Node3D body) in F:\AiStuff\Projects\Shell\CelestialHearts2\scripts\Game.cs:line 111
+   at CelestialHearts2.Systems.WorldBoot.ZoneMarker.OnBodyEntered(Node3D body) in F:\AiStuff\Projects\Shell\CelestialHearts2\systems\WorldBoot\ZoneMarker.cs:line 41
+   at Godot.Area3D.BodyEnteredTrampoline(Object delegateObj, NativeVariantPtrArgs args, godot_variant& ret) in /root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Area3D.cs:line 941
+   at Godot.DelegateUtils.InvokeWithVariantArgs(IntPtr delegateGCHandle, Void* trampoline, godot_variant** args, Int32 argc, godot_variant* outRet) in /root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/DelegateUtils.cs:line 86
+   at: void Godot.NativeInterop.ExceptionUtils.LogException(System.Exception) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/ExceptionUtils.cs:113)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushError(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:366)
+       [1] void Godot.NativeInterop.ExceptionUtils.LogException(System.Exception) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/ExceptionUtils.cs:113)
+       [2] void Godot.DelegateUtils.InvokeWithVariantArgs(nint, System.Void*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/DelegateUtils.cs:86)
+[debug] avatarY=2.56 onFloor=True introDone=True
+[debug] avatarY=2.78 onFloor=True introDone=True
+[debug] avatarY=2.85 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.76 onFloor=True introDone=True
+[debug] avatarY=2.77 onFloor=True introDone=True
+[debug] avatarY=2.83 onFloor=True introDone=True
+ERROR: System.InvalidCastException: Unable to cast object of type 'Game' to type 'CelestialHearts2.Systems.WorldBoot.ZoneMarker'.
+   at Game.OnMarkerEntered(Node3D body) in F:\AiStuff\Projects\Shell\CelestialHearts2\scripts\Game.cs:line 111
+   at CelestialHearts2.Systems.WorldBoot.ZoneMarker.OnBodyEntered(Node3D body) in F:\AiStuff\Projects\Shell\CelestialHearts2\systems\WorldBoot\ZoneMarker.cs:line 41
+   at Godot.Area3D.BodyEnteredTrampoline(Object delegateObj, NativeVariantPtrArgs args, godot_variant& ret) in /root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Area3D.cs:line 941
+   at Godot.DelegateUtils.InvokeWithVariantArgs(IntPtr delegateGCHandle, Void* trampoline, godot_variant** args, Int32 argc, godot_variant* outRet) in /root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/DelegateUtils.cs:line 86
+   at: void Godot.NativeInterop.ExceptionUtils.LogException(System.Exception) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/ExceptionUtils.cs:113)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushError(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:366)
+       [1] void Godot.NativeInterop.ExceptionUtils.LogException(System.Exception) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/ExceptionUtils.cs:113)
+       [2] void Godot.DelegateUtils.InvokeWithVariantArgs(nint, System.Void*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/DelegateUtils.cs:86)
+[debug] avatarY=2.93 onFloor=True introDone=True
+[debug] avatarY=2.93 onFloor=True introDone=True
+[debug] avatarY=2.93 onFloor=True introDone=True
+[debug] avatarY=2.86 onFloor=True introDone=True
+[debug] avatarY=1.94 onFloor=True introDone=True
+[debug] avatarY=1.96 onFloor=True introDone=True
+[debug] avatarY=2.01 onFloor=True introDone=True
+[debug] avatarY=2.05 onFloor=True introDone=True
+[debug] avatarY=2.07 onFloor=True introDone=True
+[debug] avatarY=2.07 onFloor=True introDone=True
+[debug] avatarY=2.07 onFloor=True introDone=True
+[debug] avatarY=2.07 onFloor=True introDone=True
+[debug] avatarY=2.07 onFloor=True introDone=True
+[debug] avatarY=2.07 onFloor=True introDone=True
+[debug] avatarY=2.02 onFloor=True introDone=True
+[debug] avatarY=1.98 onFloor=True introDone=True
+[debug] avatarY=1.93 onFloor=True introDone=True
+[debug] avatarY=1.97 onFloor=True introDone=True
+[debug] avatarY=2.00 onFloor=True introDone=True
+[debug] avatarY=2.04 onFloor=True introDone=True
+[debug] avatarY=2.07 onFloor=True introDone=True
+[debug] avatarY=2.07 onFloor=True introDone=True
+[debug] avatarY=2.12 onFloor=True introDone=True
+[debug] avatarY=2.14 onFloor=True introDone=True
+[debug] avatarY=2.28 onFloor=True introDone=True
+[debug] avatarY=2.32 onFloor=True introDone=True
+[debug] avatarY=2.36 onFloor=True introDone=True
+[debug] avatarY=2.37 onFloor=True introDone=True
+[debug] avatarY=2.39 onFloor=True introDone=True
+[debug] avatarY=2.40 onFloor=True introDone=True
+[debug] avatarY=2.43 onFloor=True introDone=True
+[debug] avatarY=2.46 onFloor=True introDone=True
+[debug] avatarY=2.52 onFloor=True introDone=True
+[debug] avatarY=2.58 onFloor=True introDone=True
+[debug] avatarY=2.62 onFloor=True introDone=True
+[debug] avatarY=2.70 onFloor=True introDone=True
+ERROR: System.InvalidCastException: Unable to cast object of type 'Game' to type 'CelestialHearts2.Systems.WorldBoot.ZoneMarker'.
+   at Game.OnMarkerEntered(Node3D body) in F:\AiStuff\Projects\Shell\CelestialHearts2\scripts\Game.cs:line 111
+   at CelestialHearts2.Systems.WorldBoot.ZoneMarker.OnBodyEntered(Node3D body) in F:\AiStuff\Projects\Shell\CelestialHearts2\systems\WorldBoot\ZoneMarker.cs:line 41
+   at Godot.Area3D.BodyEnteredTrampoline(Object delegateObj, NativeVariantPtrArgs args, godot_variant& ret) in /root/godot/modules/mono/glue/GodotSharp/GodotSharp/Generated/GodotObjects/Area3D.cs:line 941
+   at Godot.DelegateUtils.InvokeWithVariantArgs(IntPtr delegateGCHandle, Void* trampoline, godot_variant** args, Int32 argc, godot_variant* outRet) in /root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/DelegateUtils.cs:line 86
+   at: void Godot.NativeInterop.ExceptionUtils.LogException(System.Exception) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/ExceptionUtils.cs:113)
+   C# backtrace (most recent call first):
+       [0] void Godot.GD.PushError(string) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/GD.cs:366)
+       [1] void Godot.NativeInterop.ExceptionUtils.LogException(System.Exception) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/NativeInterop/ExceptionUtils.cs:113)
+       [2] void Godot.DelegateUtils.InvokeWithVariantArgs(nint, System.Void*, Godot.NativeInterop.godot_variant**, int, Godot.NativeInterop.godot_variant*) (/root/godot/modules/mono/glue/GodotSharp/GodotSharp/Core/DelegateUtils.cs:86)
+[debug] avatarY=2.86 onFloor=True introDone=True
+[debug] avatarY=2.86 onFloor=True introDone=True
+[debug] avatarY=2.86 onFloor=True introDone=True
+[debug] avatarY=2.86 onFloor=True introDone=True
+[debug] avatarY=2.86 onFloor=True introDone=True

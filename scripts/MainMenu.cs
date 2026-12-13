@@ -1,4 +1,5 @@
 using Godot;
+using CelestialHearts2.Systems.TerminalGui;
 
 public partial class MainMenu : Control
 {
@@ -10,6 +11,9 @@ public partial class MainMenu : Control
 
 	public override void _Ready()
 	{
+		TerminalUi.ApplyTheme(this);
+		TerminalUi.AddCrtOverlay(this);
+
 		_newGameButton = GetNode<Button>("CenterBox/VBox/NewGameButton");
 		_continueButton = GetNode<Button>("CenterBox/VBox/ContinueButton");
 		_settingsButton = GetNode<Button>("CenterBox/VBox/SettingsButton");

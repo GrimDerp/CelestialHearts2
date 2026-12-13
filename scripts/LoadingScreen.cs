@@ -1,5 +1,6 @@
 using Godot;
 using CelestialHearts2.Systems.Tracery;
+using CelestialHearts2.Systems.TerminalGui;
 
 public partial class LoadingScreen : Control
 {
@@ -24,6 +25,9 @@ public partial class LoadingScreen : Control
 
 	public override void _Ready()
 	{
+		TerminalUi.ApplyTheme(this);
+		TerminalUi.AddCrtOverlay(this);
+
 		_statusLabel = GetNode<Label>("CenterBox/VBox/StatusLabel");
 		_progressBar = GetNode<ProgressBar>("CenterBox/VBox/ProgressBar");
 		_statusLabel.Text = "";
