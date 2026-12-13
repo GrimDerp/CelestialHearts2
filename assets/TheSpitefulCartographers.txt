@@ -1,0 +1,11 @@
+ in keeping with our heliotrope naming conventions, we're splitting ZoneManager into parts: 
+ SpitefulCartographer  is on the main thread for fast pooling & resource assignment - will track our player/ship coordinates, 
+ request data from our geometry&physics forge, instantiate/recycle pooled MeshInstance3D + StaticBody3D chunks, and hands them to our 
+ Painter,
+ who we'll call PainterAdeptRydia. 
+ PainterAdeptRydia's execution context is GPU / Shader Material Layer 
+ (updates uniforms or lightweight ImageTexture masks), and it will Applies triplanar shaders, splatmaps, detail normal maps, 
+ and dynamic biome colors driven by your narrative tags. 
+ And before you ask, 
+ LithoForgeBasalt is the name of out geometry and physics forge - Background Worker Threads (pure math/data, zero scene tree access). 
+ It will Generates heightfields, builds ArrayMesh vertex data, computes normals, and constructs collision shapes (HeightMapShape3D or trimesh).

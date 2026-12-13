@@ -17,6 +17,7 @@ Add this to your morning routine to catch stale connections and auto-reload MCP 
 
 
 
+
 When using terminal/shell tools:
 - Use Windows-compatible commands (PowerShell or CMD syntax) and Windows file paths (backslashes or properly quoted paths).
 - Avoid Linux-only utilities (such as grep, sed, awk, rm -rf, or chmod) unless using cross-platform flags or PowerShell equivalents (Select-String, Remove-Item -Recurse -Force, Get-ChildItem).

@@ -15,8 +15,6 @@ This document provides essential context for agents working in the WorkBench1, s
 - **Clean Up Smoke Tests:** Remove temporary test files like `Scripts/SmokeTestArena.cs` and any stray `Scripts.csproj` once verification passes.
 
 
----
-
 ## 📡 MCP Port Map (Friday RAG rig)
 
 | Port | Service | Start command (run from `F:/AiStuff/Projects/WorkBench1`) |
@@ -30,8 +28,6 @@ This document provides essential context for agents working in the WorkBench1, s
 - `file_storage/` is the source of truth; `rag_data/` (ChromaDB) is a rebuildable cache. Recovery: move corrupt sqlite aside, wipe `rag_data/`, run `C:/Python311/python.exe rag_pipeline.py`.
 - The 8000 read server self-syncs `file_storage/` on every search, so journal writes to 8003 become searchable with no manual step.
 - Health check: `curl -s -o NUL -w "%{http_code}" --max-time 5 http://localhost:8000/sse` → `200` (exit code 28 is just curl's max-time on a streaming SSE endpoint, not an error).
-
----
 
 ## 📋 Essential Commands & Background Jobs
 

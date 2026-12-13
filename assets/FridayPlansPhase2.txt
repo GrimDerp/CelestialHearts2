@@ -1,0 +1,291 @@
+## Current State
+
+Task: Two-part build for CelestialHearts2 (Godot 4.7 C# JRPG):
+
+1. SpitefulCartography — 3-tier in-zone graphics system (LithoForgeBasalt → PainterAdeptRydia → SpitefulCartographer)
+2. DOS/terminal GUI — CRT shader overlay + cyan/orange phosphor theme per DesignAestheticNotes.md
+
+Session start: Build was RED (18 errors). Fixed to green (0 errors, 0 warnings) by deleting dead files and fixing one real compile error. Smoke test passes clean.
+
+Current progress: All design docs read and understood. API signatures confirmed via `api_lookup.py`. Todo list created (8 items). No new code written yet for either part — we are at the "about to start building" stage with full context loaded.
+
+What's being worked on right now: About to write the first file of SpitefulCartography:
+`systems/SpitefulCartography/LithoForgeBasalt.cs` (worker-thread geometry forge).
+
+What remains:
+
+• Build all 3 cartography tiers + wire into Game scene
+• Verify green build + smoke for cartography
+• Build CRT shader + terminal theme + apply to visible surfaces
+• Verify green build + smoke for GUI
+
+Use the `todos` tool every turn to track progress. Current list (8 items, item 1 in_progress, rest pending):
+
+1. [in_progress] SpitefulCartography: LithoForgeBasalt (worker-thread heightfield/geometry forge, pure data, zero scene tree)
+2. [pending] SpitefulCartography: PainterAdeptRydia (GPU/shader material layer, triplanar + dynamic biome colors from NarrativeTags)
+3. [pending] SpitefulCartography: SpitefulCartographer (main-thread pooling/recycling of MeshInstance3D+StaticBody3D chunks, wire into Game + ZoneManager)
+4. [pending] Verify green dotnet build + headless smoke for cartography
+5. [pending] GUI: crt_effect.gdshader (scanlines + chromatic aberration + flicker) full-screen overlay
+6. [pending] GUI: cyan/orange terminal Theme + box-drawing frames + monospace + blinking block cursor
+7. [pending] Apply UI to visible surfaces (LoadingScreen, MainMenu, Game pause)
+8. [pending] Verify green dotnet build + headless smoke for GUI
+
+Boss's directive: "lets try to not overthink things too much and minimize our token use." Also: "we might be needing that StarshipAI later" (it was deleted this session — see Files below).
+
+--------
+
+## Files & Changes
+
+### Modified THIS session (build fix, all verified green)
+
+ File                                            │ Change
+─────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────  `scripts/TraceryNarrativeGenerator.cs` + `.uid` │ DELETED — dead code, referenced nonexistent API (`TracerySimulator`                                                  │ as Node Export), zero references
+ `scripts/StarshipAI.cs` + `.uid`                │ DELETED — orphaned, Godot 3.x hallucinated APIs. Boss said "we might                                                  │ be needing that StarshipAI later" (rebuild properly when intro                                                  │ flight lands)
+ `scripts/PlayerController.cs` + `.uid`          │ DELETED — orphaned, Velocity modification errors  `scripts/InfoPanel.cs` + `.uid`                 │ DELETED — orphaned, Vector3→Vector2 conversion errors  `scripts/CameraFollower.cs` + `.uid`            │ DELETED — orphaned, no scene references
+ `autoloads/ZoneManager.tscn`                    │ DELETED — broken scene file (invalid Zone property syntax in .tscn)  `systems/AetherWeave/AetherWeaveRegistry.cs:75` │ `new AetherWeave(...)` → `new NarrativeTag(...)` (real compile                                                  │ error)
+ `autoloads/ZoneManager.cs`                      │ Added `Instance` property (static, matching StarLight/SceneManager                                                  │ pattern): `public static ZoneManager Instance => _instance ??                                                  │ (Engine.GetMainLoop() as
+                                                 │ SceneTree).Root.GetNode<ZoneManager>("ZoneManager");` + `_instance =                                                  │ this` in `_Ready()`
+ `project.godot:26`                              │ Added `ZoneManager="*uid://cotg7w3fnm5bn"` after Constellation line
+
+### Read/analyzed THIS session (ground truth for the build)
+
+Design docs:
+
+• `DesignPlan.md` — Full architecture. §9 Feature List, §12 Intro Flight & Zone System. Key: zones are entities, ZoneManager deterministic seeds, NarrativeTags/Flux, cyan/orange CRT terminal UI canonicalized in §7.
+• `assets/TheSpitefulCartographers.txt` — THE spec for task 1. Three-tier split (see Technical Context below).
+• `assets/DesignAestheticNotes.md` (71 lines) — THE spec for task 2. "Phosphor Meets Frostbite" palette, CRT shader architecture, box-drawing frames, signal interference, Bayer dithering, particle systems.
+• `assets/FridayPlanPhase1.txt` — Prior session summary with full context (requests A/B, prior file analysis, gotchas, commands).
+
+Code (read for context):
+
+• `systems/Tracery/TracerySimulator.cs` (123 lines) — Pure C#, `static List<string> Resolve(StoryNode root, int seed, context?)`. Weighted-random branch pick. MaxDepth 512. `{key}` substitution.
+• `systems/Tracery/StoryNode.cs` — `Text`, `Children`, `Weights`, `FromText()`, `AddChild(child, weight=1f)`.
+• `systems/Tracery/BuiltInScripts.cs` — `LoadingIntro()` + `BuildGrid(pools, level)` recursive "slot of weighted alternatives" pattern.
+• `systems/Zones/Zone.cs` — `namespace CelestialHearts2.Systems.Zones;`, `public sealed class Zone`. Ctor: `Zone(string id, string name, int seed, float x=0, float y=0, float z=0)`. Properties: Id, Name, Description, Seed, ParentId?, X, Y, Z, PrimaryTag (NarrativeTag).
+• `systems/AetherWeave/AetherWeave.cs` — `public sealed class NarrativeTag`. Ctor: `(string tagId, string tagName, string description)` or `(tagId, tagName, description, fluxAbilityName, topic)`. Properties: TagId, TagName, Description FluxAbilityName?, Topic, IsActive, Metadata dict.
+• `systems/AetherWeave/AetherWeaveRegistry.cs` (80 lines) — `public sealed class AetherWeaveRegistry`. Static `FluxAbilities` class with 5 consts (LunarFlux, SolarFlux, VoidFlux, AstralFlux, TerraNova). Methods: `ApplyToEntity(entityId, tagId, metadata?)`, `GetEntityTags(entityId)`, `ResolveAbilitiesByTagName(tagName)`, `InitializeCoreFluxTags()`.
+• `autoloads/ZoneManager.cs` (84 lines) — `public partial class ZoneManager : Node3D`. `CurrentZone`, `AllZones`, `WorldSeed=12345`, static `AetherWeave` (AetherWeaveRegistry). `_Ready()` inits AetherWeave + gets starting zone. `GetStartingPlanetZone()`, `GenerateNextZone(kind, dx, dy, dz)`.
+• `autoloads/StarLight.cs` — Event bus. Topics: scene.changed, game.state, save.loaded, save.saved, music.changed, entity.spawned, entity.despawned. MISSING: zone.generated, zone.landed (doc promises them).
+• `autoloads/SceneManager.cs` — Path consts, GoTo(path) with fade, history stack.
+• `autoloads/SaveManager.cs` — JSON to user://save.json. HasSave(), NewGame(), SaveProgress(float), LoadRaw(). Does NOT yet persist zone id + seed.
+• `scripts/Game.cs` (75 lines) — Node3D with Camera3D, DirectionalLight3D, PauseLayer. No 3D content yet. Pause toggle on Esc.
+• `scenes/Game.tscn` — Minimal: Game(Node3D) → Camera3D + DirectionalLight3D + PauseLayer(CanvasLayer).
+• `scripts/MainMenu.cs` (62 lines) — NewGame/Continue/Settings/Credits/Quit buttons. `OnNewGamePressed()` → `SaveManager.Instance.NewGame(); SceneManager.Instance.GoTo(SceneManager.GamePath);` (intro flight not yet wired).
+• `scenes/MainMenu.tscn` — Control with Background(ColorRect #0A0F24), CenterBox/VBox with 5 Buttons + TitleLabel.
+
+### Key files NOT yet touched but WILL need changes
+
+SpitefulCartography (new files to create):
+
+• `systems/SpitefulCartography/LithoForgeBasalt.cs` — Worker-thread geometry forge (pure data, zero scene tree). Generates heightfields via FastNoiseLite, builds ArrayMesh vertex data + normals, constructs HeightMapShape3D collision. Uses WorkerThreadPool.
+• `systems/SpitefulCartography/PainterAdeptRydia.cs` — GPU/shader material layer. Applies triplanar shaders, splatmaps, detail normal maps, dynamic biome colors from NarrativeTags via instance uniforms.
+• `systems/SpitefulCartography/SpitefulCartographer.cs` — Main-thread pooler/recycler. Tracks player/ship coords, requests data from LithoForgeBasalt, instantiates/recycles pooled MeshInstance3D + StaticBody3D chunks, hands to PainterAdeptRydia.
+• `shaders/biome_triplanar.gdshader` — Spatial shader: triplanar mapping, splatmap blending, detail normal map, dynamic biome color uniforms driven by NarrativeTags.
+
+GUI (new files + edits):
+
+• `shaders/crt_effect.gdshader` — canvas_item shader: scanlines, chromatic aberration, flicker, vignette. Full-screen ColorRect overlay on CanvasLayer.
+• `themes/terminal_theme.tres` (or code-applied Theme) — Cyan (#4CE8FF) primary / Flare Orange (#FF6A00) accent on Deep Slate Void (#071117). Monospace font, box-drawing borders.
+• Edits to: LoadingScreen, MainMenu, Game pause panel — apply theme + CRT overlay.
+
+Existing files to edit (both tasks):
+
+• `scenes/Game.tscn` / `scripts/Game.cs` — Host SpitefulCartographer node + CRT CanvasLayer overlay.
+• `autoloads/StarLight.cs` — Add `TopicZoneGenerated` / `TopicZoneLanded` consts.
+• `autoloads/SaveManager.cs` — Persist zone id + generation seed.
+
+--------
+
+## Technical Context
+
+### The SpitefulCartography 3-tier architecture (from TheSpitefulCartographers.txt)
+
+ Tier         │ Name                 │ Thread                      │ Role
+──────────────┼──────────────────────┼─────────────────────────────┼────────────────────────────────────────────────────  Forge        │ LithoForgeBasalt     │ Background Worker Threads   │ Pure math/data, ZERO scene tree access. Generates               │                      │                             │ heightfields, builds ArrayMesh vertex data,               │                      │                             │ computes normals, constructs collision shapes               │                      │                             │ (HeightMapShape3D or trimesh).  Painter      │ PainterAdeptRydia    │ GPU / Shader Material Layer │ Updates uniforms or lightweight ImageTexture               │                      │                             │ masks. Applies triplanar shaders, splatmaps,               │                      │                             │ detail normal maps, dynamic biome colors driven by               │                      │                             │ narrative tags.
+ Cartographer │ SpitefulCartographer │ Main thread                 │ Fast pooling & resource assignment. Tracks               │                      │                             │ player/ship coordinates, requests data from forge,               │                      │                             │ instantiates/recycles pooled MeshInstance3D +               │                      │                             │ StaticBody3D chunks, hands to Painter.
+
+### The GUI aesthetic (from DesignAestheticNotes.md)
+
+Palette: "Phosphor Meets Frostbite"
+
+• Primary: Electric Cyan `#4CE8FF` / Flare Orange `#FF6A00`
+• CRT Glass/Shadow base: Deep Slate Void `#071117` / Steel Blue Tint `#1B3142`
+• Secondary tones (for subsystems): P31 Green `#33FF66`, CP/M Amber `#FFB000`
+
+Shader tricks:
+
+• Blue-orange chromatic split: cool blue-teal shadows 80%, amber-orange for lens flares/cursors/enemy markers only
+• Subpixel phosphor bloom + halation (tight glow on bright UI, RGB chromatic aberration at screen edges)
+• CP/M & DOS box-drawing frames (╔═══╗, ┌───┐, │) with command prompts (A> or C:\TAC\NET>)
+• 40/80-column monospaced grid discipline, chunky bitmap fonts, blinking block cursors (█)
+• Digital signal interference: scanline tearing, ASCII corruption on damage/EMP
+• Ordered Bayer dithering (4x4 or 8x8) for minimap/skybox/loading backdrops
+
+Master shader architecture: Single canvas_item .gdshader with uniform palette ramps + signal-distortion params. Subpixel aperture grille via `sin(FRAGCOORD.y * PI)` scaled to virtual res. Expose `aberration_strength` and `sync_tear` uniforms for gameplay events.
+
+### Confirmed Godot 4.7 C# API signatures (via api_lookup.py)
+
+ API                                             │ C# Signature
+─────────────────────────────────────────────────┼──────────────────────────────────────────────────────────────────────  `WorkerThreadPool.AddTask`                      │ `int AddTask(Callable action, bool highPriority = false, string                                                  │ description = "")` — singleton, MUST call
+                                                 │ `WaitForTaskCompletion(taskId)` after
+ `HeightMapShape3D.MapData`                      │ Property: `PackedFloat32Array MapData` (size must = mapWidth *                                                  │ mapDepth)
+ `HeightMapShape3D` props                        │ `int MapWidth`, `int MapDepth`, `PackedFloat32Array MapData`;                                                  │ methods: `GetMinHeight()`, `GetMaxHeight()`
+ `ArrayMesh.AddSurfaceFromArrays`                │ `void AddSurfaceFromArrays(Mesh.PrimitiveType primitive, Array                                                  │ arrays)` (arrays = [VERTICES, NORMALS, UVs, INDICES])  `FastNoiseLite.GetNoise2D`                      │ `float GetNoise2D(float x, float y)` — returns ~-1..1  `GeometryInstance3D.SetInstanceShaderParameter` │ `void SetInstanceShaderParameter(StringName name, Variant value)` —                                                  │ for per-instance uniforms (must be `instance uniform` in shader)
+
+### Key patterns from godot-procedural skill
+
+• Seed everything: One `RandomNumberGenerator` per generator with explicit seed.
+• Data first, nodes last: Generate into arrays, validate, then write to meshes/nodes in one pass.
+• Threads build data; main thread touches nodes: `WorkerThreadPool.AddTask()` for noise/mesh arrays, then `call_deferred` to add nodes.
+• Heightmap terrain: Grid of vertices from noise → `ArrayMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays)` (faster than SurfaceTool). Collision: `HeightMapShape3D` (much cheaper than trimesh). Scale CollisionShape3D to match grid spacing.
+• Per-cell randomness: `hash(Vector3i(x, y, world_seed))` — stable across runs.
+• Scatter: Poisson-disc points → `MultiMeshInstance3D` (one draw call).
+
+### Key patterns from godot-shaders-vfx skill
+
+• Validate shaders: `python C:/Users/admin/.claude/skills/godot-shaders-vfx/scripts/shader_check.py [paths]`
+• Full-screen CRT: canvas_item shader with `hint_screen_texture` on a ColorRect in a CanvasLayer.
+• Per-instance values: `instance uniform float flash;` in shader + `SetInstanceShaderParameter("flash", 1.0)` from C#.
+• Built-ins UPPERCASE: `ALBEDO`, `UV`, `VERTEX`, `NORMAL`, `TIME`, `SCREEN_UV`, `MODEL_MATRIX`, `INV_VIEW_MATRIX`.
+• `source_color` hint REQUIRED on color/albedo textures.
+• `render_mode unshaded;` for unlit effects.
+
+### Architecture constraints (DesignPlan.md §2, locked)
+
+• Standalone single-player; C# on Godot 4.7 (.NET mono), target net8.0, root namespace `CelestialHearts2`.
+• Build stays green (`dotnet build`) AND playable at all times (smoke test).
+• Stub-first systems: exist in scene graph/call chain, do nothing harmful, clear TODO boundary.
+• One feature at a time; each lands behind green build + smoke before the next.
+• Don't overthink it — industry-standard patterns; novelty reserved for names/feel.
+• Autoload order: SettingsManager → SaveManager → SceneManager → AudioManager → StarLight → Constellation → ZoneManager (added this session) → _mcp_game_helper.
+• Time/rendering: camera at monitor rate, 24fps paint cadence, deltaTime-based systems (rate-independent).
+
+### Environment
+
+• Windows. Godot 4.7.2.stable.mono at `D:\Godot4cSharp\Godot_v4.7.2-stable_mono_win64\Godot_v4.7.2-stable_mono_win64\`. Only `godot.CMD` exists (NOT godot.exe).
+• GPU: AMD Radeon RX 6800 XT, OpenGL API 3.3.0 Core Profile; driver d3d12, renderer gl_compatibility.
+• csproj uses standard Godot SDK glob → new `.cs` files compile automatically (no csproj edit needed).
+• Godot C# has NO implicit usings — always add `using System;`, `using System.Collections.Generic;` explicitly.
+• Viewport 1920×1080, stretch `canvas_items`/`expand`. Jolt physics.
+
+### MCP port map (Boss's clarification supersedes doc inconsistencies)
+
+ Port                    │ Service
+─────────────────────────┼──────────────────────────────────────────────────────────────────────────────────────────────  8000                    │ RAG read/search SSE (`search_local_docs`, `sync_local_docs`)
+ 8001                    │ Websearch/tools (Playwright browser MCP)
+ 8002                    │ Godot AI MCP (auto-starts with editor)
+ 8003                    │ Journal write SSE (`write_memory`, `list_memories`, `read_memory`) → `file_storage/journal/`
+
+### Commands that worked (exact)
+
+  # Build (green = 0 errors, 0 warnings)
+  cd F:/AiStuff/Projects/Shell/CelestialHearts2 && dotnet build -v q
+
+  # Headless smoke test
+  cd F:/AiStuff/Projects/Shell/CelestialHearts2 && python C:/Users/admin/.claude/skills/godot-core/scripts/run_godot.py smoke --frames 180
+
+  # Direct Godot run (use when smoke JSON is empty-but-failing)
+  cd "F:/AiStuff/Projects/Shell/CelestialHearts2" && "D:/Godot4cSharp/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2- stable_mono_win64/godot.CMD" --headless --quit-after 30
+
+  # API lookup (NEVER guess APIs)
+  cd F:/AiStuff/Projects/Shell/CelestialHearts2 && python C:/Users/admin/.claude/skills/godot-core/scripts/api_lookup.py Class.member
+
+  # Shader validation
+  python C:/Users/admin/.claude/skills/godot-shaders-vfx/scripts/shader_check.py [paths]
+
+  # Scene inspection
+  python C:/Users/admin/.claude/skills/godot-core/scripts/project_inspect.py --scene res://x.tscn
+
+### Critical gotchas
+
+1. Smoke test JSON can swallow Godot errors: When `run_godot.py smoke` returns `{"ok":false,"rc":1}` with empty errors, run Godot directly (command above) to see real stderr.
+2. Autoloads registered by uid:// in project.godot — C# Node singletons need their `.cs.uid` file; reference the uid in `[autoload]`. Do NOT create a .tscn for them (the broken ZoneManager.tscn was deleted).
+3. Never guess Godot APIs — use `api_lookup.py` first. Training data mixes Godot 3/4.x/4.7.
+4. Don't hand-write .tscn structure — use `scene_edit.py` for scene edits (though simple property changes in text are fine).
+5. WorkerThreadPool tasks MUST be waited on — call `WaitForTaskCompletion(taskId)` or resources leak.
+6. Godot C# has no implicit usings — always explicit `using System;` etc.
+7. StarshipAI.cs was deleted (was untracked, broken Godot 3.x code). Boss said "we might be needing that StarshipAI later" — rebuild properly when intro flight system lands. The concept: CharacterBody3D ship that flies toward ZoneManager.CurrentZone target, has IsInSpace/HasLanded states, CruiseSpeed/RotationSpeed exports.
+
+--------
+
+## Strategy & Approach
+
+### Overall approach
+
+1. SpitefulCartography first (task 1): Build bottom-up — LithoForgeBasalt (data) → PainterAdeptRydia (GPU) → SpitefulCartographer (orchestrator/pooler). Wire into Game scene as a Node3D child. Stub-first: generate a small deterministic terrain chunk from ZoneManager.CurrentZone.Seed, pool 1-2 MeshInstance3D+StaticBody3D pairs, apply biome shader with NarrativeTag-driven colors.
+2. GUI second (task 2): CRT shader (canvas_item, full-screen overlay) + Theme (cyan/orange on near-black, monospace, box-drawing). Apply to LoadingScreen, MainMenu, Game pause.
+3. Verify after each part: `dotnet build` → must pass. `run_godot.py smoke --frames 180` → no errors.
+
+### Why this approach
+
+• Bottom-up (data → GPU → orchestrator) because SpitefulCartographer depends on the other two existing.
+• Pure C# data layer (LithoForgeBasalt) is unit-testable in isolation per M2 constraint.
+• Stub-first: generate ONE small chunk, pool 1-2 nodes, verify it renders headless before scaling up.
+• GUI as overlay (CanvasLayer + ColorRect) so it doesn't interfere with 3D scene structure.
+
+### Key insights / gotchas discovered
+
+• The existing Game.tscn is essentially empty (camera + light + pause). SpitefulCartographer will be the first real 3D content node.
+• ZoneManager.CurrentZone already has a Seed — use it as the noise seed for deterministic terrain generation.
+• NarrativeTags live in AetherWeaveRegistry (5 Flux tags initialized). PainterAdeptRydia reads `CurrentZone.PrimaryTag. FluxAbilityName` to drive biome color uniforms.
+• The renderer is `gl_compatibility` (not forward_plus) — this limits some shader features but triplanar + instance uniforms work fine.
+• `instance uniform` in spatial shaders requires the material to be a `ShaderMaterial` (not StandardMaterial3D).
+
+### Assumptions (non-blocking)
+
+• Starting planetZone seed = 12345 (current WorldSeed default). Terrain will be a small grid (e.g., 32×32 or 64×64) for the stub.
+• Biome color mapping: each FluxAbilityName maps to a base color (Lunar=cool blue, Solar=warm gold, Void=deep purple, Astral=violet, TerraNova=green/brown).
+• CRT overlay is a single ColorRect with canvas_item shader — no compositor needed for gl_compatibility.
+
+### Blockers / risks
+
+• None hard. The main risk is scope creep on the cartography system (Boss said "don't overthink it"). Keep the stub minimal: one chunk, one material, verify it works, then iterate.
+• Headless mode doesn't render — visual verification requires Boss to run the game. Smoke test only verifies no script errors at runtime.
+
+-
+
+-----------
+I noticed this bit during one of Fridays planing phases while working o  spitefulCartography:
+The ZoneManager is using the string "TerraNova" directly instead of a constant, which works fine. 
+Now I need to create SpitefulCartographer.cs as a Node3D that handles chunk pooling and recycling. 
+The main challenge is getting WorkerThreadPool.AddTask to work with C# — I need to figure out how to
+ pass a delegate or lambda as a Callable, since the API expects a Callable type but I'm not sure if 
+ Godot's C# bindings support creating Callables from delegates directly.
+
+I could try using Callable.From() with a delegate, but that might not be available in the C# API. 
+A safer approach would be to skip WorkerThreadPool entirely and just run the forge inline on the main 
+thread for now — it's fast enough for a 32x32 grid and keeps things simple. I can add threading later 
+if needed. The boss said not to overthink this, so I'll go with the straightforward solution: call 
+LithoForgeBasalt.Forge directly in _Ready() without worrying about WorkerThreadPool complexity.
+
+Now I'm setting up SpitefulCartographer as a Node3D class that manages chunk pooling and recycling...
+
+I need to verify the API signatures for StaticBody3D, CollisionShape3D, and MeshInstance3D 
+to make sure I'm using them correctly — specifically checking that AddChild works on Node3D, 
+SetMesh takes an ArrayMesh, and SetCollisionShape takes a Shape3D.
+--------
+
+## Exact Next Steps
+
+1. Create `systems/SpitefulCartography/LithoForgeBasalt.cs`:
+  • Pure C# class (no Godot Node base) with a static method or instance method that: takes `(int seed, int gridSize,   float cellSize)` → returns a struct/class containing `PackedFloat32Array heightData`, `PackedVector3Array vertices`,   `PackedVector3Array normals`, `PackedInt32Array indices`, `HeightMapShape3D collisionShape`.
+  • Uses `FastNoiseLite` (seeded from zone seed) for heightfield generation.
+  • Builds triangle grid: `(gridSize-1)*2` triangles per row, indexed.
+  • Computes normals via cross product of adjacent edges.
+  • Fills HeightMapShape3D.MapData with the height array.
+  • No scene tree access. Callable-compatible for WorkerThreadPool.AddTask.
+2. Create `systems/SpitefulCartography/PainterAdeptRydia.cs`:
+  • Node (or static helper) that: takes a `MeshInstance3D` + a `NarrativeTag` → creates/updates a `ShaderMaterial` with   the biome_triplanar.gdshader, sets instance uniforms for biome color based on FluxAbilityName.   • Method: `ApplyBiomeMaterial(MeshInstance3D mesh, NarrativeTag tag)`.
+3. Create `shaders/biome_triplanar.gdshader`:
+  • `shader_type spatial; render_mode unshaded;` (or standard with custom lighting).
+  • `instance uniform vec4 biome_color;` — set per-instance by PainterAdeptRydia.
+  • Triplanar mapping: project UV along dominant normal axis, blend 3 projections.
+  • Optional: detail normal map + splatmap uniforms (stub as flat for now).
+4. Create `systems/SpitefulCartography/SpitefulCartographer.cs`:
+  • Node3D (child of Game). `_Ready()`: get ZoneManager.Instance.CurrentZone, call LithoForgeBasalt via   WorkerThreadPool.AddTask, on completion (call_deferred) instantiate 1 MeshInstance3D + 1 StaticBody3D from the data,   hand to PainterAdeptRydia.
+  • Pool: `List<MeshInstance3D> _pool`, `List<StaticBody3D> _bodyPool`. `SpawnChunk(Vector3 pos)` /   `RecycleChunk(MeshInstance3D mi)`.
+  • `_PhysicsProcess`: track player position (stub: fixed at origin for now), request new chunks when player moves past   threshold, recycle far chunks.
+5. Wire into Game: Add a SpitefulCartographer node to Game.tscn (or instantiate in Game.cs _Ready). Verify with build + smoke.
+6. Then GUI: Create `shaders/crt_effect.gdshader` (canvas_item: scanlines via sin, chromatic aberration via SCREEN_UV offset, flicker via TIME noise), create Theme, apply to surfaces.
+
+Token discipline per Boss: Keep responses lean. No re-reading files already summarized above. Use api_lookup only when uncertain about a specific signature. Build + smoke after each major file drop

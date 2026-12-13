@@ -14,15 +14,12 @@ transform = Transform3D(0.866025, -0.353553, -0.353553, 0, 0.707107, -0.707107, 
 [node name="PauseLayer" type="CanvasLayer" parent="."]
 process_mode = 3
 
-[node name="VBox" type="VBoxContainer" parent="PauseLayer"]
+[node name="VBox" type="CenterContainer" parent="PauseLayer"]
 anchors_preset = 8
-anchor_top = 1.0
+anchor_right = 1.0
 anchor_bottom = 1.0
-offset_left = -240.0
-offset_top = -420.0
-offset_right = 240.0
-offset_bottom = -160.0
 grow_horizontal = 2
+grow_vertical = 2
 
 [node name="PausePanel" type="PanelContainer" parent="PauseLayer/VBox"]
 layout_mode = 2
@@ -56,3 +53,8 @@ text = "Options"
 custom_minimum_size = Vector2(360, 48)
 layout_mode = 2
 text = "Main Menu"
+
+[node name="QuitButton" type="Button" parent="PauseLayer/VBox/PausePanel/VBox"]
+custom_minimum_size = Vector2(360, 48)
+layout_mode = 2
+text = "Quit Game"

@@ -1,0 +1,91 @@
+
+
+32 pixels per meter (32x32 per 1.0 Godot unit) is an ideal sweet spot for a 2.5D/HD-2D game in Godot.
+Since a standard humanoid character is roughly 1.5 to 1.8 meters tall, a 32-texel ratio gives your characters a canvas height of 48 to 58 pixels. That provides enough vertical resolution for expressive 16-bit anime facial features while still preserving the chunky, readable silhouettes of 8-bit and 16-bit hardware.
+
+How 32px = 1m Scales Across Your Assets
+
+
+Asset Type	Real-World Scale (Godot Units)	Pixel Canvas Resolution	Style Benefit
+Standard Ground / Wall Tile
+	1m × 1m	32×32 px	Subdivides cleanly into four classic 16×16 SNES/NES sub-tiles per square meter.
+Anime Character Sprite
+	1m × 1.5m to 2.0m	32×48 px or 32×64 px	Gives ~18–22 pixels just for the head and eyes, ideal for 16-bit anime proportions.
+Small Fighter Spaceship
+	4m × 6m	128×192 px	Allows crisp 1px Mega Man panel lines and CPS1 metallic dithering without muddiness.
+Building / Cliff Face
+	3m × 3m	96×96 px	Fits Zelda modular wall trims, doors, and SF2 background props cleanly.
+
+To lock this ratio across your entire 3D project without blurriness or drifting pixel sizes, apply these three settings:
+• Sprite3D Default Pixel Size. Set pixel_size = 0.03125 (1.0 / 32.0) on all Sprite3D and AnimatedSprite3D nodes so a 3
+2×48 sprite automatically stands exactly 1.5 meters tall in 3D space.
+• 3D Mesh UV Triplanar / World-Space Mapping. In your environment shaders or StandardMaterial3D nodes,
+ enable World Triplanar with uv1_scale = Vector3(1, 1, 1) on 32×32 textures so every 1-meter cube face maps to 
+ exactly 32×32 texels regardless of mesh scaling.
+• Texture Import Defaults. In Project Settings → Import Defaults → Texture2D, disable Mipmaps and set default
+ texture filtering to Nearest so procedural textures and sprite sheets stay razor-sharp at any camera distance.
+
+some options:
+
+ Shared Foundation: The Texel-Density & Palette Lock
+
+Before generating zones, ships, or characters, lock every asset type to the exact same world-space pixel grid so 2D sprites and 3D world geometry never clash.
+• Fixed World-to-Texel Ratio. Define a global constant (such as 16 pixels = 1.0 world unit) across your 3D terrain, modular buildings, ship hulls, and billboarded character sprites.
+• Seed-Derived Style Profiles. Use your zone seed to select a unified master palette table (e.g., Zelda warm earth/selout, Mega Man high-contrast primary, or SF2 CPS1 dramatic gradients) and apply it across both 3D world textures and entity sprites so characters feel grounded in the scene.
+• Nearest-Neighbor & Alpha-Scissor Pipeline. Disable mipmaps and texture filtering globally, and render billboarded 2D sprites in 3D space using alpha scissor (alpha_cut = discard) rather than alpha blending so sprites cast crisp pixel shadows onto 3D terrain.
+
+
+Phase 1: Playable 3D Zones (Zelda / Mega Man / SF2 Fusion)
+
+Because your zones must be navigable in 3D, generate a semantic voxel/grid heightmap from the seed first, then skin it using style-specific rules.
+• Zelda-Style Explorable Overworlds. Generate stepped plateau heights (y = 0, 1, 2) with ramped choke points, then wrap vertical cliff faces in 16x16 tiled rock trims and cap walkable tops with lush, hue-shifted grass atlases.
+• Mega Man-Style Tech & Dungeon Interiors. Carve orthogonal corridors and multi-tier platforms from your seed, skinning walls with modular 16x16 beveled panel trims, hazard stripes, and solid dark background voids for high silhouette readability.
+• SF2-Style Vista Backdrops. Surround playable 3D zones with cylindrical or multi-plane parallax skyboxes generated via ordered Bayer dithering and bold horizon silhouettes to give open zones arcade-stage depth.
+
+3. Phase 2: Modular Spaceships (Bilateral Grid Assembly)
+
+Spaceships work best when your seed drives symmetrical 2D/3D component assembly before applying pixel-art surface detailing.
+• Seeded Bilateral Hull Grammar. Generate a 2D pixel mask or low-poly voxel core along a central symmetry axis, combining modular slots for cockpit, fuselage, wing pods, and thruster nozzles.
+• Era-Specific Surface Pass. Inject Mega Man styling via crisp 1px black panel lines, primary hull colors, and glowing cyan/amber core vents, or inject SF2/CPS1 styling via metallic gradient dithering and directional rim highlights.
+• Multi-Angle or Voxel-to-Pixel Baking. Render procedural 3D ship blockouts from fixed orthographic/camera angles into a low-res offscreen viewport with a palette-quantization shader to produce crisp, rotation-ready sprites or textured low-poly hulls.
+
+4. Phase 3: 8–16-Bit Anime Girl Characters (Paper-Doll & Rigged Sprite Pipeline)
+
+Generating anime characters with consistent animations across idle, walk, and action states requires layered compositing rather than raw unguided generation.
+• Seeded Layered Paper-Doll Assembly. Build characters from aligned 32x32 or 48x64 sprite sheets separated into base body/pose rig, hair bangs/back hair, eyes, outfit, and accessories, allowing your seed to mix traits without breaking walk-cycle frame alignment.
+• 16-Bit Anime Facial Proportions. Dedicate 35–40% of the head height to expressive, high-contrast eyes using a 3-tone ramp (dark pupil, saturated iris, pure white catchlight) paired with clean, dark colored selout on hair strands.
+• SF2 vs. Zelda Silhouette Modes. Use compact, chibi-proportioned 24x32 sprites with soft selout for Zelda-style overworld exploration, and taller 48x64 proportions with bold ink outlines and dynamic shading for SF2-style combat or close-up interactions.
+
+
+
+• Color and Shading. Draw from a 16-bit RGB palette (up to 16 colors per 16x16 tile) featuring rich, painterly gradients, 
+heavy surface definition, and atmospheric rim lighting.
+• Perspective and Grid. Layer multiple horizontal parallax strips with strong floor perspective lines that recede toward a low horizon line.
+• Outlines and Contrast. Use thick, dynamic ink-like outlines on foreground fighters while rendering background crowds and architecture 
+with intricate dithering and mid-tone contrast.
+
+
+ Algorithmic & Procedural Injection Methods
+
+If your seeded system generates environments, sprites, or textures via code (such as Wave Function Collapse, noise maps, or procedural mesh/tile builders), 
+enforce style at the data level.
+• Seeded Palette Look-Up Tables (LUTs). Map your seed to a curated array of hardware-accurate 4-color (Mega Man) or 16-color (Zelda/SF2) palettes, 
+and quantize all generated colors to the nearest palette entry in CIELAB color space.
+• Style-Weighted Wave Function Collapse (WFC). Tag your modular tile sockets with structural rules—such as cliff elevation steps for Zelda, 
+ladder-and-spike platform chunks for Mega Man, or multi-layer parallax ground-to-sky bands for SF2—and let the seed drive tile frequency weights.
+• Sub-Tile Meta-Assembly. Build assets hierarchically from 8x8 pixel hardware tiles mirrored horizontally or vertically, which naturally 
+reproduces the symmetrical bricks, character faces, and architectural trim of 8-bit and 16-bit ROMs.
+• Deterministic Dithering Matrices. Pass procedural gradients through a 4x4 Bayer ordered dithering shader before palette quantization 
+to mimic CPS1 arcade sky gradients or SNES shadow transitions.
+
+
+
+Neural & Diffusion Pipeline Injection Methods
+
+If your seeded system uses image diffusion or neural sprite synthesis, lock the seed and inject style through conditioning layers rather than text prompts alone.
+• ControlNet Grid & Edge Conditioning. Generate a low-resolution structural layout from your seed first (such as a blockout map or skeleton pose), 
+then feed it into a Canny or Tile ControlNet to force the output onto a strict 16x16 pixel grid.
+• IP-Adapter Style Reference Weighting. Feed clean, raw sprite sheets or stage rips from the target era into an IP-Adapter node at 0.5–0.7 weight 
+while keeping your seed fixed to transfer brush strokes, outline thickness, and color distribution.
+• Pixel-Snap & Palette-Lock Post-Processing. Generate at an integer multiple (e.g., 512x512 for a 128x128 target), downscale using nearest-neighbor or center-pixel sampling to eliminate sub-pixel blur, and run a final palette-clamp pass.
+
