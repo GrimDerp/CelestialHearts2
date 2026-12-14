@@ -68,7 +68,7 @@ All generators feed off **Tracery** — the home-brewed branching-storyline simu
 |--------|------|-------|
 | Inventory | Item storage, equip, use | Standard JRPG inventory; data-driven item defs from CreativeSeed |
 | Paper-doll character sheet | UI view of the protagonist's stats/equipment (the "paper doll") | Read-only view over the same stat model XP/leveling mutates |
-| XP / Leveling | Real progression system | XP thresholds, level-up stat gains; the joke was canon |
+| XP / Leveling | Real progression system | XP thresholds, level-up stat gains |
 
 **WorkBench1 reuse:** some singleton systems may be directly reusable; others are Python and need C# conversion. Action item: inventory WorkBench1 singletons vs. this list before M2.
 

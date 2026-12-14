@@ -1,5 +1,7 @@
 using Godot;
 using CelestialHearts2.Autoloads;
+using CelestialHearts2.Systems.CharacterSheet;
+using CelestialHearts2.Systems.Entities;
 using CelestialHearts2.Systems.SpitefulCartography;
 using CelestialHearts2.Systems.TerminalGui;
 using CelestialHearts2.Systems.WorldBoot;
@@ -16,10 +18,23 @@ public partial class Game : Node3D
 	private int _storySeed;
 	private bool _introDone;
 
+	// Orbit camera: right-mouse drag circles the target. Yaw/pitch are radians,
+	// pitch clamped so we never dive under the floor or stare from god-view.
+	private CharacterSheetPanel _sheetPanel;
+	private bool _orbiting;
+	private Node3D _orbitRig;
+	private Node3D _orbitPitchNode;
+	private const float OrbitRadius = 14f;
+
+	private SpitefulCartographer _cartographer;
+	private SkylineScatter _scatter;
+	private PlayerEntity _playerEntity;
+	private YouEntity _youEntity;
+
 	public override void _Ready()
 	{
-		var cartographer = new SpitefulCartographer();
-		AddChild(cartographer);
+		_cartographer = new SpitefulCartographer();
+		AddChild(_cartographer);
 
 		TerminalUi.AddCrtOverlay(this);
 
@@ -45,6 +60,24 @@ public partial class Game : Node3D
 
 		_camera = GetNode<Camera3D>("Camera3D");
 
+		// Orbit rig: yaw node > pitch node > spring arm > camera. The camera's scene
+		// transform is the house angle (0,6,-10), so the rig starts there and the first
+		// frame is a no-op. Right-mouse drag owns the look while held.
+		_orbitRig = new Node3D { Name = "OrbitRig" };
+		_orbitPitchNode = new Node3D { Name = "OrbitPitch" };
+		var springArm = new SpringArm3D
+		{
+			Name = "SpringArm",
+			SpringLength = OrbitRadius,
+			Margin = 0.5f,
+			Shape = new SphereShape3D { Radius = 0.25f },
+		};
+		springArm.AddExcludedObject(_avatar.GetRid());
+		_orbitPitchNode.AddChild(springArm);
+		springArm.AddChild(_camera);
+		_orbitRig.AddChild(_orbitPitchNode);
+		AddChild(_orbitRig);
+
 		GetTree().Paused = false;
 	}
 
@@ -61,6 +94,30 @@ public partial class Game : Node3D
 		AddChild(_avatar);
 		_avatar.InteractPressed += OnInteractPressed;
 
+		// The Player as an entity: identity + subsystem bridges. The avatar is the body,
+		// the entity is the "who". Inventory/craft/music route through their sources of truth.
+		_playerEntity = new PlayerEntity { Name = "PlayerEntity" };
+		AddChild(_playerEntity);
+		_playerEntity.Body = _avatar;
+
+		// "You": the GM/AI presence, an in-world entity like any NPC. Stands near the dock
+		// so the player can meet it; speaks through the blackboard, grants story tags.
+		_youEntity = new YouEntity { Name = "YouEntity" };
+		_youEntity.Position = new Vector3(2f, 1.5f, -4f);
+		AddChild(_youEntity);
+		_youEntity.Spoke += OnGmSpoke;
+
+		// Sky and skyline: the starfield dome renders unshaded, the scatter pool
+		// seeds beacons per grid cell around whoever is streaming.
+		var skybox = StarfieldSkybox.Create(ZoneManager.Instance.WorldSeed, ZoneManager.Instance.CurrentZone.Id);
+		AddChild(skybox);
+
+		var scatter = new SkylineScatter { Name = "SkylineScatter" };
+		AddChild(scatter);
+		_scatter = scatter;
+
+		SetStreamTarget(_ship);
+
 		var hudLayer = new CanvasLayer { Name = "HudLayer", Layer = 5 };
 		_statusLabel = new Label
 		{
@@ -71,6 +128,14 @@ public partial class Game : Node3D
 		};
 		hudLayer.AddChild(_statusLabel);
 		AddChild(hudLayer);
+
+		// Pilot-and-ship sheet: one panel, three faces (Tab/I/C).
+		var sheetLayer = new CanvasLayer { Name = "SheetLayer", Layer = 6 };
+		_sheetPanel = CharacterSheetPanel.Create();
+		sheetLayer.AddChild(_sheetPanel);
+		AddChild(sheetLayer);
+		// Modal ownership: while the sheet is open, the pilot sleeps (gravity still settles them).
+		_sheetPanel.InputOwnershipChanged += locked => _avatar.InputLocked = locked;
 
 		PlaceMarker("ShipDock", "ship_entry", new Vector3(4f, 4.5f, -6f));
 		PlaceMarker("EastRidgeExit", "zone_exit", new Vector3(28f, 0.5f, 4f));
@@ -99,10 +164,36 @@ public partial class Game : Node3D
 
 		_avatar.Position = new Vector3(0f, 5.0f, 0f);
 		_avatar.Visible = true;
+
+		SetStreamTarget(_avatar);
+
+		// The GM notices the landing: one line through the blackboard, shown on the HUD.
+		_youEntity.Say("Touchdown clean. The outcrop is quiet, but it's watching.");
+	}
+
+	private void OnGmSpoke(string line)
+	{
+		if (_statusLabel != null)
+			_statusLabel.Text = "» " + line;
+	}
+
+	private void SetStreamTarget(Node3D target)
+	{
+		if (_cartographer != null)
+			_cartographer.Target = target;
+		if (_scatter != null)
+			_scatter.Target = target;
 	}
 
 	private void OnInteractPressed()
 	{
+		// Nearest-entity interact: the GM is the only talkable presence so far.
+		if (_youEntity != null && _avatar.GlobalPosition.DistanceTo(_youEntity.GlobalPosition) < 4f)
+		{
+			_youEntity.Say("Still here. Good. The ridge to the east has been asking about you.");
+			return;
+		}
+
 		_statusLabel.Text = "Nothing to interact with here yet.";
 	}
 
@@ -121,26 +212,6 @@ public partial class Game : Node3D
 			_playtimeSeconds += (float)delta;
 
 		UpdateCamera((float)delta);
-
-		// TEMP DEBUG: verify landing. Remove after verification.
-		if ((int)(Time.GetTicksMsec() / 1000) % 2 == 0 && _avatar != null)
-			GD.Print($"[debug] avatarY={_avatar.Position.Y:F2} onFloor={_avatar.IsOnFloor()} introDone={_introDone}");
-
-		if (Time.GetTicksMsec() < 500 && GetNodeOrNull<StaticBody3D>("SpitefulCartographer") != null)
-		{
-			var cart = GetNode<Node3D>("SpitefulCartographer");
-			foreach (var child in cart.GetChildren())
-			{
-				if (child is StaticBody3D sb)
-				{
-					var cs = sb.GetChild(0) as CollisionShape3D;
-					bool isHm = cs.Shape is HeightMapShape3D;
-					int mapCount = isHm ? ((HeightMapShape3D)cs.Shape).MapData.Length : -1;
-					float maxH = isHm ? ((HeightMapShape3D)cs.Shape).GetMaxHeight() : -1f;
-					GD.Print($"[debug] body={sb.Name} inTree={sb.IsInsideTree()} layer={sb.CollisionLayer} mask={sb.CollisionMask} shapeNull={cs.Shape == null} mapCount={mapCount} maxH={maxH:F2}");
-				}
-			}
-		}
 	}
 
 	private void UpdateCamera(float delta)
@@ -149,9 +220,22 @@ public partial class Game : Node3D
 			return;
 
 		Vector3 target = _introDone && _avatar != null ? _avatar.Position : _ship.Position;
-		Vector3 desired = target + new Vector3(0f, 6f, -10f);
-		_camera.Position = _camera.Position.Lerp(desired, delta * 4f);
-		_camera.LookAt(target + new Vector3(0f, 1f, 0f), Vector3.Up);
+
+		// The rig owns the look: yaw node spins, pitch node tilts, spring arm keeps the
+		// camera out of geometry. Movement reads the rig's yaw so holding right-mouse
+		// re-aims the pilot without touching the camera math.
+		if (_orbiting)
+		{
+			// GetLastMouseVelocity is the per-frame mouse delta in 4.7; no GetMouseMotion here.
+			var motion = Input.GetLastMouseVelocity();
+			float yaw = _orbitRig.Rotation.Y - (float)motion.X * 0.003f;
+			float pitch = Mathf.Clamp(_orbitPitchNode.Rotation.X + (float)motion.Y * 0.003f, -1.2f, 0.45f);
+			_orbitRig.Rotation = new Vector3(0, yaw, 0);
+			_orbitPitchNode.Rotation = new Vector3(pitch, 0, 0);
+		}
+
+		// Follow: the rig chases the target at a fixed radius; the spring arm handles walls.
+		_orbitRig.Position = _orbitRig.Position.Lerp(target + new Vector3(0f, 2f, 0f), delta * 4f);
 	}
 
 	private void OnResumePressed()
@@ -182,8 +266,37 @@ public partial class Game : Node3D
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
-		if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Escape)
-			TogglePause();
+		if (@event is InputEventKey key && key.Pressed && !key.Echo)
+		{
+			switch (key.Keycode)
+			{
+				case Key.Escape:
+					// Escape closes the sheet first (it's modal); only when no sheet is
+					// open does it toggle the pause menu. Previously a bare TogglePause()
+					// fired even with the sheet up, pausing the game behind an open panel.
+					if (_sheetPanel != null && _sheetPanel.IsOpen)
+						_sheetPanel.Close();
+					else
+						TogglePause();
+					break;
+				case Key.Tab:
+					_sheetPanel.Toggle(CharacterSheetPanel.Face.Combined);
+					break;
+				case Key.I:
+					_sheetPanel.Toggle(CharacterSheetPanel.Face.Inventory);
+					break;
+				case Key.C:
+					_sheetPanel.Toggle(CharacterSheetPanel.Face.Sheet);
+					break;
+			}
+		}
+
+		// Right-mouse drag = orbit. Release anywhere ends the drag, not just on the button.
+		if (@event is InputEventMouseButton mb)
+		{
+			if (mb.ButtonIndex == MouseButton.Right)
+				_orbiting = mb.Pressed;
+		}
 	}
 
 	private void TogglePause()

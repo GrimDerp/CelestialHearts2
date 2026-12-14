@@ -1,0 +1,92 @@
+using Godot;
+using CelestialHearts2.Autoloads;
+using CelestialHearts2.Systems.CharacterSheet;
+
+namespace CelestialHearts2.Systems.Entities;
+
+/// <summary>
+/// "You" in the game: the AI/GM presence, represented as an entity just like the
+/// player and any NPC. Kind is GM by default but the identity is data, so the same
+/// node can stand in for a NetPlayer(seat, name) or a scripted NPC when the scene
+/// needs it. Owns a small beacon visual, talks through the WorldBlackboard (so
+/// what it says is saveable and deterministic), and grants story tags to the sheet
+/// (the quest-giving hook).
+/// </summary>
+public partial class YouEntity : Node3D
+{
+    public GameEntity Identity { get; private set; }
+
+    /// <summary>Fired after every line spoken, so UI can render a speech bubble.</summary>
+    public System.Action<string> Spoke;
+
+    private MeshInstance3D _beacon;
+    private OmniLight3D _glow;
+
+    public override void _Ready()
+    {
+        Identity = new GameEntity("gm", "Friday", EntityKind.Gm);
+
+        // A small floating beacon: the GM is present in the world, not a voice in a sky.
+        var box = new MeshInstance3D();
+        box.Mesh = new BoxMesh { Size = new Vector3(0.4f, 1.2f, 0.4f) };
+        box.MaterialOverride = CreateGlowMaterial();
+        AddChild(box);
+        _beacon = box;
+
+        var glow = new OmniLight3D
+        {
+            LightColor = new Color(0.55f, 0.75f, 0.92f),
+            LightEnergy = 3f,
+            LightSize = 2f,
+            ShadowEnabled = false,
+        };
+        AddChild(glow);
+        _glow = glow;
+
+        // Bob gently: a presence that is alive but not in a hurry.
+        var tween = CreateTween();
+        tween.SetParallel(true);
+        tween.TweenProperty(_beacon, "position:y", 0.35f, 1.2f).SetEase(Tween.EaseType.InOut).SetTrans(Tween.TransitionType.Sine);
+        tween.TweenProperty(this, "rotation:y", Mathf.Tau, 8f).SetTrans(Tween.TransitionType.Linear);
+        tween.SetLoops();
+    }
+
+    /// <summary>Stand in for a different kind of actor (net player, NPC) without a new node.</summary>
+    public void Become(GameEntity identity)
+    {
+        Identity = identity;
+        GD.Print($"[You] Presence now: {identity.DisplayName} ({identity.Kind})");
+    }
+
+    /// <summary>
+    /// Speak one line. Written to the blackboard as a token so dialogue systems and
+    /// saves can reference exactly what the GM said, then surfaced via Spoke for UI.
+    /// </summary>
+    public void Say(string line)
+    {
+        WorldBlackboard.Instance.SetFlag("gm.last_line", line);
+        GD.Print($"[GM:{Identity.DisplayName}] {line}");
+        Spoke?.Invoke(line);
+    }
+
+    /// <summary>Quest-giving hook: earn a story tag on the sheet, which may light abilities.</summary>
+    public void GrantTag(string tag)
+    {
+        CharacterSheetManager.Instance.AddStoryTag(tag);
+        GD.Print($"[GM] Granted story tag: {tag}");
+    }
+
+    /// <summary>Ask the world for a flag (what you've done so far) to branch on.</summary>
+    public string Ask(string key, string fallback = "") => WorldBlackboard.Instance.GetFlag(key, fallback);
+
+    private static StandardMaterial3D CreateGlowMaterial()
+    {
+        return new StandardMaterial3D
+        {
+            AlbedoColor = new Color(0.1f, 0.2f, 0.35f),
+            EmissionEnabled = true,
+            Emission = new Color(0.55f, 0.75f, 0.92f),
+            EmissionEnergyMultiplier = 2f,
+        };
+    }
+}

@@ -1,0 +1,187 @@
+using Godot;
+using System.Collections.Generic;
+using System.Linq;
+using CelestialHearts2.Autoloads;
+using CelestialHearts2.Systems.Tracery;
+
+namespace CelestialHearts2.Systems.CharacterSheet;
+
+/// <summary>
+/// Owns the pilot-and-ship sheet. One entity, two faces: on foot you are the pilot,
+/// in ship mode you are the hull. Same stats, same cargo, different verbs.
+/// Autoload so any scene (loading screen, menus, zones) can peek at the sheet.
+/// Stats are computed from sources via the pipeline, never mutated by hand.
+/// </summary>
+public partial class CharacterSheetManager : Node
+{
+    private static CharacterSheetManager _instance;
+
+    public static CharacterSheetManager Instance =>
+        _instance ?? (Engine.GetMainLoop() as SceneTree).Root.GetNode<CharacterSheetManager>("CharacterSheetManager");
+
+    public CharacterSheetData Sheet { get; private set; } = new();
+
+    /// <summary>Fired after any mutation so open panels can repaint.</summary>
+    public System.Action Changed;
+
+    // Base stats are the only thing that is ever written. Everything else is derived.
+    private readonly Dictionary<string, float> _baseStats = new();
+    private readonly EquippedModuleSource _moduleSource = new();
+    private readonly ZoneWeaveSource _zoneSource = new();
+    private readonly DialogueTagSource _dialogueSource = new();
+    private List<StatModifier> _synthesisMods;
+    private List<string> _activeAbilities;
+
+    /// <summary>Story tags earned from dialogue. Public so the panel can show what you've promised.</summary>
+    public IReadOnlyList<string> StoryTags => new List<string>(_dialogueSource.GrantedTags);
+
+    /// <summary>Flux abilities currently lit up by zone + story + synthesis.</summary>
+    public IReadOnlyList<string> ActiveAbilities => _activeAbilities ?? new List<string>();
+
+    public override void _Ready()
+    {
+        _instance = this;
+        SeedSheet();
+        SyncZone();
+    }
+
+    private void SeedSheet()
+    {
+        // One entity seed from Tracery: the ship's "personality" is as deterministic
+        // as a zone's palette. Same world, same ship, every run.
+        int seed = TracerySeedRegistry.ForEntity(ZoneManager.Instance.WorldSeed, "player_ship");
+        var rng = new RandomNumberGenerator { Seed = (uint)(seed & 0x7FFFFFFF) };
+
+        Sheet.OwnerId = "player_ship";
+        _baseStats["Hull Integrity"] = rng.RandfRange(85f, 100f);
+        _baseStats["Flux Reserve"] = rng.RandfRange(60f, 95f);
+        _baseStats["Reactor Output"] = rng.RandfRange(70f, 100f);
+
+        // Flavor pool from the prototype: pick 3-4 by rng index instead of hardcoding.
+        // A few carry template modifiers so equipping them actually moves the math.
+        var pool = new[]
+        {
+            new CharItem("cold_brew_starlight", "Cold-Brew Starlight", CharItem.ItemKind.Consumable, "Tastes like static. Keeps you sharp."),
+            new CharItem("pigeon_post_beacon", "Pigeon Post Beacon", CharItem.ItemKind.Module, "Sends word by bird. The birds judge you.")
+            { Tags = { "module:comms" } },
+            new CharItem("flux_capacitor_mk2", "Flux Capacitor Mk-II", CharItem.ItemKind.Module, "Holds a charge the size of a small moon.")
+            { BaseStatModifiers = { new StatModifier("Flux Reserve", ModOp.Flat, 15f) } },
+            new CharItem("aetheric_compass_shard", "Aetheric Compass Shard", CharItem.ItemKind.Aetheric, "Points at whatever matters most. Usually the void.")
+            { Tags = { "aetheric:compass" } },
+            new CharItem("void_salted_rations", "Void-Salted Rations", CharItem.ItemKind.Consumable, "Tastes like regret. Fills you up anyway."),
+            new CharItem("nav_chart_east_ridge", "Nav Chart: East Ridge", CharItem.ItemKind.Module, "The ridge is drawn in red ink. So is the warning.")
+            { BaseStatModifiers = { new StatModifier("Reactor Output", ModOp.PercentAdd, 0.10f) } },
+            new CharItem("spiteful_survey_lens", "Spiteful Survey Lens", CharItem.ItemKind.Module, "Shows you what the terrain wants to hide.")
+            { Tags = { "module:survey" } }
+        };
+
+        int pickCount = 3 + rng.RandiRange(0, 1); // 3 or 4 cargo items
+        var picked = new List<CharItem>();
+        while (picked.Count < pickCount)
+        {
+            int idx = rng.RandiRange(0, pool.Length - 1);
+            if (!picked.Contains(pool[idx]))
+                picked.Add(pool[idx]);
+        }
+        Sheet.Inventory.AddRange(picked);
+
+        // Paper doll: always a core and a nav; the rest of the pool stays in the hold.
+        var core = new CharItem("core_reactor", "Pulsar Core", CharItem.ItemKind.Module, "The ship's heart. Do not ask it questions.");
+        var nav = new CharItem("nav_array", "Starweave Nav", CharItem.ItemKind.Module, "Reads the sky like a gossip reads a letter.");
+        Sheet.PaperDoll[0] = core;
+        Sheet.PaperDoll[1] = nav;
+
+        SyncZone();
+        Rebuild();
+    }
+
+    /// <summary>Re-read the current zone's weave. Call after any zone transition.</summary>
+    public void SyncZone()
+    {
+        var zone = ZoneManager.Instance.CurrentZone;
+        _zoneSource.SetZone(zone);
+        if (zone?.PrimaryTag != null && !Sheet.Tags.Contains(zone.PrimaryTag))
+            Sheet.Tags.Add(zone.PrimaryTag);
+        Rebuild();
+    }
+
+    /// <summary>Earn a story tag from dialogue. Synthesis rules may light up abilities.</summary>
+    public void AddStoryTag(string tag)
+    {
+        _dialogueSource.AddTag(tag);
+        Rebuild();
+    }
+
+    public float GetStat(string name) => Sheet.Stats.TryGetValue(name, out var v) ? v : 0f;
+
+    private void Rebuild()
+    {
+        // Assemble the unified context: zone weave + story tags + equipped modules.
+        var context = new TagContext();
+        context.AddRange(_zoneSource.GrantedTags);
+        context.AddRange(_dialogueSource.GrantedTags);
+        context.AddRange(_moduleSource.GrantedTags);
+
+        // Synthesis rules are their own source: tag combos become power.
+        _synthesisMods = WeaveSynthesis.ResolveModifiers(context).ToList();
+        var abilities = new List<string>(WeaveSynthesis.ResolveAbilities(context));
+        foreach (var ability in _zoneSource.GetGrantedAbilityIds(context))
+            if (!abilities.Contains(ability))
+                abilities.Add(ability);
+        _activeAbilities = abilities;
+
+        // Module source mirrors the paper doll, so gear changes flow through the pipeline.
+        var modules = new List<CharItem>();
+        foreach (var module in Sheet.PaperDoll)
+            if (module != null)
+                modules.Add(module);
+        _moduleSource.SetModules(modules);
+
+        // The computed stats replace the display dict; the panel reads what's real.
+        var allMods = new List<StatModifier>(_synthesisMods);
+        foreach (var mod in _moduleSource.GetModifiers(context))
+            allMods.Add(mod);
+        Sheet.Stats = SheetMath.Evaluate(_baseStats, allMods);
+
+        Changed?.Invoke();
+    }
+
+    public void AddItem(CharItem item)
+    {
+        Sheet.Inventory.Add(item);
+        Changed?.Invoke();
+    }
+
+    public bool RemoveItem(string id)
+    {
+        for (int i = 0; i < Sheet.Inventory.Count; i++)
+        {
+            if (Sheet.Inventory[i].Id == id)
+            {
+                Sheet.Inventory.RemoveAt(i);
+                Rebuild();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    public void EquipToSlot(int slot, CharItem item)
+    {
+        if ((uint)slot >= (uint)Sheet.PaperDoll.Length)
+            return;
+        // If this item was in the hold, it leaves the hold.
+        RemoveItem(item.Id);
+        Sheet.PaperDoll[slot] = item;
+        Rebuild();
+    }
+
+    public void UnequipFromSlot(int slot)
+    {
+        if ((uint)slot >= (uint)Sheet.PaperDoll.Length || Sheet.PaperDoll[slot] == null)
+            return;
+        Sheet.Inventory.Add(Sheet.PaperDoll[slot]);
+        Sheet.PaperDoll[slot] = null;
+        Rebuild();
+    }
+}

@@ -1,4 +1,5 @@
 using Godot;
+using CelestialHearts2.Autoloads;
 using CelestialHearts2.Systems.Tracery;
 using CelestialHearts2.Systems.TerminalGui;
 
@@ -64,7 +65,9 @@ public partial class LoadingScreen : Control
 
 	private string[] GenerateIntroLines()
 	{
-		var lines = TracerySimulator.Resolve(BuiltInScripts.LoadingIntro(), (int)Godot.Time.GetTicksMsec());
+		// Pull the intro seed from Tracery, not the wall clock — same world, same words.
+		var introSeed = TracerySeedRegistry.Derive(ZoneManager.Instance.WorldSeed, "intro:loading");
+		var lines = TracerySimulator.Resolve(BuiltInScripts.LoadingIntro(), introSeed);
 		return lines.Count > 0 ? lines.ToArray() : IntroLines;
 	}
 

@@ -2,6 +2,12 @@
 - **Reserved Ports:** Do not bind to ports `8000` (RAG/UI), `8001` (Browser MCP), or `11434` (Ollama). Use ports `8010–8099` for all playground microservices, webhook producers, and packet interceptors.
 - **Multi-Service Sandboxes:** When spinning up multiple services together, write a `Procfile.sandbox` in `WorkBench1` and run `honcho -f Procfile.sandbox start`.
 
+### Code Comments ✅
+Good comments keep us all sane; funny/sassy ones make reading the code fun. Add both, always:
+- Explain **why**, not what — a comment that just restates the code is noise.
+- Doc comments on public APIs; inline snark where a decision needs context.
+- Lean into the project's character names (SpitefulCartographer, PainterAdeptRydia, LithoForgeBasalt) for flavor.
+
 ### Morning Coffee Rules ✅
 Always check & reset MCP servers before starting work:
 ```python

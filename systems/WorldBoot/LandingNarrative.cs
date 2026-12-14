@@ -10,8 +10,8 @@ namespace CelestialHearts2.Systems.WorldBoot;
 /// </summary>
 public static class LandingNarrative
 {
-	/// <summary>Deterministic per-run story seed.</summary>
-	public static int StorySeedFromWorld(int worldSeed) => (int)((worldSeed * 2654435761u) % 999983);
+	/// <summary>Deterministic per-run story seed. Goes through Tracery so the whole chain stays honest.</summary>
+	public static int StorySeedFromWorld(int worldSeed) => TracerySeedRegistry.Derive(worldSeed, "story:landing");
 
 	private static readonly string[][] SnippetPools = new[]
 	{

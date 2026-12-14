@@ -1,11 +1,10 @@
 using Godot;
-using CelestialHearts2.Systems.AetherWeave;
 
 namespace CelestialHearts2.Systems.SpitefulCartography;
 
 /// <summary>
-/// GPU/shader material layer. Applies the triplanar biome shader to a mesh
-/// and drives per-instance color uniforms from NarrativeTags.
+/// GPU/shader material layer. Applies the triplanar biome shader to a chunk mesh
+/// and drives per-instance palette parameters from the zone seed.
 /// </summary>
 public static class PainterAdeptRydia
 {
@@ -15,6 +14,7 @@ public static class PainterAdeptRydia
 
     private static Shader GetBiomeShader()
     {
+        // Loaded once and kept: shaders are expensive, Rydia is not.
         if (_biomeShader == null)
         {
             _biomeShader = GD.Load<Shader>(ShaderPath);
@@ -23,42 +23,25 @@ public static class PainterAdeptRydia
     }
 
     /// <summary>
-    /// Build a fresh triplanar ShaderMaterial for a chunk mesh.
+    /// Build a fresh triplanar ShaderMaterial for a chunk mesh, bound to the zone's palette.
     /// </summary>
-    public static ShaderMaterial CreateBiomeMaterial()
+    public static ShaderMaterial CreateBiomeMaterial(int seed)
     {
         var material = new ShaderMaterial();
         material.Shader = GetBiomeShader();
+        // The 4x4 image IS the palette; nearest filtering keeps the pixels honest.
+        var palette = PixelPaletteForge.ForSeed(seed);
+        material.SetShaderParameter("palette_tex", palette.Texture);
         return material;
     }
 
     /// <summary>
-    /// Set the per-instance biome color on a mesh instance from its NarrativeTag.
+    /// Set the per-instance palette column shift on a mesh instance.
+    /// Same table, different starting column — variety without a second texture upload.
     /// </summary>
-    public static void ApplyBiomeColor(GeometryInstance3D geometry, NarrativeTag tag)
+    public static void ApplyBiomeColor(GeometryInstance3D geometry, int seed)
     {
-        Color color = BiomeColorFor(tag);
-        geometry.SetInstanceShaderParameter("biome_color", new Vector4(color.R, color.G, color.B, color.A));
-    }
-
-    /// <summary>
-    /// Map a FluxAbilityName to its base biome color.
-    /// </summary>
-    public static Color BiomeColorFor(NarrativeTag tag)
-    {
-        if (tag == null || string.IsNullOrEmpty(tag.FluxAbilityName))
-        {
-            return new Color(0.45f, 0.55f, 0.65f);
-        }
-
-        return tag.FluxAbilityName switch
-        {
-            AetherWeaveRegistry.FluxAbilities.LunarFlux => new Color(0.35f, 0.5f, 0.75f),
-            AetherWeaveRegistry.FluxAbilities.SolarFlux => new Color(0.85f, 0.65f, 0.3f),
-            AetherWeaveRegistry.FluxAbilities.VoidFlux => new Color(0.4f, 0.25f, 0.55f),
-            AetherWeaveRegistry.FluxAbilities.AstralFlux => new Color(0.6f, 0.4f, 0.8f),
-            AetherWeaveRegistry.FluxAbilities.TerraNova => new Color(0.35f, 0.6f, 0.35f),
-            _ => new Color(0.45f, 0.55f, 0.65f),
-        };
+        float shift = (float)(seed % 4);
+        geometry.SetInstanceShaderParameter("palette_shift", shift);
     }
 }
