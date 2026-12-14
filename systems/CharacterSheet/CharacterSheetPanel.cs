@@ -21,6 +21,9 @@ public partial class CharacterSheetPanel : Control
     public Face CurrentFace { get; private set; }
     public bool IsOpen { get; private set; }
 
+    // Fires true on Open, false on Close. The game uses this to hand the pilot over to the UI.
+    public System.Action<bool> InputOwnershipChanged;
+
     public static CharacterSheetPanel Create()
     {
         var panel = new CharacterSheetPanel { Name = "CharacterSheetPanel" };
@@ -78,12 +81,14 @@ public partial class CharacterSheetPanel : Control
         IsOpen = true;
         Visible = true;
         SetFace(face);
+        InputOwnershipChanged?.Invoke(true);
     }
 
     public void Close()
     {
         IsOpen = false;
         Visible = false;
+        InputOwnershipChanged?.Invoke(false);
     }
 
     public void Toggle(Face face)

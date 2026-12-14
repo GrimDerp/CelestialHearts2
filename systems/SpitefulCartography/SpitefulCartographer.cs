@@ -26,6 +26,17 @@ public partial class SpitefulCartographer : Node3D
     private readonly List<ChunkPair> _pool = new();
     private readonly System.Collections.Generic.Dictionary<Vector2I, ChunkPair> _activeChunks = new();
     private int _zoneSeed;
+    private int _terrainBaseSeed;
+
+    /// <summary>
+    /// The node whose position drives streaming (ship during intro, pilot after).
+    /// </summary>
+    public Node3D Target { get; set; }
+
+    // 24u is the design's "comfortable" radius; chunks are 64u, so the player sits in
+    // one chunk and clips at most a few neighbors. Spawn/recycle thresholds pad that
+    // with half/full chunk diagonals so nothing pops in or vanishes at the edge.
+    public const float StreamRadius = 24f;
 
     public override void _Ready()
     {
@@ -40,19 +51,56 @@ public partial class SpitefulCartographer : Node3D
         // stays in lockstep with dialogue/quest seeds even if the terrain re-rolls.
         _zoneSeed = TracerySeedRegistry.Derive(ZoneManager.Instance.WorldSeed, "palette:" + zone.Id);
 
-        // Stub-first: forge one chunk synchronously at the origin.
-        // Worker-thread offload lands with the intro flight system.
         // Terrain noise rides the same Tracery chain as the palette — hills and hues
         // are born from one seed, so a zone always looks like it sounds.
-        int terrainSeed = TracerySeedRegistry.Derive(ZoneManager.Instance.WorldSeed, "terrain:" + zone.Id);
-        var data = LithoForgeBasalt.Forge(terrainSeed, ChunkGridSize, ChunkCellSize, padRadius: 12f);
+        _terrainBaseSeed = TracerySeedRegistry.Derive(ZoneManager.Instance.WorldSeed, "terrain:" + zone.Id);
+
+        // Forge the origin chunk synchronously; streaming takes over once Target is set.
+        var data = LithoForgeBasalt.Forge(_terrainBaseSeed, ChunkGridSize, ChunkCellSize, padRadius: 12f);
         SpawnChunk(Vector2I.Zero, data);
     }
 
     public override void _PhysicsProcess(double delta)
     {
-        // Stub: ship position is fixed at origin until the intro flight lands.
-        // TODO: track real ship coords and request/recycle chunks by distance.
+        if (Target == null || !Target.IsInsideTree())
+            return;
+
+        Vector3 pos = Target.GlobalPosition;
+        float chunkWorldSize = ChunkGridSize * ChunkCellSize; // 64u
+
+        int playerCellX = Mathf.FloorToInt(pos.X / chunkWorldSize + 0.5f);
+        int playerCellY = Mathf.FloorToInt(pos.Z / chunkWorldSize + 0.5f);
+
+        float halfDiag = chunkWorldSize * Mathf.Sqrt(2f) * 0.5f;
+        float spawnDist = StreamRadius + halfDiag;      // ~69u: cell center close enough to forge
+        float recycleDist = StreamRadius + chunkWorldSize * Mathf.Sqrt(2f); // ~114u: far enough to drop
+
+        int windowRadius = Mathf.CeilToInt(recycleDist / chunkWorldSize) + 1;
+
+        for (int dx = -windowRadius; dx <= windowRadius; dx++)
+        {
+            for (int dy = -windowRadius; dy <= windowRadius; dy++)
+            {
+                var cell = new Vector2I(playerCellX + dx, playerCellY + dy);
+                float distToCenter = pos.XZ().DistanceTo(new Vector2(cell.X * chunkWorldSize, cell.Y * chunkWorldSize));
+
+                if (distToCenter < spawnDist)
+                    EnsureChunk(cell);
+                else if (distToCenter > recycleDist && _activeChunks.ContainsKey(cell))
+                    RecycleChunk(cell);
+            }
+        }
+    }
+
+    private void EnsureChunk(Vector2I cell)
+    {
+        if (_activeChunks.ContainsKey(cell))
+            return;
+
+        // Per-cell seed keeps each chunk deterministic: same world, same cell, same rock.
+        int cellSeed = TracerySeedRegistry.Derive(_terrainBaseSeed, "cell:" + cell.X + ":" + cell.Y);
+        var data = LithoForgeBasalt.Forge(cellSeed, ChunkGridSize, ChunkCellSize);
+        SpawnChunk(cell, data);
     }
 
     /// <summary>

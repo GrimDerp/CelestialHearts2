@@ -1,12 +1,25 @@
-Wait — "data generator name: SkeletonGreen" was the original message, then corrected: "Skeleton Green the manager class function spawns entities that are created using CreativeSeeds." So SkeletonGreen = spawner/recycler manager. The general "system that generates and spawns and recycles (managers) for all kinds of stuff, including whats on screen; the spitefulCartography class is a manager like this as well" — so there's a family of managers: SkeletonGreen (entities), SpitefulCartography (zones/maps), plus asset painter managers. Maybe name the general pattern "Manager" or give it an umbrella term. Let me describe it as a manager family with stubs.
+Wait — "data generator name: SkeletonGreen" was the original message, then corrected: "Skeleton Green the manager class function spawns 
+entities that are created using CreativeSeeds." So SkeletonGreen = spawner/recycler manager. The general "system that generates and spawns 
+and recycles (managers) for all kinds of stuff, including whats on screen; the spitefulCartography class is a manager like this as well" — 
+so there's a family of managers: SkeletonGreen (entities), SpitefulCartography (zones/maps), plus asset painter managers. Maybe name the 
+general pattern "Manager" or give it an umbrella term. Let me describe it as a manager family with stubs.
 
-| `SpitefulCartography` | Zone map generation + spawner/recycler for zone content | Manager family member; feeds meshes to normal-map system | | `QuestEngine` | Quest generation | Uses Tracery | | `DialogueMachine` | Dialogue generation | Uses Tracery | | `Tracery` | Branching storyline simulation library | Shared dependency | | Normal map system (name TBD) | ... | | Living pixels (name TBD) | ... | | Asset Painters (manager family) | Generate/paint assets at runtime | "we are going to build managers to paint them" |
+| `SpitefulCartography` | Zone map generation + spawner/recycler for zone content | Manager family member; feeds meshes to normal-map system | | 
+`QuestEngine` | Quest generation | Uses Tracery | | `DialogueMachine` | Dialogue generation | Uses Tracery | | `Tracery` | Branching storyline 
+simulation library | Shared dependency | | Normal map system (name TBD) | ... | | Living pixels (name TBD) | ... | | Asset Painters (manager family) | 
+Generate/paint assets at runtime | "we are going to build managers to paint them" |
 
-Buses: | `StarLight` | Fire-and-forget event bus (autoload, implemented M0.5) | Typed topics; PigeonPost reuses pattern in-game | | `Constellation` | Request-response command bus (stub) | ... | | `PigeonPost` | In-game delivery/communication mechanic | Reuses StarLight/Constellation patterns at story layer |
+Buses: | `StarLight` | Fire-and-forget event bus (autoload, implemented M0.5) | Typed topics; PigeonPost reuses pattern in-game | | `Constellation` | 
+Request-response command bus (stub) | ... | | `PigeonPost` | In-game delivery/communication mechanic | Reuses StarLight/Constellation patterns at story layer |
 
-Character roster: heliotrope-ish names. User said "we can also use interesting 'heliotrope'-ish names as gameCharacter names." And one protagonist's nickname is "Wheels" (short for "training"). So the roster section:
 
-• Protagonist #1: nickname "Wheels" (short for "Training") — heliotrope-ish full name? I shouldn't invent too much... but user asked for character names during planning, and said "lets try chatterbox" (that was a bus name candidate, now replaced). For the roster, let me propose heliotrope-ish names as candidates pending Boss approval. E.g., Celia (existing Heliotrope Enterprise character from WorkBench1!). AGENTS.md mentions "Heliotrope Enterprise characters (Celia,
+Character roster: heliotrope-ish names. User said "we can also use interesting 'heliotrope'-ish names as gameCharacter names." And one protagonist's
+ nickname is "Wheels" (short for "training"). So the roster section:
+
+• Protagonist #1: nickname "Wheels" (short for "Training") — heliotrope-ish full name? I shouldn't invent too much... but user asked for character 
+names during planning, and said "lets try chatterbox" (that was a bus name candidate, now replaced). For the roster, let me propose heliotrope-ish 
+names as candidates pending Boss approval. E.g., Celia (existing Heliotrope Enterprise character from WorkBench1!). AGENTS.md mentions "Heliotrope 
+Enterprise characters (Celia,
 Lipsync)." So Celia is a real name in their universe — great candidate. Let me propose:
   • Protagonist: "Wheels" (short for Training) — full name TBD/candidate
   • Celia — from Heliotrope Enterprise lore
@@ -16,4 +29,5 @@ Lipsync)." So Celia is a real name in their universe — great candidate. Let me
 
 Aesthetic section (§6 Aesthetics & Tone):
 
-• UI language: DOS × C/PM (C++/Pascal? or "C/PM" = C and PM... user wrote "DOS and C/PM had a threeway with lisp on a bed of SNES, in PS1x's basement") — let me quote it verbatim as the aesthetic north star.
+• UI language: DOS × C/PM (C++/Pascal? or "C/PM" = C and PM... user wrote "DOS and C/PM had a threeway with lisp on a bed of SNES, in 
+PS1x's basement") — let me quote it verbatim as the aesthetic north star.

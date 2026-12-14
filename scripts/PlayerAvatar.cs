@@ -7,6 +7,9 @@ public partial class PlayerAvatar : CharacterBody3D
 
 	public System.Action InteractPressed;
 
+	// Modal UI (sheet panel) owns the pilot while it's open.
+	public bool InputLocked { get; set; }
+
 	public override void _Ready()
 	{
 		var bodyMesh = new MeshInstance3D();
@@ -26,6 +29,14 @@ public partial class PlayerAvatar : CharacterBody3D
 
 	public override void _PhysicsProcess(double delta)
 	{
+		if (InputLocked)
+		{
+			// Modal UI has the pilot: no input, but gravity still settles them to the floor.
+			Velocity = new Vector3(0, Velocity.Y - 9.8f * (float)delta, 0);
+			MoveAndSlide();
+			return;
+		}
+
 		Vector3 wish = Vector3.Zero;
 		if (Input.IsActionPressed("move_up")) wish -= CameraForward();
 		if (Input.IsActionPressed("move_down")) wish += CameraForward();

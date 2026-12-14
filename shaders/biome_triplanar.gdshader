@@ -46,4 +46,12 @@ void fragment() {
 
 	ALBEDO = albedo;
 	EMISSION = albedo * 0.18;
+
+	// Chunky pixel relief: snap the normal to an 8-direction set so light rakes
+	// across the dithered surface in flat SNES-style bands, not smooth gradients.
+	vec3 qn = normalize(wn);
+	qn.x = floor(qn.x * 2.0 + 0.5) / 2.0;
+	qn.z = floor(qn.z * 2.0 + 0.5) / 2.0;
+	qn.y = max(qn.y, 0.5);
+	NORMAL = normalize(qn);
 }
