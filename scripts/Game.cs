@@ -1,5 +1,6 @@
 using Godot;
 using CelestialHearts2.Autoloads;
+using CelestialHearts2.Systems.CharacterSheet;
 using CelestialHearts2.Systems.SpitefulCartography;
 using CelestialHearts2.Systems.TerminalGui;
 using CelestialHearts2.Systems.WorldBoot;
@@ -15,6 +16,14 @@ public partial class Game : Node3D
 	private Camera3D _camera;
 	private int _storySeed;
 	private bool _introDone;
+
+	// Orbit camera: right-mouse drag circles the target. Yaw/pitch are radians,
+	// pitch clamped so we never dive under the floor or stare from god-view.
+	private CharacterSheetPanel _sheetPanel;
+	private bool _orbiting;
+	private float _orbitYaw = Mathf.Pi; // yaw 0 is +Z; the house angle sits at -Z, so start there
+	private float _orbitPitch = 0.54f; // matches the house offset (0,6,-10) on release, no snap-jump
+	private const float OrbitRadius = 14f;
 
 	public override void _Ready()
 	{
@@ -71,6 +80,12 @@ public partial class Game : Node3D
 		};
 		hudLayer.AddChild(_statusLabel);
 		AddChild(hudLayer);
+
+		// Pilot-and-ship sheet: one panel, three faces (Tab/I/C).
+		var sheetLayer = new CanvasLayer { Name = "SheetLayer", Layer = 6 };
+		_sheetPanel = CharacterSheetPanel.Create();
+		sheetLayer.AddChild(_sheetPanel);
+		AddChild(sheetLayer);
 
 		PlaceMarker("ShipDock", "ship_entry", new Vector3(4f, 4.5f, -6f));
 		PlaceMarker("EastRidgeExit", "zone_exit", new Vector3(28f, 0.5f, 4f));
@@ -149,7 +164,25 @@ public partial class Game : Node3D
 			return;
 
 		Vector3 target = _introDone && _avatar != null ? _avatar.Position : _ship.Position;
-		Vector3 desired = target + new Vector3(0f, 6f, -10f);
+
+		// While orbiting, the mouse owns the offset; otherwise snap back to the house angle.
+		Vector3 desired;
+		if (_orbiting)
+		{
+			// GetLastMouseVelocity is the per-frame mouse delta in 4.7; no GetMouseMotion here.
+			var motion = Input.GetLastMouseVelocity();
+			_orbitYaw -= (float)motion.X * 0.003f;
+			_orbitPitch = Mathf.Clamp(_orbitPitch - (float)motion.Y * 0.003f, -1.2f, 0.45f);
+			desired = target + new Vector3(
+				Mathf.Sin(_orbitYaw) * Mathf.Cos(_orbitPitch),
+				Mathf.Sin(_orbitPitch),
+				Mathf.Cos(_orbitYaw) * Mathf.Cos(_orbitPitch)) * OrbitRadius;
+		}
+		else
+		{
+			desired = target + new Vector3(0f, 6f, -10f);
+		}
+
 		_camera.Position = _camera.Position.Lerp(desired, delta * 4f);
 		_camera.LookAt(target + new Vector3(0f, 1f, 0f), Vector3.Up);
 	}
@@ -182,8 +215,31 @@ public partial class Game : Node3D
 
 	public override void _UnhandledInput(InputEvent @event)
 	{
-		if (@event is InputEventKey key && key.Pressed && !key.Echo && key.Keycode == Key.Escape)
-			TogglePause();
+		if (@event is InputEventKey key && key.Pressed && !key.Echo)
+		{
+			switch (key.Keycode)
+			{
+				case Key.Escape:
+					TogglePause();
+					break;
+				case Key.Tab:
+					_sheetPanel.Toggle(CharacterSheetPanel.Face.Combined);
+					break;
+				case Key.I:
+					_sheetPanel.Toggle(CharacterSheetPanel.Face.Inventory);
+					break;
+				case Key.C:
+					_sheetPanel.Toggle(CharacterSheetPanel.Face.Sheet);
+					break;
+			}
+		}
+
+		// Right-mouse drag = orbit. Release anywhere ends the drag, not just on the button.
+		if (@event is InputEventMouseButton mb)
+		{
+			if (mb.ButtonIndex == MouseButton.Right)
+				_orbiting = mb.Pressed;
+		}
 	}
 
 	private void TogglePause()
