@@ -1,0 +1,182 @@
+Bonus Polish: Ignition Flash
+
+In ShipLandingController.StartRetroBurn(), add a temporary OmniLight3D child under the thruster nozzle 
+(LightColor = Color(0.4, 0.85, 1.0), LightEnergy = 6.0, OmniRange = 25.0) that flickers during the 1.6-second burn and turns off on touchdown—it will cast crisp retro lighting onto the ground and shockwave ring right as the ship touches down.
+Here are both pieces—the WoW / FFXIV-style CharacterBody3D movement controller and the 16-bit dithered thruster plume 
+shader for your ship's final 50-unit retro-burn.
+
+1. MMO Player Movement Controller (MmoPlayerController.cs)
+
+Attach this to your Player (CharacterBody3D). It supports classic MMO movement rules:
+• LMB + RMB held together moves forward automatically.
+• A/D behavior switches dynamically: When holding Right-Click (steering), A/D strafe left/right; when Right-Click is 
+released, A/D smoothly turn the character (and sync the camera yaw when idle).
+• Dedicated Strafe keys (Q/E) always strafe regardless of mouse state.
+• Backpedaling (S) moves at a classic reduced speed (0.55x).
+csharp
+using Godot;
+
+public partial class MmoPlayerController : CharacterBody3D
+{
+    [Export] public MmoPlayerCameraRig CameraRig;
+
+    [ExportGroup("Movement")]
+    [Export] public float RunSpeed = 7.5f;
+    [Export] public float BackpedalMultiplier = 0.55f;
+    [Export] public float KeyboardTurnSpeed = 2.6f; // Radians/sec when turning with A/D
+    [Export] public float JumpVelocity = 8.5f;
+
+    private float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
+
+    public override void _PhysicsProcess(double delta)
+    {
+        if (CameraRig == null || !CameraRig.IsGameplayActive) return;
+
+        float dt = (float)delta;
+        Vector3 velocity = Velocity;
+
+        // 1. Gravity & Jump
+        if (!IsOnFloor())
+        {
+            velocity.Y -= _gravity * dt;
+        }
+        else if (Input.IsActionJustPressed("jump")) // Map Spacebar to "jump" in Input Map
+        {
+            velocity.Y = JumpVelocity;
+        }
+
+        // 2. Read directional inputs (map these in Project Settings -> Input Map)
+        bool moveForward = Input.IsActionPressed("move_forward") || CameraRig.IsMouseRunningForward();
+        bool moveBack = Input.IsActionPressed("move_back");
+        bool turnOrStrafeLeft = Input.IsActionPressed("move_left");   // A
+        bool turnOrStrafeRight = Input.IsActionPressed("move_right"); // D
+        bool pureStrafeLeft = Input.IsActionPressed("strafe_left");   // Q
+        bool pureStrafeRight = Input.IsActionPressed("strafe_right"); // E
+
+        bool rightMouseSteering = Input.IsMouseButtonPressed(MouseButton.Right);
+
+        // 3. Keyboard Turning (only when RMB is NOT held)
+        float strafeInput = 0f;
+        if (rightMouseSteering)
+        {
+            if (turnOrStrafeLeft) strafeInput -= 1f;
+            if (turnOrStrafeRight) strafeInput += 1f;
+        }
+        else
+        {
+            float turnDir = 0f;
+            if (turnOrStrafeLeft) turnDir += 1f;
+            if (turnOrStrafeRight) turnDir -= 1f;
+
+            if (Mathf.Abs(turnDir) > 0.01f)
+            {
+                RotateY(turnDir * KeyboardTurnSpeed * dt);
+            }
+        }
+
+        if (pureStrafeLeft) strafeInput -= 1f;
+        if (pureStrafeRight) strafeInput += 1f;
+
+        // 4. Forward / Backpedal Velocity
+        float forwardInput = 0f;
+        if (moveForward) forwardInput += 1f;
+        if (moveBack) forwardInput -= 1f;
+
+        Vector3 forwardDir = -GlobalTransform.Basis.Z;
+        Vector3 rightDir = GlobalTransform.Basis.X;
+
+        Vector3 moveDir = (forwardDir * forwardInput + rightDir * strafeInput).Normalized();
+        float currentSpeed = (forwardInput < 0f && Mathf.Abs(strafeInput) < 0.01f)
+            ? RunSpeed * BackpedalMultiplier
+            : RunSpeed;
+
+        velocity.X = moveDir.X * currentSpeed;
+        velocity.Z = moveDir.Z * currentSpeed;
+
+        Velocity = velocity;
+        MoveAndSlide();
+    }
+}
+Use code with caution.
+
+Quick Input Map Checklist
+
+In Project → Project Settings → Input Map, ensure you have:
+• move_forward (W, Up)
+• move_back (S, Down)
+• move_left (A, Left)
+• move_right (D, Right)
+• strafe_left (Q)
+• strafe_right (E)
+• jump (Space)
+(Tip: In MmoPlayerCameraRig.cs, if the player turns with A/D while neither mouse button is 
+held, set _yaw = PlayerBody.Rotation.Y; at the end of _Process so the camera smoothly follows behind their back just like WoW.)
+
+2. 16-Bit Dithered Thruster Plume Shader (retro_thruster.gdshader)
+
+To give your final 50-unit retro-burn that SNES / Metroid: Zero Mission / CPS1 anime exhaust look:
+1. Create a MeshInstance3D under your ship's engine nozzle using a CylinderMesh (Top Radius = 0.25, Bottom Radius = 1.1, 
+Height = 4.5, Cap Top = false, Cap Bottom = false) and assign it to ThrusterPlumeNode in ShipLandingController.cs.
+2. Apply this ShaderMaterial to create a scrolling, pixel-snapped plasma jet with a white-hot core → electric 
+yan/gold → deep orange stepped ramp and 4x4 Bayer dithered tail:
+glsl
+shader_type spatial;
+render_mode unshaded, cull_disabled;
+
+uniform float pixel_snap : hint_range(16.0, 128.0) = 32.0; // Matches 32 texels/unit
+uniform float scroll_speed : hint_range(1.0, 20.0) = 9.0;
+uniform vec3 core_color : source_color = vec3(1.0, 1.0, 0.95);
+uniform vec3 mid_color  : source_color = vec3(0.35, 0.90, 1.0); // Classic anime/Zero Mission cyan-blue
+uniform vec3 outer_color: source_color = vec3(1.0, 0.45, 0.10); // Hot orange exhaust tip
+
+float bayer4x4(vec2 pos) {
+    int x = int(mod(pos.x, 4.0));
+    int y = int(mod(pos.y, 4.0));
+    float m[16] = float[16](
+        0.0/16.0, 8.0/16.0, 2.0/16.0, 10.0/16.0,
+        12.0/16.0, 4.0/16.0, 14.0/16.0, 6.0/16.0,
+        3.0/16.0, 11.0/16.0, 1.0/16.0, 9.0/16.0,
+        15.0/16.0, 7.0/16.0, 13.0/16.0, 5.0/16.0
+    );
+    return m[x + y * 4];
+}
+
+// Lightweight procedural hash so no external noise texture is required
+float pixel_hash(vec2 p) {
+    return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+}
+
+void fragment() {
+    // 1. Snap UVs to 32x32 texel grid (UV.y = 0 at nozzle, 1 at exhaust tip)
+    vec2 snapped_uv = floor(UV * pixel_snap) / pixel_snap;
+    
+    // 2. Scroll blocky plasma streaks downward along the cone
+    vec2 flow_uv = vec2(snapped_uv.x * 16.0, floor((snapped_uv.y - TIME * scroll_speed * 0.15) * 24.0));
+    float streak = pixel_hash(flow_uv);
+    
+    // 3. Intensity fades from nozzle (UV.y = 0) to tip (UV.y = 1)
+    float length_falloff = 1.0 - snapped_uv.y;
+    float energy = length_falloff * (0.75 + streak * 0.45);
+    
+    // 4. Bayer dither dissolve at the exhaust tail
+    if (energy < 0.22 + bayer4x4(FRAGCOORD.xy) * 0.35) {
+        discard;
+    }
+    
+    // 5. Hard 3-band arcade color step
+    vec3 final_col = outer_color;
+    if (energy > 0.72) {
+        final_col = core_color;
+    } else if (energy > 0.46) {
+        final_col = mid_color;
+    }
+    
+    ALBEDO = final_col;
+}
+Use code with caution.
+
+Bonus Polish: Ignition Flash
+
+In ShipLandingController.StartRetroBurn(), add a temporary OmniLight3D child under the thruster nozzle 
+(LightColor = Color(0.4, 0.85, 1.0), LightEnergy = 6.0, OmniRange = 25.0) that flickers during the 1.6-second burn 
+and turns off on touchdown—it will cast crisp retro lighting onto the ground and shockwave ring right as the ship touches down.

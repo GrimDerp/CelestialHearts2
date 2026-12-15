@@ -10,6 +10,10 @@ public partial class PlayerAvatar : CharacterBody3D
 	// Modal UI (sheet panel) owns the pilot while it's open.
 	public bool InputLocked { get; set; }
 
+	// Mouselook-to-move: Game pushes a wish direction (camera-forward + strafe bias)
+	// while right-mouse is held. Blended with WASD, so both schemes coexist.
+	public Vector3 MouseWish { get; set; }
+
 	public override void _Ready()
 	{
 		var bodyMesh = new MeshInstance3D();
@@ -42,6 +46,7 @@ public partial class PlayerAvatar : CharacterBody3D
 		if (Input.IsActionPressed("move_down")) wish += CameraForward();
 		if (Input.IsActionPressed("strafe_right")) wish += CameraRight();
 		if (Input.IsActionPressed("strafe_left")) wish -= CameraRight();
+		wish += MouseWish;
 
 		var velocity = Velocity;
 		if (wish != Vector3.Zero)

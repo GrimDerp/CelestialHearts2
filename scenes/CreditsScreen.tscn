@@ -39,7 +39,9 @@ horizontal_alignment = 1
 
 [node name="BodyLabel" type="Label" parent="CenterBox/VBox"]
 layout_mode = 2
-text = "Celestial Hearts is a work in progress.
+text = "TheGrimDerp and Fantastic Friday
+
+Celestial Hearts is a work in progress.
 All the stars in this project are placeholders for now."
 horizontal_alignment = 1
 

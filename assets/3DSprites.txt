@@ -1,0 +1,234 @@
+is there a way to have invisible 3d models that are covered with billboard sprites? we are building a sprite-painting progra,
+
+Yes—you can do this in Godot 4.7.2 by combining an invisible depth-only occlusion mesh with a MultiMeshInstance3D 
+(or GpuParticles3D surface emitter) that scatters camera-facing billboard sprites across the mesh's surface.
+This is the exact technique used in 3D painterly/impasto renderers (such as Dreams or stylized foliage/cloud shells): t
+he underlying 3D mesh remains invisible in color, but still writes to the depth buffer so sprites on the back side of the model don't bleed through the front.
+
+1. The Two-Layer Architecture
+
+To make a 3D model look like a cohesive, solid volume of painted billboard sprites rather than a transparent cloud of overlapping stickers:
+1. Invisible Depth-Prepass Hull (MeshInstance3D):
+	• Uses your actual 3D mesh (slightly shrunk inward along vertex normals by ~0.05 units so front-facing sprites don't z-fight with it).
+	• Uses a shader with color_mask disabled (render_mode depth_draw_always; + ALPHA = 0.0; or writing only to depth) 
+	so it is 100% invisible to the color buffer, yet blocks any billboard sprites positioned on the far side of the model.
+2. Surface-Painted Billboard Cloud (MultiMeshInstance3D):
+	• Renders thousands of QuadMesh sprites in a single draw call, each placed on a sampled triangle point of your 3D 
+	mesh and storing the mesh's surface normal and UV/vertex color in its instance data.
+
+2. Step 1: Invisible Depth-Occlusion Shader (depth_only_hull.gdshader)
+
+Apply this to your base MeshInstance3D (or set Grow = -0.05 on a StandardMaterial3D / vertex shader offset) so it 
+occludes rear sprites without drawing any pixels:
+glsl
+shader_type spatial;
+// Renders before transparent/alpha-tested sprites and writes depth without drawing color
+render_mode unshaded, depth_draw_always, cull_back;
+
+uniform float shrink_offset = 0.06;
+
+void vertex() {
+    // Pull hull slightly inward so front-side billboard quads never clip into it
+    VERTEX -= NORMAL * shrink_offset;
+}
+
+void fragment() {
+    // Output zero color while depth_draw_always still populates the Z-buffer
+    ALBEDO = vec3(0.0);
+    ALPHA = 0.0;
+}
+Use code with caution.
+(Note: In Godot 4's forward+ renderer, if ALPHA = 0.0 skips depth writes on your GPU, set render_mode depth_prepass_alpha;
+ or use a Viewport background color match; alternatively, setting ALPHA = 1.0; with ALBEDO sampling the sky/background—or 
+ using ALPHA_SCISSOR_THRESHOLD = 1.0; with depth_draw_always—guarantees hardware Z-buffer writes.)
+
+3. Step 2: C# Surface Sampler & Painter (SpriteMeshPainter.cs)
+
+For your sprite-painting program, this C# tool samples points evenly across any Mesh (weighted by triangle area 
+so large triangles don't look sparse), and also lets you paint new billboard strokes directly onto the 3D surface via 
+raycast hit points and normals:
+csharp
+using Godot;
+using System.Collections.Generic;
+
+public partial class SpriteMeshPainter : MultiMeshInstance3D
+{
+    [Export] public Mesh TargetMesh;
+    [Export] public int SpriteCount = 2500;
+    [Export] public float SpriteScale = 0.18f;
+
+    private struct SurfaceStamp
+    {
+        public Vector3 Position;
+        public Vector3 Normal;
+        public Color Tint;
+        public float Scale;
+        public float AtlasIndex; // Selects brush stroke variant in sprite sheet
+    }
+
+    private readonly List<SurfaceStamp> _stamps = new();
+
+    public override void _Ready()
+    {
+        if (TargetMesh != null)
+        {
+            PopulateUniformSurface(TargetMesh, SpriteCount);
+        }
+    }
+
+    // Populates the invisible 3D mesh with area-weighted billboard sprites
+    public void PopulateUniformSurface(Mesh mesh, int count)
+    {
+        _stamps.Clear();
+        var mdt = new MeshDataTool();
+        mdt.CreateFromSurface(mesh, 0);
+
+        int faceCount = mdt.GetFaceCount();
+        float[] cumulativeAreas = new float[faceCount];
+        float totalArea = 0f;
+
+        for (int i = 0; i < faceCount; i++)
+        {
+            Vector3 a = mdt.GetVertex(mdt.GetFaceVertex(i, 0));
+            Vector3 b = mdt.GetVertex(mdt.GetFaceVertex(i, 1));
+            Vector3 c = mdt.GetVertex(mdt.GetFaceVertex(i, 2));
+            totalArea += 0.5f * (b - a).Cross(c - a).Length();
+            cumulativeAreas[i] = totalArea;
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            float r = (float)GD.RandRange(0.0, totalArea);
+            int faceIdx = System.Array.BinarySearch(cumulativeAreas, r);
+            if (faceIdx < 0) faceIdx = ~faceIdx;
+            faceIdx = Mathf.Clamp(faceIdx, 0, faceCount - 1);
+
+            int i0 = mdt.GetFaceVertex(faceIdx, 0);
+            int i1 = mdt.GetFaceVertex(faceIdx, 1);
+            int i2 = mdt.GetFaceVertex(faceIdx, 2);
+
+            // Random barycentric coordinates for uniform point on triangle
+            float r1 = Mathf.Sqrt((float)GD.RandRange(0.0, 1.0));
+            float r2 = (float)GD.RandRange(0.0, 1.0);
+            float w0 = 1f - r1;
+            float w1 = r1 * (1f - r2);
+            float w2 = r1 * r2;
+
+            Vector3 pos = mdt.GetVertex(i0) * w0 + mdt.GetVertex(i1) * w1 + mdt.GetVertex(i2) * w2;
+            Vector3 normal = (mdt.GetVertexNormal(i0) * w0 + mdt.GetVertexNormal(i1) * w1 + mdt.GetVertexNormal(i2) * w2).Normalized();
+
+            _stamps.Add(new SurfaceStamp
+            {
+                Position = pos,
+                Normal = normal,
+                Tint = Colors.White,
+                Scale = SpriteScale * (float)GD.RandRange(0.85, 1.25),
+                AtlasIndex = GD.Randi() % 4
+            });
+        }
+
+        RebuildMultiMesh();
+    }
+
+    // Call this from your painting tool when raycasting against the invisible collider!
+    public void PaintStrokeAt(Vector3 localPos, Vector3 localNormal, Color brushColor, float brushSize, int spriteVariant)
+    {
+        _stamps.Add(new SurfaceStamp
+        {
+            Position = localPos,
+            Normal = localNormal.Normalized(),
+            Tint = brushColor,
+            Scale = brushSize,
+            AtlasIndex = spriteVariant
+        });
+
+        RebuildMultiMesh();
+    }
+
+    private void RebuildMultiMesh()
+    {
+        var mm = new MultiMesh
+        {
+            TransformFormat = MultiMesh.TransformFormatEnum.Transform3D,
+            UseColors = true,
+            UseCustomData = true,
+            InstanceCount = _stamps.Count,
+            Mesh = new QuadMesh { Size = Vector2.One }
+        };
+
+        for (int i = 0; i < _stamps.Count; i++)
+        {
+            var s = _stamps[i];
+            // Store scale in basis; billboarding is handled in the vertex shader
+            Transform3D xform = new Transform3D(Basis.Identity.Scaled(Vector3.One * s.Scale), s.Position);
+            mm.SetInstanceTransform(i, xform);
+            mm.SetInstanceColor(i, s.Tint);
+            // Pack surface normal (RGB) + brush atlas index (A) for lighting & sprite selection
+            mm.SetInstanceCustomData(i, new Color(
+                s.Normal.X * 0.5f + 0.5f,
+                s.Normal.Y * 0.5f + 0.5f,
+                s.Normal.Z * 0.5f + 0.5f,
+                s.AtlasIndex
+            ));
+        }
+
+        Multimesh = mm;
+    }
+}
+Use code with caution.
+
+4. Step 3: Surface-Lit Billboard Shader (painted_billboard.gdshader)
+
+The secret to making a 3D object covered in 2D billboards look genuinely three-dimensional (and not like flat confetti)
+ is passing the underlying 3D mesh's surface normal into the billboard's NORMAL output via INSTANCE_CUSTOM. That way, 
+ every billboard faces the camera, while shading and shadows still wrap smoothly around the invisible 3D form!
+glsl
+shader_type spatial;
+render_mode depth_draw_opaque, cull_disabled;
+
+uniform sampler2D sprite_sheet : filter_nearest, source_color;
+uniform float sheet_columns = 4.0;
+uniform float alpha_cutoff : hint_range(0.0, 1.0) = 0.5;
+
+varying vec3 surface_normal;
+
+void vertex() {
+    // 1. Unpack the underlying 3D mesh normal from INSTANCE_CUSTOM.rgb
+    vec3 unpacked_norm = INSTANCE_CUSTOM.rgb * 2.0 - 1.0;
+    surface_normal = normalize((MODEL_MATRIX * vec4(unpacked_norm, 0.0)).xyz);
+
+    // 2. Camera-facing billboard while preserving instance scale
+    float scale_x = length(MODEL_MATRIX[0].xyz);
+    float scale_y = length(MODEL_MATRIX[1].xyz);
+
+    MODELVIEW_MATRIX = VIEW_MATRIX * mat4(
+        INV_VIEW_MATRIX[0] * scale_x,
+        INV_VIEW_MATRIX[1] * scale_y,
+        INV_VIEW_MATRIX[2],
+        MODEL_MATRIX[3]
+    );
+    MODELVIEW_NORMAL_MATRIX = mat3(MODELVIEW_MATRIX);
+
+    // 3. Select sprite frame from horizontal sprite sheet via INSTANCE_CUSTOM.a
+    float frame = floor(INSTANCE_CUSTOM.a);
+    UV.x = (UV.x + frame) / sheet_columns;
+}
+
+void fragment() {
+    vec4 tex = texture(sprite_sheet, UV);
+    if (tex.a < alpha_cutoff) {
+        discard;
+    }
+
+    ALBEDO = tex.rgb * COLOR.rgb;
+    // Feed the invisible 3D mesh's normal into Godot's lighting pipeline!
+    NORMAL = (VIEW_MATRIX * vec4(surface_normal, 0.0)).xyz;
+}
+Use code with caution.
+
+Why This Works Great for a Sprite-Painting Program
+
+• Real 3D Raycast Painting: Attach a standard CollisionShape3D (generated via CreateTrimeshCollision()) to the invisible 3D model. When the user drags their brush across the viewport, raycast to get hit_position and hit_normal, and call PaintStrokeAt(...) to stamp new sprites onto the model.
+• True 3D Lighting on 2D Sprites: Because NORMAL comes from the 3D surface rather than the flat quad, rotating a directional light or spinning the model shades the painted sprites cohesively as a single sculpted form.
+• Bone / Skinning Support (Optional): If you ever want the sprite-covered model to animate with a skeleton, you can swap MultiMeshInstance3D for a GpuParticles3D node with Emission Shape = Surface Points + Normal (Directed)—Godot's particle system natively supports skinned mesh emission in real time.
+
