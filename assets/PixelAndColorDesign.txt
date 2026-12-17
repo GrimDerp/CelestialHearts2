@@ -1,7 +1,6 @@
 
 
-git add -A && git commit -m "Your commit message" && git push
-git add -A && git commit -m "adding RydiaPaitnerAdept" && git push
+
 
 32 pixels per meter (32x32 per 1.0 Godot unit) is an ideal sweet spot for a 2.5D/HD-2D game in Godot.
 Since a standard humanoid character is roughly 1.5 to 1.8 meters tall, a 32-texel ratio gives your characters a canvas height of 48 to 58 pixels. That provides enough vertical resolution for expressive 16-bit anime facial features while still preserving the chunky, readable silhouettes of 8-bit and 16-bit hardware.

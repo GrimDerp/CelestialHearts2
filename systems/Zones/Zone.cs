@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using CelestialHearts2.Systems.AetherWeave;
+using CelestialHearts2.Systems.Tracery;
 
 namespace CelestialHearts2.Systems.Zones;
 

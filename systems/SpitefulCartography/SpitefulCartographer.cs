@@ -16,17 +16,17 @@ public partial class SpitefulCartographer : Node3D
     [Export] public int ChunkGridSize { get; set; } = 32;
     [Export] public float ChunkCellSize { get; set; } = 2.0f;
 
-    private struct ChunkPair
+    public struct ChunkPair
     {
         public MeshInstance3D Mesh;
         public StaticBody3D Body;
         public CollisionShape3D Shape;
     }
 
-    private readonly List<ChunkPair> _pool = new();
-    private readonly System.Collections.Generic.Dictionary<Vector2I, ChunkPair> _activeChunks = new();
-    private int _zoneSeed;
-    private int _terrainBaseSeed;
+    public readonly List<ChunkPair> _pool = new();
+    public readonly System.Collections.Generic.Dictionary<Vector2I, ChunkPair> _activeChunks = new();
+    public int _zoneSeed;
+    public int _terrainBaseSeed;
 
     /// <summary>
     /// The node whose position drives streaming (ship during intro, pilot after).
@@ -36,7 +36,7 @@ public partial class SpitefulCartographer : Node3D
     // 24u is the design's "comfortable" radius; chunks are 64u, so the player sits in
     // one chunk and clips at most a few neighbors. Spawn/recycle thresholds pad that
     // with half/full chunk diagonals so nothing pops in or vanishes at the edge.
-    public const float StreamRadius = 24f;
+    public const float StreamRadius = 48f;
 
     public override void _Ready()
     {
@@ -75,7 +75,7 @@ public partial class SpitefulCartographer : Node3D
         float spawnDist = StreamRadius + halfDiag;      // ~69u: cell center close enough to forge
         float recycleDist = StreamRadius + chunkWorldSize * Mathf.Sqrt(2f); // ~114u: far enough to drop
 
-        int windowRadius = Mathf.CeilToInt(recycleDist / chunkWorldSize) + 1;
+        int windowRadius = Mathf.CeilToInt(recycleDist / chunkWorldSize) + 2; // +2 extends spawn by 1 cell in each direction
 
         for (int dx = -windowRadius; dx <= windowRadius; dx++)
         {
@@ -97,8 +97,10 @@ public partial class SpitefulCartographer : Node3D
         if (_activeChunks.ContainsKey(cell))
             return;
 
-        // Per-cell seed keeps each chunk deterministic: same world, same cell, same rock.
-        int cellSeed = TracerySeedRegistry.Derive(_terrainBaseSeed, "cell:" + cell.X + ":" + cell.Y);
+        // Per-cell seed keeps each chunk deterministic, modulated by Tracery/AetherWeave/GM state.
+        string gmLine = WorldBlackboard.Instance != null ? WorldBlackboard.Instance.GetFlag("gm_last_line", "") : "";
+        string weaveTag = ZoneManager.AetherWeave != null ? ZoneManager.AetherWeave.GetHashCode().ToString() : "0";
+        int cellSeed = TracerySeedRegistry.Derive(_terrainBaseSeed, $"cell:{cell.X}:{cell.Y}:gm:{gmLine.GetHashCode()}:aw:{weaveTag}");
         var data = LithoForgeBasalt.Forge(cellSeed, ChunkGridSize, ChunkCellSize);
         SpawnChunk(cell, data);
     }

@@ -1,4 +1,5 @@
 shader_type spatial;
+render_mode cull_front, unshaded;
 
 // Palette texture: 4x4 RGBA (row 2 = accents). Built by PixelPaletteForge.
 uniform sampler2D palette_tex : hint_default_white, filter_nearest, repeat_disable;

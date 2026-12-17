@@ -40,6 +40,7 @@ public partial class MainMenu : Control
 	private void OnNewGamePressed()
 	{
 		SaveManager.Instance.NewGame();
+		// Trigger the Starfall landing sequence: cinematic intro -> handoff -> gameplay
 		SceneManager.Instance.GoTo(SceneManager.GamePath);
 	}
 

@@ -7,7 +7,7 @@ option request-timeout 0
 	
 
 	temperature 0.420
-	num_ctx 102400
+	num_ctx 81920
 	top_p 0.9669
 	top_k 0
 	repeat_penalty 1.069420
@@ -16,14 +16,15 @@ option request-timeout 0
 	provider add ollama --type ollama --base-url "http://localhost:11434/v1" --discover-models true
 
 	# 2. Register models with explicit 32k context windows
-	model add ollama/Final-Friday-X-Dev:latest  --name "Final-Friday-X-Dev" --context-window 102400 --default-max-tokens 16384
-	model add ollama/final-friday-VI:latest --name "Final Friday VI" --context-window 102400 --default-max-tokens 16384
+	model add ollama/Super-Final-Friday-IV-Dev:latest --name "Super-Final-Friday-IV-Dev" --context-window 81920 --default-max-tokens 24576
+	model add ollama/Super-Final-Friday-DevX:latest --name "Final-Friday-X-Dev" --context-window 102400 --default-max-tokens 24576
+	model add ollama/final-friday-VI:latest --name "Final Friday VI" --context-window 81920 --default-max-tokens 16384
 	model add ollama/freaky-deaky-friday:latest --name "Final Friday IV" --context-window 69632 --default-max-tokens 16384
 	model add ollama/freak-leash-gemma:latest --name "Freak Leash Gemma (Freya)" --context-window 131072 --default-max-tokens 16384
 	model add ollama/fantastic-friday:latest --name "Fantastic Friday" --context-window 131072 --default-max-tokens 16384
 
 	# 3. Model tier assignments (Freya as default startup, Friday as small agent model)
-	model large ollama/final-friday-VI:latest
+	model large ollama/Super-Final-Friday-DevX:latest  
 	model small ollama/fantastic-friday:latest
 
 	# 4. MCP server 1 - RAG read/search (port 8000)

@@ -27,6 +27,13 @@ public partial class SaveManager : Node
 			["created_at"] = Time.GetTicksMsec()
 		};
 		WriteSave(save);
+
+		var tree = (Engine.GetMainLoop() as SceneTree);
+		if (tree != null)
+		{
+			var game = tree.Root.GetNodeOrNull<Game>("Game");
+			game?.OnNewGame();
+		}
 	}
 
 	public void SaveProgress(float playtimeSeconds)

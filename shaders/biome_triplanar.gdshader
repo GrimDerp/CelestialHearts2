@@ -38,7 +38,7 @@ void fragment() {
 
 	// Dither between adjacent palette columns at texel scale (CPS1/SNES gradients).
 	// The 4x4 Bayer matrix is the difference between "arcade" and "spreadsheet".
-	vec2 dith = wp * TEXELS_PER_METER / 4.0;
+	vec2 dith = (wp.xz + vec2(wp.y)) * TEXELS_PER_METER / 4.0;
 	float dithered_col = mod(col + step(0.5, bayer4(dith)), 4.0);
 
 	vec2 uv = vec2((dithered_col + 0.5) / 4.0, (row + 0.5) / 4.0);

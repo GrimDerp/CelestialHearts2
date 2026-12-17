@@ -2,11 +2,21 @@
 
 This document provides essential context for agents working in the WorkBench1, shell, and FridayCore codebases. Focus on non-obvious patterns, conventions, and gotchas that aren't self-evident from reading a few files.
 
----
+## Codebase Navigation & Token Rules
+1. **Map First:** Always read `REPO_MAP.md` before searching or opening `.cs` files. 
+2. **No Full-File Reads:** Never read a `.cs` file over 150 lines in full. Use
+`REPO_MAP.md` line numbers to read targeted 50–80 line slices around the target
+method.
+3. **Scene Inspection via MCP:** Do not read raw `.tscn` text files to understand node
+trees; query the live/editor scene tree via your Godot MCP tool instead.
+4. **One Subsystem Per Session:** Audit one vertical slice at a time (e.g.,
+`PlayerStateMachine` -> `CameraRig`). Write findings to `AUDIT.md`, then clear session
+context before starting the next slice.
 
 ## 🎮 Godot 4.7 Documentation Reference
 
 - **Local Reference Path:** `F:/AiStuff/Projects/WorkBench1/Godot-Docs-4-7`
+
 - **API & Class Lookups:** Before writing or modifying code using unfamiliar Godot 4.7 nodes, signals, enums, or C# methods, read `F:/AiStuff/Projects/WorkBench1/Godot-Docs-4-7/classes/class_<classname>.rst` (in lowercase, e.g., `class_characterbody3d.rst`). Do not guess Godot 4.x API signatures from older 3.x or 4.0–4.3 memory.
 - **Conceptual & C# Guides:** For engine patterns, shaders, or C#-specific differences (such as PascalCase naming and `Signal` delegates), search `F:/AiStuff/Projects/WorkBench1/Godot-Docs-4-7/tutorials/` using grep/search tools rather than reading large tutorial trees indiscriminately.
 - **Read-Only Constraint:** Never modify, create, or delete files inside `F:/AiStuff/Projects/WorkBench1/Godot-Docs-4-7`.

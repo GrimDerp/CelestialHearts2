@@ -1,0 +1,20 @@
+# Godot & C# Build Artifacts
+.godot/
+.mono/
+bin/
+obj/
+builds/
+
+# Godot Metadata & Serialized Resources
+*.import
+*.uid
+*.tres
+*.res
+
+# Binary Media & 3D Assets
+*.glb
+*.fbx
+*.png
+*.wav
+*.ogg
+

@@ -175,11 +175,14 @@ black/indigo to your stage's atmospheric sky color, and add a brief 2-frame whit
 
 
 
-To build that classic Metroid / 16-bit anime intro sequence—where the camera idles high above the terrain, locks onto your ship punching through the atmosphere, tracks it through a shockwave touchdown, and smoothly hands control over to your over-the-shoulder rig—organize the sequence around a state-driven Camera Director paired with a ground-projected dithered shockwave shader.
+To build that classic Metroid / 16-bit anime intro sequence—where the camera idles high above the terrain, locks onto 
+your ship punching through the atmosphere, tracks it through a shockwave touchdown, and smoothly hands control over to 
+your over-the-shoulder rig—organize the sequence around a state-driven Camera Director paired with a ground-projected dithered shockwave shader.
 
 1. Intro Sequence & Camera State Machine
 
-Use a dedicated IntroCameraDirector node that smoothly blends position and look-at targets across four distinct phases before handing control to your standard third-person rig.
+Use a dedicated IntroCameraDirector node that smoothly blends position and look-at targets across four distinct phases 
+before handing control to your standard third-person rig.
 gdscript
 extends Camera3D
 
@@ -235,7 +238,9 @@ Use code with caution.
 
 2. Retro Dithered Landing Shockwave Shader
 
-To match your SNES / Zero Mission / CPS1 aesthetic on landing, avoid soft transparent rings. Place a large flat QuadMesh (e.g., 40x40 units) just 0.05 units above the ground at the landing pad, give it a ShaderMaterial, and animate its progress uniform from 0.0 to 1.0 over 0.8 seconds upon touchdown.
+To match your SNES / Zero Mission / CPS1 aesthetic on landing, avoid soft transparent rings. Place a large flat 
+QuadMesh (e.g., 40x40 units) just 0.05 units above the ground at the landing pad, give it a ShaderMaterial, and 
+animate its progress uniform from 0.0 to 1.0 over 0.8 seconds upon touchdown.
 glsl
 shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -284,21 +289,31 @@ Use code with caution.
 3. Touchdown & Player Spawn Choreography
 
 Pair the shockwave shader with a burst of chunky pixel dust clouds and an explicit beat before spawning the player:
-1. Retro Dust Ring (GPUParticles3D): Configure a RING emission shape (radius = 2.5) around the ship's landing struts using your Nearest-filtered, alpha-scissored pixel-art smoke sprite sheet. Set radial velocity to 12.0 with strong damping (8.0) so chunky dust clouds blast outward and hang in the air.
-2. Screen Shake & Steam Vent: On touchdown, trigger a 0.35s decaying vertical camera shake, fire the shockwave shader tween, and switch the camera to LANDING_IMPACT.
-3. Player Spawn & Camera Swoop: Wait 1.2s as the shockwave clears and the cockpit/hatch opens, instantiate or enable the player character beside the ship, and switch the camera state to SWOOP_TO_PLAYER so it glides smoothly into the over-the-shoulder position.
+1. Retro Dust Ring (GPUParticles3D): Configure a RING emission shape (radius = 2.5) around the ship's landing struts 
+using your Nearest-filtered, alpha-scissored pixel-art smoke sprite sheet. Set radial velocity to 12.0 with strong 
+damping (8.0) so chunky dust clouds blast outward and hang in the air.
+2. Screen Shake & Steam Vent: On touchdown, trigger a 0.35s decaying vertical camera shake, fire the shockwave shader 
+tween, and switch the camera to LANDING_IMPACT.
+3. Player Spawn & Camera Swoop: Wait 1.2s as the shockwave clears and the cockpit/hatch opens, instantiate or enable 
+the player character beside the ship, and switch the camera state to SWOOP_TO_PLAYER so it glides smoothly into the over-the-shoulder position.
 If you'd like to refine the transition into gameplay, let me know:
 • How your ship lands (vertical VTOL thruster hover vs. angled runway/skid touchdown)
 • Your over-the-shoulder camera offset and whether it uses mouse-look or tank/arcade turning
 I can wire up the exact landing controller and handoff script to your player node.
 
-in C# godot 4.7.2: the camera is for the most part fixed third person over the shoulder, but for some sequences such as this intro landing, it will be doing lazy circles about 20u in diameter, ~100units up, then look at the ship once it breaks through into the skybox, and focus on the ship as it lands (perhaps a shader to send out landing shockwaves/ dustclouds?) then the player spawns upon ship landing, and the camera gently swoops over to the player and takes its place over their shoulder
+in C# godot 4.7.2: the camera is for the most part fixed third person over the shoulder, but for some sequences such 
+as this intro landing, it will be doing lazy circles about 20u in diameter, ~100units up, then look at the ship once it 
+breaks through into the skybox, and focus on the ship as it lands (perhaps a shader to send out landing shockwaves/ 
+dustclouds?) then the player spawns upon ship landing, and the camera gently swoops over to the player and takes its place over their shoulder
 
-To implement this intro sequence in Godot 4.7.2 with C#, structure the camera as a state machine (IntroCameraRig.cs) that orbits high above the scene, locks onto the ship as it breaks through the Y skybox boundary, frames the landing shockwave and dust burst, and then smoothly swoops into your over-the-shoulder marker once the player spawns.
+To implement this intro sequence in Godot 4.7.2 with C#, structure the camera as a state machine (IntroCameraRig.cs) 
+that orbits high above the scene, locks onto the ship as it breaks through the Y skybox boundary, frames the landing 
+shockwave and dust burst, and then smoothly swoops into your over-the-shoulder marker once the player spawns.
 
 1. C# Intro Camera & Sequence Controller (IntroCameraRig.cs)
 
-Attach this script to your Camera3D node. Use Quaternion.Slerp during the swoop phase so the camera rotation eases naturally onto the player's shoulder without gimbal snapping.
+Attach this script to your Camera3D node. Use Quaternion.Slerp during the swoop phase so the camera rotation eases 
+naturally onto the player's shoulder without gimbal snapping.
 csharp
 using Godot;
 
@@ -498,7 +513,8 @@ Use code with caution.
 
 2. Retro Dithered Landing Shockwave Shader (landing_shockwave.gdshader)
 
-To keep the 16-bit SNES / Metroid: Zero Mission / CPS1 aesthetic consistent on the ground, attach a flat QuadMesh (Size = 36, 36, Orientation = Face Y) 0.05 units above your landing pad and assign this shader:
+To keep the 16-bit SNES / Metroid: Zero Mission / CPS1 aesthetic consistent on the ground, attach a flat 
+QuadMesh (Size = 36, 36, Orientation = Face Y) 0.05 units above your landing pad and assign this shader:
 glsl
 shader_type spatial;
 render_mode unshaded, cull_disabled;
@@ -562,7 +578,8 @@ For the gameplay camera, WoW / FFXIV-style MMO mouselook uses a clean two-button
 
 1. Simple Free-Fall + 50-Unit Retro-Burn Ship Controller (ShipLandingController.cs)
 
-Attach this to your Ship (Node3D). It falls linearly at FreeFallSpeed until RetroBurnStartY (50.0), then fires the main thrusters, flares a retro plume mesh/particles, pitches the nose level, and smoothly eases onto LandingTargetY (0.0).
+Attach this to your Ship (Node3D). It falls linearly at FreeFallSpeed until RetroBurnStartY (50.0), 
+then fires the main thrusters, flares a retro plume mesh/particles, pitches the nose level, and smoothly eases onto LandingTargetY (0.0).
 csharp
 using Godot;
 
@@ -777,13 +794,15 @@ csharp
 var mmoRig = _spawnedPlayer.GetNode<MmoPlayerCameraRig>("CameraPivot/SpringArm3D");
 mmoRig.IsGameplayActive = true;
 
-Here are both pieces—the WoW / FFXIV-style CharacterBody3D movement controller and the 16-bit dithered thruster plume shader for your ship's final 50-unit retro-burn.
+Here are both pieces—the WoW / FFXIV-style CharacterBody3D movement controller and the 16-bit dithered thruster plume s
+hader for your ship's final 50-unit retro-burn.
 
 1. MMO Player Movement Controller (MmoPlayerController.cs)
 
 Attach this to your Player (CharacterBody3D). It supports classic MMO movement rules:
 • LMB + RMB held together moves forward automatically.
-• A/D behavior switches dynamically: When holding Right-Click (steering), A/D strafe left/right; when Right-Click is released, A/D smoothly turn the character (and sync the camera yaw when idle).
+• A/D behavior switches dynamically: When holding Right-Click (steering), A/D strafe left/right; when 
+Right-Click is released, A/D smoothly turn the character (and sync the camera yaw when idle).
 • Dedicated Strafe keys (Q/E) always strafe regardless of mouse state.
 • Backpedaling (S) moves at a classic reduced speed (0.55x).
 csharp
