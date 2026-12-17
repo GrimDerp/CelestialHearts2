@@ -6,9 +6,9 @@ public partial class MmoPlayerController : CharacterBody3D
 
     [ExportGroup("Movement")]
     [Export] public float RunSpeed = 7.5f;
-    [Export] public float BackpedalMultiplier = 0.55f;
+    [Export] public float BackpedalMultiplier = 0.69f;
     [Export] public float KeyboardTurnSpeed = 2.6f; // Radians/sec when turning with A/D
-    [Export] public float JumpVelocity = 8.5f;
+    [Export] public float JumpVelocity = 12.5f;
 
     private float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
 
@@ -54,7 +54,9 @@ public partial class MmoPlayerController : CharacterBody3D
 
             if (Mathf.Abs(turnDir) > 0.01f)
             {
-                RotateY(turnDir * KeyboardTurnSpeed * dt);
+                float deltaYaw = turnDir * KeyboardTurnSpeed * dt;
+                RotateY(deltaYaw);
+                CameraRig.AddYaw(deltaYaw);
             }
         }
 

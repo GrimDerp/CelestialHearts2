@@ -7,6 +7,9 @@ public partial class MmoPlayerCameraRig : SpringArm3D
 
     [ExportGroup("MMO Camera Feel")]
     [Export] public float MouseSensitivity = 0.004f;
+    [Export] public bool InvertMouseX = false;
+    [Export] public bool InvertMouseY = false;
+    [Export] public float CameraOffsetX = -0.4f; // 1 unit to the left of the avatar
     [Export] public float MinPitchDegrees = -75f;
     [Export] public float MaxPitchDegrees = 65f;
     [Export] public float MinZoom = 1.2f;
@@ -17,18 +20,76 @@ public partial class MmoPlayerCameraRig : SpringArm3D
     private float _targetZoom;
     private float _yaw;
     private float _pitch = -12f * (Mathf.Pi / 180f);
+    public float Pitch { get => _pitch; set => _pitch = value; }
     private bool _leftMouseHeld;
     private bool _rightMouseHeld;
+    private bool _isGameplayActive;
+    private SettingsManager _settingsManager;
+    private PlayerAvatar _avatar;
 
-    public bool IsGameplayActive { get; set; } = false;
+    public bool IsGameplayActive
+    {
+        get => _isGameplayActive;
+        set
+        {
+            _isGameplayActive = value;
+            if (!_isGameplayActive)
+            {
+                _leftMouseHeld = false;
+                _rightMouseHeld = false;
+                Input.MouseMode = Input.MouseModeEnum.Visible;
+            }
+        }
+    }
 
     public override void _Ready()
     {
         _targetZoom = SpringLength;
         if (PlayerBody != null)
         {
-            _yaw = PlayerBody.Rotation.Y;
+            _yaw = PlayerBody.GlobalRotation.Y;
         }
+
+        _settingsManager = GetNodeOrNull<SettingsManager>("/root/SettingsManager");
+        if (_settingsManager != null)
+        {
+            _settingsManager.SettingsChanged += ApplySettingsFromManager;
+            ApplySettingsFromManager();
+        }
+        else
+        {
+            ApplyCameraOffset();
+        }
+
+        // Default framing: dead-center (no horizontal offset), shoulder-height pivot,
+        // pulled back with slight downward angle for over-the-shoulder gameplay.
+        CameraOffsetX = 0.0f;
+        Position = new Vector3(0f, 1.5f, 4.0f);
+        _pitch = -12f * (Mathf.Pi / 180f); // Initial pitch ~-12°
+    }
+
+    public override void _ExitTree()
+    {
+        if (_settingsManager != null)
+        {
+            _settingsManager.SettingsChanged -= ApplySettingsFromManager;
+        }
+    }
+
+    public void ApplySettingsFromManager()
+    {
+        if (_settingsManager == null) return;
+
+        MouseSensitivity = _settingsManager.MouseSensitivity;
+        InvertMouseX = _settingsManager.InvertMouseX;
+        InvertMouseY = _settingsManager.InvertMouseY;
+        CameraOffsetX = _settingsManager.CameraOffsetX;
+        ApplyCameraOffset();
+    }
+
+    private void ApplyCameraOffset()
+    {
+        Position = new Vector3(CameraOffsetX, Position.Y, Position.Z);
     }
 
     public override void _UnhandledInput(InputEvent @event)
@@ -53,12 +114,18 @@ public partial class MmoPlayerCameraRig : SpringArm3D
 
         if (@event is InputEventMouseMotion motion && (_leftMouseHeld || _rightMouseHeld))
         {
-            _yaw -= motion.Relative.X * MouseSensitivity;
-            _pitch = Mathf.Clamp(
-                _pitch - motion.Relative.Y * MouseSensitivity,
-                Mathf.DegToRad(MinPitchDegrees),
-                Mathf.DegToRad(MaxPitchDegrees)
-            );
+            // Only process look when avatar is visible (not locked during intro or with sheet open).
+            if (!_avatar.InputLocked)
+            {
+                float yawSign = InvertMouseX ? 1f : -1f;
+                float pitchSign = InvertMouseY ? 1f : -1f;
+                _yaw += motion.Relative.X * MouseSensitivity * yawSign;
+                _pitch = Mathf.Clamp(
+                    _pitch + motion.Relative.Y * MouseSensitivity * pitchSign,
+                    Mathf.DegToRad(MinPitchDegrees),
+                    Mathf.DegToRad(MaxPitchDegrees)
+                );
+            }
         }
     }
 
@@ -72,13 +139,17 @@ public partial class MmoPlayerCameraRig : SpringArm3D
         if (_rightMouseHeld)
         {
             // Right-drag steers the player character's facing yaw directly
-            PlayerBody.Rotation = new Vector3(0f, _yaw, 0f);
-            CameraPivot.Rotation = new Vector3(_pitch, 0f, 0f);
+            PlayerBody.GlobalRotation = new Vector3(0f, _yaw, 0f);
         }
-        else
+
+        CameraPivot.GlobalRotation = new Vector3(_pitch, _yaw, 0f);
+    }
+
+    public void AddYaw(float deltaYaw)
+    {
+        if (!_leftMouseHeld)
         {
-            // Left-drag (or idle) orbits the camera independently of player facing
-            CameraPivot.GlobalRotation = new Vector3(_pitch, _yaw, 0f);
+            _yaw += deltaYaw;
         }
     }
 

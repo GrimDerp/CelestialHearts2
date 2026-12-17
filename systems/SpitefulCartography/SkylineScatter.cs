@@ -20,10 +20,10 @@ public partial class SkylineScatter : Node3D
         public bool InUse;
     }
 
-    [Export] public int PoolSize { get; set; } = 12;
-    [Export] public float SpawnRadius { get; set; } = 80f;
-    [Export] public float RecycleRadius { get; set; } = 110f;
-    [Export] public float ScatterCellSize { get; set; } = 16f;
+    [Export] public int PoolSize { get; set; } = 24;
+    [Export] public float SpawnRadius { get; set; } = 128f;
+    [Export] public float RecycleRadius { get; set; } = 256f;
+    [Export] public float ScatterCellSize { get; set; } = 32f;
 
     /// <summary>Node whose position drives the skyline (ship during intro, pilot after).</summary>
     public Node3D Target { get; set; }
@@ -59,7 +59,7 @@ public partial class SkylineScatter : Node3D
             var beacon = new OmniLight3D
             {
                 LightColor = palette.Colors[8 + (i % 4)],
-                LightEnergy = 5f,
+                LightEnergy = 8f,
                 LightSize = 3f,
                 ShadowEnabled = false,
                 DistanceFadeEnabled = true,
@@ -110,14 +110,14 @@ public partial class SkylineScatter : Node3D
         var rng = new RandomNumberGenerator();
         rng.Seed = (uint)(cellSeed & 0x7FFFFFFF);
 
-        // Not every cell gets a structure: ~55% density keeps the skyline airy.
-        if (rng.Randf() > 0.55f)
+        // Not every cell gets a structure: ~64% density keeps the skyline airy.
+        if (rng.Randf() > 0.64f)
             return;
 
         float halfCell = ScatterCellSize * 0.5f;
-        float width = rng.RandfRange(1f, 4f);
-        float depth = rng.RandfRange(1f, 4f);
-        float height = rng.RandfRange(2f, 8f);
+        float width = rng.RandfRange(1f, 8f);
+        float depth = rng.RandfRange(1f, 8f);
+        float height = rng.RandfRange(2f, 12f);
 
         var boxMesh = (BoxMesh)_pool[slotIndex].Box.Mesh;
         boxMesh.Size = new Vector3(width, height, depth);

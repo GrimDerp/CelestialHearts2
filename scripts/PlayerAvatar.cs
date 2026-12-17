@@ -1,14 +1,18 @@
 using Godot;
+using CelestialHearts2.Systems.Entities;
 
 public partial class PlayerAvatar : CharacterBody3D
 {
-	[Export] public float MoveSpeed { get; set; } = 6f;
-	[Export] public float JumpVelocity { get; set; } = 5.5f;
+	[Export] public float MoveSpeed { get; set; } = 6.9f;
+	[Export] public float JumpVelocity { get; set; } = 8.5f;
 
 	public System.Action InteractPressed;
 
 	// Modal UI (sheet panel) owns the pilot while it's open.
 	public bool InputLocked { get; set; }
+
+	// MmoPlayerCameraRig attached to this body for WoW/FFXIV-style over-the-shoulder framing.
+	private MmoPlayerCameraRig _cameraRig;
 
 	// Mouselook-to-move: Game pushes a wish direction (camera-forward + strafe bias)
 	// while right-mouse is held. Blended with WASD, so both schemes coexist.
@@ -29,6 +33,17 @@ public partial class PlayerAvatar : CharacterBody3D
 		capsuleShape.Height = 1.8f;
 		shapeNode.Shape = capsuleShape;
 		AddChild(shapeNode);
+
+		// Attach WoW/FFXIV-style camera rig for over-the-shoulder gameplay framing.
+		_cameraRig = new MmoPlayerCameraRig { Name = "CameraRig" };
+		_cameraRig.PlayerBody = this;
+		_cameraRig.IsGameplayActive = true;
+		AddChild(_cameraRig);
+
+		// Initialize camera rig with dead-center framing (no horizontal offset) and shoulder-height pivot.
+		_cameraRig.CameraOffsetX = 0.0f;
+		_cameraRig.Position = new Vector3(0f, 1.5f, 4.0f); // Upper-chest/shoulder height, pulled back
+		_cameraRig.Pitch = -12f * (Mathf.Pi / 180f); // Initial downward angle (~-12°)
 	}
 
 	public override void _PhysicsProcess(double delta)

@@ -5,6 +5,16 @@ using CelestialHearts2.Systems.Tracery;
 
 namespace CelestialHearts2.Systems.SpitefulCartography;
 
+[System.Flags]
+public enum CoarseNeighborFlags
+{
+    None  = 0,
+    North = 1 << 0, // -Z edge
+    South = 1 << 1, // +Z edge
+    West  = 1 << 2, // -X edge
+    East  = 1 << 3  // +X edge
+}
+
 /// <summary>
 /// Pure-data terrain forge. Runs on worker threads: zero scene tree access.
 /// Produces heightfield + mesh arrays + collision shape for one chunk.
@@ -54,6 +64,33 @@ public static class LithoForgeBasalt
                 heightData[z * gridSize + x] = h;
             }
         }
+		//Vertex Stitching (Eliminates T-Junction Cracks)
+		//After generating the height grid float[,] heights of size (vertsPerSide, vertsPerSide) 
+		//where vertsPerSide = (gridSize / lodStep) + 1, snap odd border vertices whenever that 
+		//edge touches a lower-resolution neighbor:
+		
+		static void StitchBorders(float[,] heights, int vertsPerSide, CoarseNeighborFlags coarseEdges)
+		{
+
+    int last = vertsPerSide - 1;
+
+    if (coarseEdges.HasFlag(CoarseNeighborFlags.North))
+        for (int x = 1; x < last; x += 2)
+            heights[x, 0] = (heights[x - 1, 0] + heights[x + 1, 0]) * 0.5f;
+
+    if (coarseEdges.HasFlag(CoarseNeighborFlags.South))
+        for (int x = 1; x < last; x += 2)
+            heights[x, last] = (heights[x - 1, last] + heights[x + 1, last]) * 0.5f;
+
+    if (coarseEdges.HasFlag(CoarseNeighborFlags.West))
+        for (int z = 1; z < last; z += 2)
+            heights[0, z] = (heights[0, z - 1] + heights[0, z + 1]) * 0.5f;
+
+    if (coarseEdges.HasFlag(CoarseNeighborFlags.East))
+        for (int z = 1; z < last; z += 2)
+            heights[last, z] = (heights[last, z - 1] + heights[last, z + 1]) * 0.5f;
+}
+
 
         var vertices = new Vector3[gridSize * gridSize];
         var normals = new Vector3[gridSize * gridSize];
@@ -90,8 +127,8 @@ public static class LithoForgeBasalt
                 int c = a + gridSize;
                 int d = c + 1;
 
-                indices[idx++] = a; indices[idx++] = c; indices[idx++] = b;
-                indices[idx++] = b; indices[idx++] = c; indices[idx++] = d;
+                indices[idx++] = a; indices[idx++] = b; indices[idx++] = c;
+                indices[idx++] = b; indices[idx++] = d; indices[idx++] = c;
             }
         }
 

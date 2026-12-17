@@ -6,6 +6,10 @@ public partial class SettingsMenu : Control
 	private HSlider _musicSlider;
 	private HSlider _sfxSlider;
 	private HSlider _uiSlider;
+	private HSlider _mouseSensitivitySlider;
+	private HSlider _cameraOffsetXSlider;
+	private CheckButton _invertMouseYToggle;
+	private CheckButton _invertMouseXToggle;
 	private Button _backButton;
 
 	public override void _Ready()
@@ -40,6 +44,25 @@ public partial class SettingsMenu : Control
 		_uiSlider.ValueChanged += OnUiChanged;
 		_backButton.Pressed += OnBackPressed;
 
+		var vbox = GetNode<VBoxContainer>("CenterBox/VBox");
+		_mouseSensitivitySlider = EnsureSliderRow(
+			vbox, "MouseSensitivityRow", "Mouse Sensitivity",
+			0.001, 0.012, 0.0005, SettingsManager.Instance.MouseSensitivity);
+		_cameraOffsetXSlider = EnsureSliderRow(
+			vbox, "CameraOffsetXRow", "Camera Offset X",
+			-2.5, 2.5, 0.1, SettingsManager.Instance.CameraOffsetX);
+		_invertMouseYToggle = EnsureToggleRow(
+			vbox, "InvertMouseYRow", "Invert Mouse Y",
+			SettingsManager.Instance.InvertMouseY);
+		_invertMouseXToggle = EnsureToggleRow(
+			vbox, "InvertMouseXRow", "Invert Mouse X",
+			SettingsManager.Instance.InvertMouseX);
+
+		_mouseSensitivitySlider.ValueChanged += OnMouseSensitivityChanged;
+		_cameraOffsetXSlider.ValueChanged += OnCameraOffsetXChanged;
+		_invertMouseYToggle.Toggled += OnInvertMouseYToggled;
+		_invertMouseXToggle.Toggled += OnInvertMouseXToggled;
+
 		_backButton.GrabFocus();
 	}
 
@@ -65,6 +88,92 @@ public partial class SettingsMenu : Control
 	{
 		SettingsManager.Instance.UiVolume = (float)value;
 		ApplyAndSave();
+	}
+
+	private void OnMouseSensitivityChanged(double value)
+	{
+		SettingsManager.Instance.MouseSensitivity = (float)value;
+		SettingsManager.Instance.SaveSettings();
+	}
+
+	private void OnCameraOffsetXChanged(double value)
+	{
+		SettingsManager.Instance.CameraOffsetX = (float)value;
+		SettingsManager.Instance.SaveSettings();
+	}
+
+	private void OnInvertMouseYToggled(bool pressed)
+	{
+		SettingsManager.Instance.InvertMouseY = pressed;
+		SettingsManager.Instance.SaveSettings();
+	}
+
+	private void OnInvertMouseXToggled(bool pressed)
+	{
+		SettingsManager.Instance.InvertMouseX = pressed;
+		SettingsManager.Instance.SaveSettings();
+	}
+
+	private static HSlider EnsureSliderRow(
+		VBoxContainer vbox, string rowName, string labelText,
+		double min, double max, double step, double initialValue)
+	{
+		var existing = vbox.GetNodeOrNull<HSlider>($"{rowName}/Value");
+		if (existing != null)
+		{
+			existing.MinValue = min;
+			existing.MaxValue = max;
+			existing.Step = step;
+			existing.Value = initialValue;
+			return existing;
+		}
+
+		var row = new HBoxContainer { Name = rowName };
+		var label = new Label
+		{
+			Text = labelText,
+			SizeFlagsHorizontal = SizeFlags.ExpandFill
+		};
+		var slider = new HSlider
+		{
+			Name = "Value",
+			MinValue = min,
+			MaxValue = max,
+			Step = step,
+			Value = initialValue,
+			CustomMinimumSize = new Vector2(180f, 0f)
+		};
+		row.AddChild(label);
+		row.AddChild(slider);
+		vbox.AddChild(row);
+		return slider;
+	}
+
+	private static CheckButton EnsureToggleRow(
+		VBoxContainer vbox, string rowName, string labelText, bool initialPressed)
+	{
+		var existing = vbox.GetNodeOrNull<CheckButton>($"{rowName}/Value");
+		if (existing != null)
+		{
+			existing.ButtonPressed = initialPressed;
+			return existing;
+		}
+
+		var row = new HBoxContainer { Name = rowName };
+		var label = new Label
+		{
+			Text = labelText,
+			SizeFlagsHorizontal = SizeFlags.ExpandFill
+		};
+		var toggle = new CheckButton
+		{
+			Name = "Value",
+			ButtonPressed = initialPressed
+		};
+		row.AddChild(label);
+		row.AddChild(toggle);
+		vbox.AddChild(row);
+		return toggle;
 	}
 
 	private void ApplyAndSave()

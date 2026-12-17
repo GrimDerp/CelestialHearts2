@@ -11,6 +11,12 @@ public partial class SettingsManager : Node
 	public float SfxVolume { get; set; } = 0.85f;
 	public float UiVolume { get; set; } = 0.6f;
 	public int WindowMode { get; set; } = 0;
+	public float MouseSensitivity { get; set; } = 0.004f;
+	public bool InvertMouseX { get; set; } = false;
+	public bool InvertMouseY { get; set; } = false;
+	public float CameraOffsetX { get; set; } = -1.0f;
+
+	public event System.Action SettingsChanged;
 
 	public static SettingsManager Instance => _instance ?? (Engine.GetMainLoop() as SceneTree).Root.GetNode<SettingsManager>("SettingsManager");
 
@@ -28,7 +34,11 @@ public partial class SettingsManager : Node
 			["music_volume"] = MusicVolume,
 			["sfx_volume"] = SfxVolume,
 			["ui_volume"] = UiVolume,
-			["window_mode"] = WindowMode
+			["window_mode"] = WindowMode,
+			["mouse_sensitivity"] = MouseSensitivity,
+			["invert_mouse_x"] = InvertMouseX,
+			["invert_mouse_y"] = InvertMouseY,
+			["camera_offset_x"] = CameraOffsetX
 		};
 
 		string json = Json.Stringify(settings);
@@ -37,6 +47,8 @@ public partial class SettingsManager : Node
 			if (file != null)
 				file.StoreString(json);
 		}
+
+		SettingsChanged?.Invoke();
 	}
 
 	private void LoadSettings()
@@ -60,5 +72,9 @@ public partial class SettingsManager : Node
 		if (data.ContainsKey("sfx_volume")) SfxVolume = data["sfx_volume"].AsSingle();
 		if (data.ContainsKey("ui_volume")) UiVolume = data["ui_volume"].AsSingle();
 		if (data.ContainsKey("window_mode")) WindowMode = data["window_mode"].AsInt32();
+		if (data.ContainsKey("mouse_sensitivity")) MouseSensitivity = data["mouse_sensitivity"].AsSingle();
+		if (data.ContainsKey("invert_mouse_x")) InvertMouseX = data["invert_mouse_x"].AsBool();
+		if (data.ContainsKey("invert_mouse_y")) InvertMouseY = data["invert_mouse_y"].AsBool();
+		if (data.ContainsKey("camera_offset_x")) CameraOffsetX = data["camera_offset_x"].AsSingle();
 	}
 }

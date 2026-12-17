@@ -31,10 +31,6 @@ public partial class Game : Node3D
 	private bool _lookOnly;   // middle-mouse held: camera rotates, pilot holds position
 	private bool _lookMove;  // right-mouse held: look AND the pilot advances where you point
 	private float _strafeAccum;
-	private Node3D _orbitRig;
-	private Node3D _orbitPitchNode;
-	private SpringArm3D _springArm;
-	private const float OrbitRadius = 6f;
 
 	// Intro keyframes: ship drop start/end, camera anchor, arc waypoint, rig end pose.
 	private static readonly Vector3 ShipDropStart = new(6f, 90f, -12f);
@@ -175,27 +171,6 @@ public partial class Game : Node3D
 		_cinematicCamera.GlobalPosition = IntroCamAnchor;
 		_cinematicCamera.LookAtFromPosition(IntroCamAnchor, ShipDropStart, Vector3.Up);
 
-		// Orbit rig: yaw node > pitch node > spring arm > camera. The cinematic
-		// camera owns the first ~10 seconds; after handoff this rig does the look.
-		_orbitRig = new Node3D { Name = "OrbitRig" };
-		_orbitPitchNode = new Node3D { Name = "OrbitPitch" };
-		_springArm = new SpringArm3D
-		{
-			Name = "SpringArm",
-			SpringLength = OrbitRadius,
-			Margin = 0.5f,
-			Shape = new SphereShape3D { Radius = 0.25f },
-		};
-		_orbitPitchNode.AddChild(_springArm);
-		// The camera sits at the arm's full length; SpringArm pulls it in on geometry.
-		_camera.Reparent(_springArm); // Use Reparent to avoid "already has a parent" error
-		_camera.Position = new Vector3(0f, 0f, OrbitRadius);
-		_orbitRig.AddChild(_orbitPitchNode);
-		AddChild(_orbitRig);
-
-		// Start the rig at the intro anchor so the orbit begins from there (for gameplay fallback)
-		_orbitRig.Position = IntroCamAnchor;
-
 		Ready_StarfallSetup();
 
 		SpawnInitialChunks();
@@ -220,7 +195,7 @@ public partial class Game : Node3D
 		_avatar.SetPhysicsProcess(false);
 		_avatar.InputLocked = true;
 
-		// The Player as an entity: identity + subsystem bridges. The avatar is the body,
+		// The Player as an entity: identity + subsystem bridges. The avatar is the body, and we'll be adding skeletons & animations later
 		// the entity is the "who". Inventory/craft/music route through their sources of truth.
 		_playerEntity = new PlayerEntity { Name = "PlayerEntity" };
 		AddChild(_playerEntity);
@@ -301,11 +276,6 @@ public partial class Game : Node3D
 	{
 		// Park the rig where the cinematic ends so the swap is seamless: behind the
 		// pilot at head height, facing +Z toward the outcrop center.
-		_orbitRig.Position = GameplayRigPos;
-		_orbitRig.Rotation = new Vector3(0f, Mathf.Pi, 0f);
-		_orbitPitchNode.Rotation = new Vector3(-0.25f, 0f, 0f);
-
-		// Swing the cinematic camera into the rig camera's exact transform, then swap.
 		var tween = CreateTween();
 		tween.TweenProperty(_cinematicCamera, "global_transform", _camera.GlobalTransform, 1.0f)
 			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
@@ -328,11 +298,12 @@ public partial class Game : Node3D
 			_avatar.InputLocked = false;
 			GD.Print($"[Handoff] Avatar: Visible={_avatar.Visible}, Physics={_avatar.IsPhysicsProcessing()}, InputLocked={_avatar.InputLocked}");
 
-			// Snap rig to avatar head height with FF14-style over-the-shoulder offset
-			_orbitRig.GlobalPosition = _avatar.GlobalPosition + new Vector3(0f, 1.6f, 0f);
-			_orbitPitchNode.Position = new Vector3(0.75f, 0.25f, 0f);
-			_springArm.SpringLength = OrbitRadius;
-			_camera.Position = new Vector3(0f, 0f, OrbitRadius);
+			// Transfer camera ownership to the rig attached on PlayerAvatar
+			if (_camera != null && _cinematicCamera != null)
+			{
+				_cinematicCamera.Current = false;
+				_camera.Current = true;
+			}
 		}
 
 		if (_statusLabel != null)
@@ -528,39 +499,11 @@ public partial class Game : Node3D
 
 	private void UpdateGameplayCamera(float delta)
 	{
-		if (_camera == null || _avatar == null || _orbitRig == null || _orbitPitchNode == null)
+		if (_camera == null || _avatar == null)
 			return;
 
-		// Over-the-shoulder follow target (avatar head height)
-		Vector3 followTarget = _avatar.GlobalPosition + new Vector3(0f, 1.6f, 0f);
-
-		// The rig owns the look: yaw node spins, pitch node tilts, spring arm keeps the
-		// camera out of geometry. Both mouse modes read the same per-frame delta.
-		Vector2 motion = _lastMouseDelta;
-		_lastMouseDelta = Vector2.Zero; // Reset after use
-		bool looking = (_lookOnly || _lookMove) && !_sheetPanel.IsOpen;
-		if (looking)
-		{
-			float yaw = _orbitRig.Rotation.Y - (float)motion.X * 0.003f;
-			float pitch = Mathf.Clamp(_orbitPitchNode.Rotation.X + (float)motion.Y * 0.003f, -1.2f, 0.45f);
-			_orbitRig.Rotation = new Vector3(0f, yaw, 0f);
-			_orbitPitchNode.Rotation = new Vector3(pitch, 0f, 0f);
-		}
-
-		if (_lookMove)
-		{
-			_strafeAccum += (float)motion.X * 0.004f;
-			_strafeAccum *= Mathf.Exp(-6f * delta);
-			_avatar.MouseWish = _orbitRig.GlobalBasis * new Vector3(Mathf.Clamp(_strafeAccum, -1f, 1f), 0f, 1f);
-		}
-		else
-		{
-			_strafeAccum = 0f;
-			_avatar.MouseWish = Vector3.Zero;
-		}
-
-		// Smoothly track the avatar head height
-		_orbitRig.GlobalPosition = _orbitRig.GlobalPosition.Lerp(followTarget, delta * 10f);
+		// MmoPlayerCameraRig handles its own look and follow in _Process.
+		// This method is kept for compatibility but no longer needed.
 	}
 
 	private void OnResumePressed()
@@ -625,16 +568,6 @@ public partial class Game : Node3D
 				_lookOnly = mb.Pressed;
 			else if (mb.ButtonIndex == MouseButton.Right)
 				_lookMove = mb.Pressed;
-			else if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed && _springArm != null && _camera != null)
-			{
-				_springArm.SpringLength = Mathf.Clamp(_springArm.SpringLength - 0.5f, 2.5f, 12.0f);
-				_camera.Position = new Vector3(0f, 0f, _springArm.SpringLength);
-			}
-			else if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed && _springArm != null && _camera != null)
-			{
-				_springArm.SpringLength = Mathf.Clamp(_springArm.SpringLength + 0.5f, 2.5f, 12.0f);
-				_camera.Position = new Vector3(0f, 0f, _springArm.SpringLength);
-			}
 
 			if (_starfallState == StarfallState.Gameplay && (_sheetPanel == null || !_sheetPanel.IsOpen))
 			{
@@ -679,12 +612,11 @@ public partial class Game : Node3D
 			sb.AppendLine($"Cinematic Pos: {_cinematicCamera.GlobalPosition} | Rot: {_cinematicCamera.Rotation}");
 		if (_camera != null)
 			sb.AppendLine($"Gameplay Camera Pos: {_camera.GlobalPosition}");
-		sb.AppendLine($"Orbit Rig Pos: {_orbitRig?.GlobalPosition ?? Vector3.Zero}");
 		GD.Print(sb.ToString());
 	}
 
 	public bool IsIntroCameraValid() => _cinematicCamera != null && _cinematicCamera.Current == true;
-	public bool IsGameplayRigActive() => _camera != null && _orbitRig != null && _springArm != null;
+	public bool IsGameplayRigActive() => _camera != null;
 	public bool IsHandoffComplete() => _starfallState == StarfallState.Gameplay && _introDone;
 
 	// Trigger Starfall landing sequence: cinematic camera locks onto ship, then proceeds with drop + handoff
@@ -756,7 +688,6 @@ public partial class Game : Node3D
 	private void StartOrbitSequence()
 	{
 		_starfallTimer = 0.0f;
-		_orbitRig.Position = GameplayRigPos; // Start at gameplay position for smooth orbit
 		GD.Print("[Starfall] Orbit sequence started");
 	}
 
