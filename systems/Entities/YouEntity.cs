@@ -19,6 +19,12 @@ public partial class YouEntity : Node3D
     /// <summary>Fired after every line spoken, so UI can render a speech bubble.</summary>
     public System.Action<string> Spoke;
 
+    /// <summary>
+    /// Optional external line generator (e.g., TracerySimulator or DialogueFactory).
+    /// Receives a topic key (like "landing", "interact", "aether_grant") and returns a resolved line.
+    /// </summary>
+    public System.Func<string, string> LineGenerator;
+
     private MeshInstance3D _beacon;
     private OmniLight3D _glow;
 
