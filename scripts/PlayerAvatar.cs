@@ -14,6 +14,8 @@ public partial class PlayerAvatar : CharacterBody3D
 	// MmoPlayerCameraRig attached to this body for WoW/FFXIV-style over-the-shoulder framing.
 	private MmoPlayerCameraRig _cameraRig;
 
+	public MmoPlayerCameraRig CameraRig => _cameraRig;
+
 	// Mouselook-to-move: Game pushes a wish direction (camera-forward + strafe bias)
 	// while right-mouse is held. Blended with WASD, so both schemes coexist.
 	public Vector3 MouseWish { get; set; }

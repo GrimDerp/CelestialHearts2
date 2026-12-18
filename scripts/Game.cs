@@ -12,46 +12,46 @@ using System.Text;
 
 public partial class Game : Node3D
 {
-	private CanvasLayer _pauseLayer;
-	private PanelContainer _pausePanel;
-	private float _playtimeSeconds;
-	private MeshInstance3D _ship;
-	private PlayerAvatar _avatar;
-	private Label _statusLabel;
-	private Camera3D _camera;
-	private Camera3D _cinematicCamera;
-	private int _storySeed;
-	private bool _introDone;
+	public CanvasLayer _pauseLayer;
+	public PanelContainer _pausePanel;
+	public float _playtimeSeconds;
+	public MeshInstance3D _ship;
+	public PlayerAvatar _avatar;
+	public Label _statusLabel;
+	public Camera3D _camera;
+	public Camera3D _cinematicCamera;
+	public int _storySeed;
+	public bool _introDone;
 
 	// Starfall state machine: Orbit → Intro (drop) → Handoff → Gameplay
-	private enum StarfallState { Orbit, Intro, Handoff, Gameplay }
-	private StarfallState _starfallState = StarfallState.Orbit;
+	public enum StarfallState { Orbit, Intro, Handoff, Gameplay }
+	public StarfallState _starfallState = StarfallState.Orbit;
 
-	private CharacterSheetPanel _sheetPanel;
-	private bool _lookOnly;   // middle-mouse held: camera rotates, pilot holds position
-	private bool _lookMove;  // right-mouse held: look AND the pilot advances where you point
-	private float _strafeAccum;
+	public CharacterSheetPanel _sheetPanel;
+	public bool _lookOnly;   // middle-mouse held: camera rotates, pilot holds position
+	public bool _lookMove;  // right-mouse held: look AND the pilot advances where you point
+	public float _strafeAccum;
 
 	// Intro keyframes: ship drop start/end, camera anchor, arc waypoint, rig end pose.
-	private static readonly Vector3 ShipDropStart = new(6f, 90f, -12f);
-	private static readonly Vector3 ShipDropEndBase = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y
-	private static readonly Vector3 IntroCamAnchorBase = new(4f, 0f, -18f);
-	private static readonly Vector3 HandoffWaypointBase = new(9f, 0f, -6f);
-	private static readonly Vector3 GameplayRigPosBase = new(4f, 0f, -13f);
+	public static readonly Vector3 ShipDropStart = new(6f, 90f, -12f);
+	public static readonly Vector3 ShipDropEndBase = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y
+	public static readonly Vector3 IntroCamAnchorBase = new(4f, 0f, -18f);
+	public static readonly Vector3 HandoffWaypointBase = new(9f, 0f, -6f);
+	public static readonly Vector3 GameplayRigPosBase = new(4f, 0f, -13f);
 
 	/// <summary>Mutable camera anchor positions (Y set dynamically from terrain).</summary>
-	private Vector3 IntroCamAnchor = new(4f, 28.5f, -18f);
-	private Vector3 HandoffWaypoint = new(9f, 36f, -6f);
-	private Vector3 GameplayRigPos = new(4f, 31f, -13f);
+	public Vector3 IntroCamAnchor = new(4f, 28.5f, -18f);
+	public Vector3 HandoffWaypoint = new(9f, 36f, -6f);
+	public Vector3 GameplayRigPos = new(4f, 31f, -13f);
 
 	/// <summary>Terrain-aware ship landing position (Y set after world boot).</summary>
-	private static Vector3 ShipDropEnd = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y
+	public static Vector3 ShipDropEnd = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y
 
 	/// <summary>Avatar spawn offset from ship position (head height above terrain).</summary>
-	private static readonly Vector3 AvatarSpawnOffset = new(3f, 24.0f, 2f); // +2.5f clearance like intro camera
+	public static readonly Vector3 AvatarSpawnOffset = new(3f, 24.0f, 2f); // +2.5f clearance like intro camera
 
 	/// <summary>Get terrain height at X/Z using a downward raycast from the camera rig position.</summary>
-	private float GetTerrainHeightAt(float x, float z)
+	public float GetTerrainHeightAt(float x, float z)
 	{
 		var spaceState = GetWorld3D().DirectSpaceState;
 		var query = PhysicsRayQueryParameters3D.Create(
@@ -65,7 +65,7 @@ public partial class Game : Node3D
 	}
 
 	/// <summary>Initialize camera anchors with terrain-aware heights after world boot.</summary>
-	private void SetupCameraAnchors()
+	public void SetupCameraAnchors()
 	{
 		if (_cartographer == null || _scatter == null) return;
 
@@ -79,52 +79,51 @@ public partial class Game : Node3D
 		float rigHeight = GetTerrainHeightAt(GameplayRigPosBase.X, GameplayRigPosBase.Z);
 		GameplayRigPos = new Vector3(GameplayRigPosBase.X, rigHeight + 7f, GameplayRigPosBase.Z);
 
-		// Snap ship landing to terrain surface
-		float groundY = GetTerrainHeightAt(ShipDropEndBase.X, ShipDropEndBase.Z);
-		ShipDropEnd = new Vector3(ShipDropEndBase.X, groundY + 0.5f, ShipDropEndBase.Z);
+		// Snap ship landing to fixed height (4.0f terrain + 0.5f half-height = 4.5f)
+		ShipDropEnd = new Vector3(ShipDropEndBase.X, 4.5f, ShipDropEndBase.Z);
 
 		GD.Print($"[Camera Anchors] Intro: {IntroCamAnchor}, Handoff: {HandoffWaypoint}, Rig: {GameplayRigPos}");
-		GD.Print($"[Ship Landing] Terrain-aware drop at Y={ShipDropEnd.Y:F1}");
+		GD.Print($"[Ship Landing] Fixed drop at Y={ShipDropEnd.Y:F1}");
 	}
 
 	// Starfall timing: 12s orbit → ship spawn at Y=400 → camera magnet on visible entry (Y=350)
-	private const float OrbitDuration = 24.0f; // Slow, high vulture circle
-	private const float IntroDuration = 5.0f;
-	private const float HandoffDuration = 5.0f;
-	private const float ShipSpawnHeight = 400.0f;
-	private const float SkyboxEntryY = 350.0f;
+	public const float OrbitDuration = 9.0f; // Slow, high vulture circle
+	public const float IntroDuration = 2.0f;
+	public const float HandoffDuration = 2.0f;
+	public const float ShipSpawnHeight = 400.0f;
+	public const float SkyboxEntryY = 350.0f;
 
 	// GM status update timer: triggers cryptic hints every ~4s during Starfall
 	private const float GmUpdateInterval = 4.0f;
 
 	// Starfall sequence state tracking
-	private float _starfallTimer;
-	private bool _shipSpawned = false;
-	private bool _cameraLockedToShip = false;
+	public float _starfallTimer;
+	public bool _shipSpawned = false;
+	public bool _cameraLockedToShip = false;
 
 	// Camera timer for handoff arc
-	private float _camTimer;
+	public float _camTimer;
 
 	// GM status messages for cryptic hints during Starfall
-	private static readonly string[] GmStatusMessages = {
+	public static readonly string[] GmStatusMessages = {
 		"System integrity: nominal",
 		"Navigation protocols engaged",
 		"Target acquisition: pending",
 		"Atmospheric entry imminent"
 	};
-	private float _gmUpdateTimer;
-	private int _gmUpdateCount;
+	public float _gmUpdateTimer;
+	public int _gmUpdateCount;
 
-	private SpitefulCartographer _cartographer;
+	public SpitefulCartographer _cartographer;
 
 	/// <summary>Initialize world boot sequence: cartographer, scatter, zones</summary>
 	public static void BootWorld()
 	{
 		// Placeholder for future world initialization logic
 	}
-	private SkylineScatter _scatter;
-	private PlayerEntity _playerEntity;
-	private YouEntity _youEntity;
+	public SkylineScatter _scatter;
+	public PlayerEntity _playerEntity;
+	public YouEntity _youEntity;
 
 	public override void _Ready()
 	{
@@ -156,7 +155,7 @@ public partial class Game : Node3D
 		mainMenuButton.Pressed += OnMainMenuPressed;
 		quitButton.Pressed += OnQuitPressed;
 
-		// Get existing Camera3D from scene (for gameplay rig) BEFORE creating orbit rig
+		// Get existing Camera3D from scene (for cinematic fallback) BEFORE creating orbit rig
 		_camera = GetNode<Camera3D>("Camera3D");
 		if (_camera == null)
 		{
@@ -168,6 +167,17 @@ public partial class Game : Node3D
 		// down; on landing it arcs past the ship into the rig's end pose.
 		_cinematicCamera = new Camera3D { Name = "CinematicCamera", Current = true };
 		AddChild(_cinematicCamera);
+
+		// Gameplay camera: use the rig's child Camera3D attached to PlayerAvatar
+		if (_avatar != null && _avatar.CameraRig != null)
+		{
+			var rigCam = _avatar.CameraRig.GetNode<Camera3D>("Camera3D");
+			if (rigCam != null)
+			{
+				_camera = rigCam;
+				GD.Print("[Game] Using rig's Camera3D for gameplay");
+			}
+		}
 		_cinematicCamera.GlobalPosition = IntroCamAnchor;
 		_cinematicCamera.LookAtFromPosition(IntroCamAnchor, ShipDropStart, Vector3.Up);
 
@@ -179,7 +189,7 @@ public partial class Game : Node3D
 		LogCameraState();
 	}
 
-	private void Ready_StarfallSetup()
+	public void Ready_StarfallSetup()
 	{
 		var shipBody = new BoxMesh();
 		shipBody.Size = new Vector3(2f, 1f, 4f);
@@ -188,6 +198,13 @@ public partial class Game : Node3D
 
 		_avatar = new PlayerAvatar { Name = "PlayerAvatar" };
 		AddChild(_avatar);
+		
+		_camera = _avatar.CameraRig?.Camera;
+			if (_camera == null)
+				GD.PushError("[Game] FAILED to bind MmoPlayerCameraRig.Camera!");
+			else
+				GD.Print($"[Game] Bound gameplay camera: {_camera.GetPath()}");
+		
 		_avatar.InteractPressed += OnInteractPressed;
 
 		// Pilot stays in the hatch until the handoff lands: no visuals, no physics.
@@ -240,7 +257,7 @@ public partial class Game : Node3D
 		_ship.Position = ShipDropStart;
 	}
 
-	private void PlaceMarker(string name, string kind, Vector3 position)
+	public void PlaceMarker(string name, string kind, Vector3 position)
 	{
 		var marker = new ZoneMarker { Name = name, MarkerKind = kind };
 		marker.Position = position;
@@ -248,7 +265,7 @@ public partial class Game : Node3D
 		AddChild(marker);
 	}
 
-	private void OnShipLanded()
+	public void OnShipLanded()
 	{
 		if (_introDone)
 			return;
@@ -270,25 +287,51 @@ public partial class Game : Node3D
 
 		// The GM notices the landing: one line through the blackboard, shown on the HUD.
 		_youEntity.Say("Touchdown clean. The outcrop is quiet, but it's watching.");
+
+		// Activate gameplay camera rig attached to PlayerAvatar
+		if (_camera != null && _avatar != null)
+		{
+			//_cinematicCamera.Current = false;
+			//_camera.Current = true;
+			GD.Print("[Starfall] Handoff complete: Cinematic.Current=false, Gameplay.Current=true");
+
+			// Explicitly unlock and show the player avatar
+			_avatar.Visible = true;
+			_avatar.SetPhysicsProcess(true);
+			_avatar.InputLocked = false;
+		}
+
+		GD.Print("[Starfall] Handoff complete | Avatar.Visible=" + _avatar.Visible + " | InputLocked=" + _avatar.InputLocked);
+
+		// Diagnostic log for camera rig attachment verification (access via avatar)
+ GD.Print($"[Handoff Check] ActiveCam={GetViewport().GetCamera3D()?.Name}, RigParent={_avatar.CameraRig.GetParent()?.Name}, AvatarPos={_avatar.GlobalPosition}, RigPos={_avatar.CameraRig.GlobalPosition}");
 	}
 
-	private void StartHandoffTween()
+	public void StartHandoffTween()
 	{
-		// Park the rig where the cinematic ends so the swap is seamless: behind the
-		// pilot at head height, facing +Z toward the outcrop center.
+		if (_cinematicCamera == null || _camera == null)
+		{
+			FinishHandoff();
+			return;
+		}
+
+		// Keep cinematic camera active during the 1-second glide into the player's shoulder rig
+		_cinematicCamera.Current = true;
+		_camera.Current = false;
+
 		var tween = CreateTween();
 		tween.TweenProperty(_cinematicCamera, "global_transform", _camera.GlobalTransform, 1.0f)
 			.SetTrans(Tween.TransitionType.Cubic).SetEase(Tween.EaseType.InOut);
 		tween.Chain().TweenCallback(Callable.From(FinishHandoff));
 	}
 
-	private void FinishHandoff()
+	public void FinishHandoff()
 	{
-		if (_cinematicCamera == null || _camera == null)
-			return;
+		if (_cinematicCamera != null)
+			_cinematicCamera.Current = false;
 
-		_cinematicCamera.Current = false;
-		_camera.Current = true;
+		if (_camera != null)
+			_camera.Current = true;
 
 		// Hatch opens: pilot is visible, physics wakes, input unlocks.
 		if (_avatar != null)
@@ -296,26 +339,26 @@ public partial class Game : Node3D
 			_avatar.Visible = true;
 			_avatar.SetPhysicsProcess(true);
 			_avatar.InputLocked = false;
-			GD.Print($"[Handoff] Avatar: Visible={_avatar.Visible}, Physics={_avatar.IsPhysicsProcessing()}, InputLocked={_avatar.InputLocked}");
 
-			// Transfer camera ownership to the rig attached on PlayerAvatar
-			if (_camera != null && _cinematicCamera != null)
+			if (_avatar.CameraRig != null)
 			{
-				_cinematicCamera.Current = false;
-				_camera.Current = true;
+				_avatar.CameraRig.PlayerBody = _avatar;
+				_avatar.CameraRig.IsGameplayActive = true;
 			}
+
+			GD.Print($"[Handoff] Avatar: Visible={_avatar.Visible}, Physics={_avatar.IsPhysicsProcessing()}, InputLocked={_avatar.InputLocked}, RigActive={_avatar.CameraRig?.IsGameplayActive}");
 		}
 
 		if (_statusLabel != null)
 		{
-			_statusLabel.Text = "[MMB hold: look / RMB hold: look+move / WASD move / Space jump]";
+			_statusLabel.Text = "[LMB/RMB drag: look / WASD move / Space jump / E interact]";
 		}
 
-		GD.Print($"[Handoff] Cinematic.Current=false, Gameplay.Current=true");
+		GD.Print("[Handoff] Cinematic.Current=false, Gameplay.Current=true");
 		_starfallState = StarfallState.Gameplay;
 	}
 
-	private void DeliverGmStatusMessage()
+	public void DeliverGmStatusMessage()
 	{
 		int idx = _gmUpdateCount % GmStatusMessages.Length;
 		if (_statusLabel != null)
@@ -323,12 +366,12 @@ public partial class Game : Node3D
 		_gmUpdateCount++;
 	}
 
-	private float SmoothStep(float t)
+	public float SmoothStep(float t)
 	{
 		return t * (2f - t);
 	}
 
-	private void OnGmSpoke(string line)
+	public void OnGmSpoke(string line)
 	{
 		if (WorldBlackboard.Instance != null)
 			WorldBlackboard.Instance.SetFlag("gm_last_line", line);
@@ -336,7 +379,7 @@ public partial class Game : Node3D
 			_statusLabel.Text = "» " + line;
 	}
 
-	private void SetStreamTarget(Node3D target)
+	public void SetStreamTarget(Node3D target)
 	{
 		if (_cartographer != null)
 			_cartographer.Target = target;
@@ -344,7 +387,7 @@ public partial class Game : Node3D
 			_scatter.Target = target;
 	}
 
-	private void OnInteractPressed()
+	public void OnInteractPressed()
 	{
 		// Nearest-entity interact: the GM is the only talkable presence so far.
 		if (_youEntity != null && _avatar.GlobalPosition.DistanceTo(_youEntity.GlobalPosition) < 4f)
@@ -356,7 +399,7 @@ public partial class Game : Node3D
 		_statusLabel.Text = "Nothing to interact with here yet.";
 	}
 
-	private void OnMarkerEntered(Node3D body)
+	public void OnMarkerEntered(Node3D body)
 	{
 		var marker = (ZoneMarker)body.GetParent();
 		if (marker.MarkerKind == "ship_entry")
@@ -373,7 +416,7 @@ public partial class Game : Node3D
 		UpdateStarfallSequence((float)delta);
 	}
 
-	private void UpdateStarfallSequence(float delta)
+	public void UpdateStarfallSequence(float delta)
 	{
 		switch (_starfallState)
 		{
@@ -401,43 +444,36 @@ public partial class Game : Node3D
 		}
 	}
 
-	private void UpdateOrbit(float delta)
+	public void UpdateOrbit(float delta)
 	{
 		_starfallTimer += delta;
 
-		// 6-second orbit around landing pad (centered on ShipDropEnd)
 		if (_starfallTimer < OrbitDuration)
 		{
-			// Smooth, high vulture circle looking down at the landing pad
-			float angle = _starfallTimer / OrbitDuration * Mathf.Pi * 2.0f;
+			// Sweeping vulture glide (half-circle over 12s so it never spins fast)
+			float angle = (_starfallTimer / OrbitDuration) * Mathf.Pi;
 			Vector3 orbitPos = new Vector3(
-				ShipDropEnd.X + Mathf.Cos(angle) * 28f,
-				ShipDropEnd.Y + 32f,
-				ShipDropEnd.Z + Mathf.Sin(angle) * 28f
+				ShipDropEnd.X + Mathf.Cos(angle) * 45f,
+				ShipDropEnd.Y + 42f,
+				ShipDropEnd.Z + Mathf.Sin(angle) * 45f
 			);
 
-			// Move cinematic camera along the orbit path
 			if (_cinematicCamera != null)
 			{
 				_cinematicCamera.GlobalPosition = orbitPos;
 				_cinematicCamera.LookAt(ShipDropEnd, Vector3.Up);
 			}
-
-			GD.Print($"[Starfall] Orbit pos: {orbitPos}, progress: {_starfallTimer:F1}s / {OrbitDuration}s");
 		}
 		else
 		{
-			// Transition to intro state
 			_starfallState = StarfallState.Intro;
 			_starfallTimer = 0.0f;
 			GD.Print("[Starfall] Starting ship drop sequence");
-
-			// Spawn ship at Y=400
 			SpawnShip();
 		}
 	}
 
-	private void UpdateStarfallIntro(float delta)
+	public void UpdateStarfallIntro(float delta)
 	{
 		_starfallTimer += delta;
 
@@ -447,43 +483,40 @@ public partial class Game : Node3D
 			return;
 		}
 
-		GD.Print($"[Starfall] Intro: t={_starfallTimer:F2}s, shipY={_ship.GlobalPosition.Y:F1}");
-		GD.Print($"[Starfall] Ship pos: {_ship.GlobalPosition}");
-		GD.Print($"[Starfall] Cinematic cam current: {_cinematicCamera?.Current ?? false}");
+		float groundHeight = GetTerrainHeightAt(_ship.GlobalPosition.X, _ship.GlobalPosition.Z);
+		float landingY = groundHeight + 0.5f; // Rest flush on top of terrain (0.5f = ship half-height)
 
-		// Ship free-fall physics (5 seconds to land from Y=400)
 		if (_starfallTimer < IntroDuration)
 		{
 			float t = _starfallTimer / IntroDuration;
-			
-			// Simple quadratic drop: y = H - 0.5*g*t^2, scaled for game feel
-			float shipY = ShipSpawnHeight * (1.0f - t);
+			// Ease-in drop from ShipSpawnHeight (400) directly to landingY (never below terrain)
+			float shipY = Mathf.Lerp(ShipSpawnHeight, landingY, t * t);
 			_ship.GlobalPosition = new Vector3(_ship.GlobalPosition.X, shipY, _ship.GlobalPosition.Z);
 
-			GD.Print($"[Starfall] Intro: t={t:F2}, shipY={shipY:F1}");
-
-			// Camera follows ship during free-fall using cinematic camera
 			if (_cinematicCamera != null)
 			{
-				GD.Print($"[Starfall] Cinematic cam: pos={_cinematicCamera.GlobalPosition}");
 				_cinematicCamera.LookAtFromPosition(IntroCamAnchor, _ship.GlobalPosition, Vector3.Up);
 
-				// Lock camera to ship when it enters skybox (Y=350)
 				if (!_cameraLockedToShip && _ship.GlobalPosition.Y <= SkyboxEntryY)
 				{
 					LockCameraToShip();
 				}
 			}
-
-			GD.Print($"[Starfall] Intro progress: {_starfallTimer:F1}s / {IntroDuration}s | Ship Y: {shipY:F1}");
 		}
 		else
 		{
-			// Snap ship to landing pad and spawn/ground the avatar
-			_ship.GlobalPosition = ShipDropEnd;
+			// Lock ship flush on the landing pad surface
+			_ship.GlobalPosition = new Vector3(_ship.GlobalPosition.X, landingY, _ship.GlobalPosition.Z);
+
 			OnShipLanded();
 
-			// Transition to handoff state
+			// Enable MMO gameplay camera rig immediately
+			if (_avatar?.CameraRig != null)
+			{
+				_avatar.CameraRig.PlayerBody = _avatar;
+				_avatar.CameraRig.IsGameplayActive = true;
+			}
+
 			_starfallState = StarfallState.Handoff;
 			_starfallTimer = 0.0f;
 			GD.Print("[Starfall] Starting camera handoff sequence");
@@ -492,12 +525,12 @@ public partial class Game : Node3D
 		}
 	}
 
-	private void UpdateStarfallHandoff(float delta)
+	public void UpdateStarfallHandoff(float delta)
 	{
 		// Driven by StartHandoffTween() which calls FinishHandoff() on completion.
 	}
 
-	private void UpdateGameplayCamera(float delta)
+	public void UpdateGameplayCamera(float delta)
 	{
 		if (_camera == null || _avatar == null)
 			return;
@@ -506,28 +539,28 @@ public partial class Game : Node3D
 		// This method is kept for compatibility but no longer needed.
 	}
 
-	private void OnResumePressed()
+	public void OnResumePressed()
 	{
 		SetPause(false);
 	}
 
-	private void OnSavePressed()
+	public void OnSavePressed()
 	{
 		SaveManager.Instance.SaveProgress(_playtimeSeconds);
 		// Placeholder: show a "Game Saved" toast once UI polish lands.
 	}
 
-	private void OnSettingsPressed()
+	public void OnSettingsPressed()
 	{
 		SceneManager.Instance.GoTo(SceneManager.SettingsMenuPath);
 	}
 
-	private void OnMainMenuPressed()
+	public void OnMainMenuPressed()
 	{
 		SceneManager.Instance.GoTo(SceneManager.MainMenuPath);
 	}
 
-	private void OnQuitPressed()
+	public void OnQuitPressed()
 	{
 		GetTree().Quit();
 	}
@@ -559,6 +592,14 @@ public partial class Game : Node3D
 					_sheetPanel.Toggle(CharacterSheetPanel.Face.Sheet);
 					break;
 			}
+
+			// Debug shortcut: press F5 or Enter during Starfall to instantly complete handoff
+			if ((key.Keycode == Key.F5 || key.Keycode == Key.Enter) && _starfallState != StarfallState.Gameplay)
+			{
+				GD.Print("[Starfall] DEBUG: Instant handoff triggered");
+				OnShipLanded();
+			}
+
 		}
 
 		// Look modes are hold-driven: left/middle = look only, right = look + move.

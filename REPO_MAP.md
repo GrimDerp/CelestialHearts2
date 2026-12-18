@@ -33,9 +33,9 @@
 
 ## .\autoloads\SettingsManager.cs
 - L3: `public partial class SettingsManager : Node`
-- L17: `public override void _Ready()`
-- L23: `public void SaveSettings()`
-- L42: `private void LoadSettings()`
+- L23: `public override void _Ready()`
+- L29: `public void SaveSettings()`
+- L54: `private void LoadSettings()`
 
 ## .\autoloads\StarLight.cs
 - L12: `public partial class StarLight : Node`
@@ -59,6 +59,12 @@
 - L50: `public Zone GetStartingPlanetZone()`
 - L64: `public Zone GenerateNextZone(string kind, float directionX, float directionY, float directionZ)`
 
+## .\data\WorldFeatureManifest.cs
+- L6: `public enum FeatureKind { Cave, CliffOverhang, Shrine, Dungeon, Ruins }`
+- L8: `public sealed record WorldFeatureSite(`
+- L16: `public sealed class WorldFeatureManifest`
+- L22: `public IEnumerable<WorldFeatureSite> GetSitesInBounds(Rect2 xzBounds)`
+
 ## .\scripts\Bootstrap.cs
 - L4: `public partial class bootstrap : Node`
 - L7: `public override void _Ready()`
@@ -69,51 +75,100 @@
 - L7: `public override void _Ready()`
 - L14: `private void OnBackPressed()`
 
+## .\scripts\CtbEncounterPrototype.cs
+- L10: `public partial class CtbEncounterPrototype : Node3D`
+- L15: `private const string SampleEncounterJson = @"`
+- L70: `private readonly HashSet<string> _worldFlags = new()`
+- L76: `public class EncounterData`
+- L82: `public class EnemyData`
+- L86: `[JsonPropertyName("speed")] public int Speed { get; set; }`
+- L87: `[JsonPropertyName("hp")] public int Hp { get; set; }`
+- L92: `public class ZoneData`
+- L100: `[JsonPropertyName("base_hit")] public int BaseHit { get; set; }`
+- L101: `[JsonPropertyName("dmg_mult")] public float DmgMult { get; set; }`
+- L110: `public class ActiveZone`
+- L115: `public Color BaseColor { get; set; }`
+- L119: `public class Combatant`
+- L121: `public string Id { get; }`
+- L122: `public string Name { get; }`
+- L123: `public string Team { get; } // "party" or "enemy"`
+- L124: `public int Speed { get; }`
+- L125: `public int Hp { get; set; }`
+- L126: `public int MaxHp { get; }`
+- L127: `public HashSet<string> Tags { get; }`
+- L128: `public float Av { get; set; } // Action Value (lower acts sooner)`
+- L129: `public Node3D? RootEntity { get; set; }`
+- L132: `public Combatant(string id, string name, string team, int speed, int hp, IEnumerable<string>? tags = null)`
+- L144: `public void ResetTurn(float delayMult = 1.0f)`
+- L150: `private class SimEntry`
+- L153: `public float Av { get; set; }`
+- L156: `private static List<Combatant> PredictTurnOrder(IEnumerable<Combatant> combatants, int steps = 6)`
+- L202: `private Vector3 _savedCamPos = new(0, 11, 18); // Godot +Z points toward viewer`
+- L217: `public override void _Ready()`
+- L225: `private void SetupLightingAndCamera()`
+- L253: `private void SetupOverworld()`
+- L276: `private void SetupBattleArena()`
+- L300: `private void SetupHud()`
+- L347: `private static Panel CreatePanel(Vector2 pos, Vector2 size, Color bgColor)`
+- L361: `private static Label CreateLabel(string text, Vector2 pos, int fontSize, Color color)`
+- L371: `private void LoadFromJson(string jsonStr)`
+- L427: `private List<ActiveZone> GetActiveZones()`
+- L439: `private async void AdvanceCtb()`
+- L478: `private void UpdateCtbUi()`
+- L490: `private void RefreshTargetUi()`
+- L511: `private async void ExecutePlayerAttack()`
+- L540: `private async void BlinkZone(ActiveZone zone, float duration)`
+- L549: `private void TriggerCameraShake(float duration, float magnitude)`
+- L557: `private async void EnterBattle()`
+- L572: `private void ExitBattle()`
+- L585: `public override void _Process(double delta)`
+- L613: `public override void _UnhandledInput(InputEvent @event)`
+
 ## .\scripts\Game.cs
 - L13: `public partial class Game : Node3D`
-- L27: `private enum StarfallState { Orbit, Intro, Handoff, Gameplay }`
-- L31: `private bool _lookOnly;   // middle-mouse held: camera rotates, pilot holds position`
-- L32: `private bool _lookMove;  // right-mouse held: look AND the pilot advances where you point`
-- L41: `private static readonly Vector3 ShipDropEndBase = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
-- L52: `private static Vector3 ShipDropEnd = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
-- L55: `private static readonly Vector3 AvatarSpawnOffset = new(3f, 24.0f, 2f); // +2.5f clearance like intro camera`
-- L58: `private float GetTerrainHeightAt(float x, float z)`
-- L72: `private void SetupCameraAnchors()`
-- L95: `private const float OrbitDuration = 24.0f; // Slow, high vulture circle`
-- L113: `private static readonly string[] GmStatusMessages = {`
-- L125: `public static void BootWorld()`
-- L133: `public override void _Ready()`
-- L207: `private void Ready_StarfallSetup()`
-- L268: `private void PlaceMarker(string name, string kind, Vector3 position)`
-- L276: `private void OnShipLanded()`
-- L300: `private void StartHandoffTween()`
-- L315: `private void FinishHandoff()`
-- L347: `private void DeliverGmStatusMessage()`
-- L355: `private float SmoothStep(float t)`
-- L360: `private void OnGmSpoke(string line)`
-- L368: `private void SetStreamTarget(Node3D target)`
-- L376: `private void OnInteractPressed()`
-- L388: `private void OnMarkerEntered(Node3D body)`
-- L397: `public override void _Process(double delta)`
-- L405: `private void UpdateStarfallSequence(float delta)`
-- L433: `private void UpdateOrbit(float delta)`
-- L469: `private void UpdateStarfallIntro(float delta)`
-- L524: `private void UpdateStarfallHandoff(float delta)`
-- L529: `private void UpdateGameplayCamera(float delta)`
-- L566: `private void OnResumePressed()`
-- L571: `private void OnSavePressed()`
-- L577: `private void OnSettingsPressed()`
-- L582: `private void OnMainMenuPressed()`
-- L587: `private void OnQuitPressed()`
-- L592: `public override void _UnhandledInput(InputEvent @event)`
-- L656: `private void TogglePause()`
-- L665: `private void SetPause(bool paused)`
-- L671: `public void LogCameraState()`
-- L691: `public void OnNewGame()`
-- L711: `private void SpawnInitialChunks()`
-- L756: `private void StartOrbitSequence()`
-- L764: `private void SpawnShip()`
-- L783: `private void LockCameraToShip()`
+- L27: `public enum StarfallState { Orbit, Intro, Handoff, Gameplay }`
+- L31: `public bool _lookOnly;   // middle-mouse held: camera rotates, pilot holds position`
+- L32: `public bool _lookMove;  // right-mouse held: look AND the pilot advances where you point`
+- L37: `public static readonly Vector3 ShipDropEndBase = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
+- L48: `public static Vector3 ShipDropEnd = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
+- L51: `public static readonly Vector3 AvatarSpawnOffset = new(3f, 24.0f, 2f); // +2.5f clearance like intro camera`
+- L54: `public float GetTerrainHeightAt(float x, float z)`
+- L68: `public void SetupCameraAnchors()`
+- L90: `public const float OrbitDuration = 9.0f; // Slow, high vulture circle`
+- L108: `public static readonly string[] GmStatusMessages = {`
+- L120: `public static void BootWorld()`
+- L128: `public override void _Ready()`
+- L192: `public void Ready_StarfallSetup()`
+- L260: `public void PlaceMarker(string name, string kind, Vector3 position)`
+- L268: `public void OnShipLanded()`
+- L310: `public void StartHandoffTween()`
+- L320: `public void FinishHandoff()`
+- L353: `public void DeliverGmStatusMessage()`
+- L361: `public float SmoothStep(float t)`
+- L366: `public void OnGmSpoke(string line)`
+- L374: `public void SetStreamTarget(Node3D target)`
+- L382: `public void OnInteractPressed()`
+- L394: `public void OnMarkerEntered(Node3D body)`
+- L403: `public override void _Process(double delta)`
+- L411: `public void UpdateStarfallSequence(float delta)`
+- L439: `public void UpdateOrbit(float delta)`
+- L475: `public void UpdateStarfallIntro(float delta)`
+- L535: `public void UpdateStarfallHandoff(float delta)`
+- L540: `public void UpdateGameplayCamera(float delta)`
+- L549: `public void OnResumePressed()`
+- L554: `public void OnSavePressed()`
+- L560: `public void OnSettingsPressed()`
+- L565: `public void OnMainMenuPressed()`
+- L570: `public void OnQuitPressed()`
+- L575: `public override void _UnhandledInput(InputEvent @event)`
+- L637: `private void TogglePause()`
+- L646: `private void SetPause(bool paused)`
+- L652: `public void LogCameraState()`
+- L671: `public void OnNewGame()`
+- L691: `private void SpawnInitialChunks()`
+- L736: `private void StartOrbitSequence()`
+- L743: `private void SpawnShip()`
+- L762: `private void LockCameraToShip()`
 
 ## .\scripts\IntroCameraRig.cs
 - L3: `public partial class IntroCameraRig : Camera3D`
@@ -166,45 +221,64 @@
 - L5: `[Export] public Node3D CameraPivot;`
 - L6: `[Export] public CharacterBody3D PlayerBody;`
 - L9: `[Export] public float MouseSensitivity = 0.004f;`
-- L10: `[Export] public float MinPitchDegrees = -75f;`
-- L11: `[Export] public float MaxPitchDegrees = 65f;`
-- L12: `[Export] public float MinZoom = 1.2f;`
-- L13: `[Export] public float MaxZoom = 14.0f;`
-- L14: `[Export] public float ZoomStep = 1.0f;`
-- L15: `[Export] public float ZoomLerpSpeed = 12.0f;`
-- L25: `public override void _Ready()`
-- L34: `public override void _UnhandledInput(InputEvent @event)`
-- L65: `public override void _Process(double delta)`
+- L10: `[Export] public bool InvertMouseX = false;`
+- L11: `[Export] public bool InvertMouseY = false;`
+- L12: `[Export] public float CameraOffsetX = -0.4f; // 1 unit to the left of the avatar`
+- L13: `[Export] public float MinPitchDegrees = -75f;`
+- L14: `[Export] public float MaxPitchDegrees = 65f;`
+- L15: `[Export] public float MinZoom = 1.2f;`
+- L16: `[Export] public float MaxZoom = 14.0f;`
+- L17: `[Export] public float ZoomStep = 1.0f;`
+- L18: `[Export] public float ZoomLerpSpeed = 12.0f;`
+- L23: `public float Pitch { get => _pitch; set => _pitch = value; }`
+- L29: `public bool InputLocked { get; set; }`
+- L30: `public Camera3D Camera { get; private set; }`
+- L32: `public bool IsGameplayActive`
+- L48: `public bool InputLocked { get; set; }`
+- L51: `public Camera3D Camera { get; private set; }`
+- L54: `public override void _Ready()`
+- L92: `public override void _ExitTree()`
+- L100: `private void ApplySettingsFromManager()`
+- L111: `public void ApplyCameraOffset()`
+- L116: `public override void _UnhandledInput(InputEvent @event)`
+- L153: `public override void _Process(double delta)`
+- L169: `public void AddYaw(float deltaYaw)`
 
 ## .\scripts\MmoPlayerController.cs
 - L3: `public partial class MmoPlayerController : CharacterBody3D`
 - L5: `[Export] public MmoPlayerCameraRig CameraRig;`
 - L8: `[Export] public float RunSpeed = 7.5f;`
-- L9: `[Export] public float BackpedalMultiplier = 0.55f;`
+- L9: `[Export] public float BackpedalMultiplier = 0.69f;`
 - L10: `[Export] public float KeyboardTurnSpeed = 2.6f; // Radians/sec when turning with A/D`
-- L11: `[Export] public float JumpVelocity = 8.5f;`
+- L11: `[Export] public float JumpVelocity = 12.5f;`
 - L15: `public override void _PhysicsProcess(double delta)`
 
 ## .\scripts\PlayerAvatar.cs
-- L3: `public partial class PlayerAvatar : CharacterBody3D`
-- L5: `[Export] public float MoveSpeed { get; set; } = 6f;`
-- L6: `[Export] public float JumpVelocity { get; set; } = 5.5f;`
-- L11: `public bool InputLocked { get; set; }`
-- L15: `public Vector3 MouseWish { get; set; }`
-- L17: `public override void _Ready()`
-- L34: `public override void _PhysicsProcess(double delta)`
-- L69: `private Vector3 CameraForward()`
-- L75: `private Vector3 CameraRight()`
+- L4: `public partial class PlayerAvatar : CharacterBody3D`
+- L6: `[Export] public float MoveSpeed { get; set; } = 6.9f;`
+- L7: `[Export] public float JumpVelocity { get; set; } = 8.5f;`
+- L12: `public bool InputLocked { get; set; }`
+- L21: `public Vector3 MouseWish { get; set; }`
+- L23: `public override void _Ready()`
+- L51: `public override void _PhysicsProcess(double delta)`
+- L86: `private Vector3 CameraForward()`
+- L92: `private Vector3 CameraRight()`
 
 ## .\scripts\SettingsMenu.cs
 - L3: `public partial class SettingsMenu : Control`
-- L11: `public override void _Ready()`
-- L46: `private void OnMasterChanged(double value)`
-- L52: `private void OnMusicChanged(double value)`
-- L58: `private void OnSfxChanged(double value)`
-- L64: `private void OnUiChanged(double value)`
-- L70: `private void ApplyAndSave()`
-- L77: `private void OnBackPressed()`
+- L15: `public override void _Ready()`
+- L69: `private void OnMasterChanged(double value)`
+- L75: `private void OnMusicChanged(double value)`
+- L81: `private void OnSfxChanged(double value)`
+- L87: `private void OnUiChanged(double value)`
+- L93: `private void OnMouseSensitivityChanged(double value)`
+- L99: `private void OnCameraOffsetXChanged(double value)`
+- L105: `private void OnInvertMouseYToggled(bool pressed)`
+- L111: `private void OnInvertMouseXToggled(bool pressed)`
+- L117: `private static HSlider EnsureSliderRow(`
+- L152: `private static CheckButton EnsureToggleRow(`
+- L179: `private void ApplyAndSave()`
+- L186: `private void OnBackPressed()`
 
 ## .\scripts\ShipLandingController.cs
 - L3: `public partial class ShipLandingController : Node3D`
@@ -362,9 +436,11 @@
 - L9: `public static class CartographerMath`
 
 ## .\systems\SpitefulCartography\LithoForgeBasalt.cs
-- L12: `public static class LithoForgeBasalt`
-- L14: `public struct ChunkData`
-- L29: `public static ChunkData Forge(int seed, int gridSize, float cellSize, float padRadius = 0f)`
+- L9: `public enum CoarseNeighborFlags`
+- L22: `public static class LithoForgeBasalt`
+- L24: `public struct ChunkData`
+- L39: `public static ChunkData Forge(int seed, int gridSize, float cellSize, float padRadius = 0f)`
+- L72: `static void StitchBorders(float[,] heights, int vertsPerSide, CoarseNeighborFlags coarseEdges)`
 
 ## .\systems\SpitefulCartography\PainterAdeptRydia.cs
 - L9: `public static class PainterAdeptRydia`
@@ -392,10 +468,10 @@
 ## .\systems\SpitefulCartography\SkylineScatter.cs
 - L14: `public partial class SkylineScatter : Node3D`
 - L16: `private struct ScatterSlot`
-- L23: `[Export] public int PoolSize { get; set; } = 12;`
-- L24: `[Export] public float SpawnRadius { get; set; } = 80f;`
-- L25: `[Export] public float RecycleRadius { get; set; } = 110f;`
-- L26: `[Export] public float ScatterCellSize { get; set; } = 16f;`
+- L23: `[Export] public int PoolSize { get; set; } = 24;`
+- L24: `[Export] public float SpawnRadius { get; set; } = 128f;`
+- L25: `[Export] public float RecycleRadius { get; set; } = 256f;`
+- L26: `[Export] public float ScatterCellSize { get; set; } = 32f;`
 - L29: `public Node3D Target { get; set; }`
 - L36: `public override void _Ready()`
 - L74: `public override void _PhysicsProcess(double delta)`

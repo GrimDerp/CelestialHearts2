@@ -8,3 +8,7 @@ alt
 
 Ahoy  Friday ;) Coffee-time! lets ls the codebase for changes . don't over-think - if you're not immediatly certain, look it up :)  :XOXO:
 RAG is running: read is on local 8000, web/search tools are on 8001, Godot ai MCP is on 8002, and write is on 8003. LFG!!! <3
+
+
+Coffee time luv! read REPO_MAP.md, we're working in C# Godot ;) if you're not immediatly certain, look it up :)  :XOXO:
+RAG is running: read is on local 8000, web/search tools are on 8001, Godot ai MCP is on 8002, and write is on 8003. LFG!!! <3

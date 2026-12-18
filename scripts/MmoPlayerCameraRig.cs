@@ -26,6 +26,7 @@ public partial class MmoPlayerCameraRig : SpringArm3D
     private bool _isGameplayActive;
     private SettingsManager _settingsManager;
     private PlayerAvatar _avatar;
+	
 
     public bool IsGameplayActive
     {
@@ -42,13 +43,33 @@ public partial class MmoPlayerCameraRig : SpringArm3D
         }
     }
 
+    /// <summary>Exposed for parent (PlayerAvatar/Game) to control input without direct field access.</summary>
+    public bool InputLocked { get; set; }
+	
+	// Inside _Ready(), assign Camera = _cam; (whatever your Camera3D field is named)
+	public Camera3D Camera { get; private set; }
+	
+	
     public override void _Ready()
     {
-        _targetZoom = SpringLength;
-        if (PlayerBody != null)
+		Camera = GetNodeOrNull<Camera3D>("Camera3D");
+        if (Camera == null)
         {
-            _yaw = PlayerBody.GlobalRotation.Y;
+            Camera = new Camera3D { Name = "Camera3D" };
+            AddChild(Camera);
         }
+		
+        _targetZoom = SpringLength > 0.1f ? SpringLength : 4.0f;
+        SpringLength = _targetZoom;
+
+        var parent = GetParent();
+        if (_avatar == null && parent is PlayerAvatar avatar)
+            _avatar = avatar;
+        if (PlayerBody == null && parent is CharacterBody3D body)
+            PlayerBody = body;
+
+        if (PlayerBody != null)
+            _yaw = PlayerBody.GlobalRotation.Y;
 
         _settingsManager = GetNodeOrNull<SettingsManager>("/root/SettingsManager");
         if (_settingsManager != null)
@@ -61,10 +82,9 @@ public partial class MmoPlayerCameraRig : SpringArm3D
             ApplyCameraOffset();
         }
 
-        // Default framing: dead-center (no horizontal offset), shoulder-height pivot,
-        // pulled back with slight downward angle for over-the-shoulder gameplay.
+        // WoW/FFXIV framing: dead-center horizontally, shoulder-height pivot
         CameraOffsetX = 0.0f;
-        Position = new Vector3(0f, 1.5f, 4.0f);
+        Position = new Vector3(0f, 1.5f, 0.0f);
         _pitch = -12f * (Mathf.Pi / 180f); // Initial pitch ~-12°
     }
 
@@ -76,7 +96,7 @@ public partial class MmoPlayerCameraRig : SpringArm3D
         }
     }
 
-    public void ApplySettingsFromManager()
+    private void ApplySettingsFromManager()
     {
         if (_settingsManager == null) return;
 
@@ -87,7 +107,7 @@ public partial class MmoPlayerCameraRig : SpringArm3D
         ApplyCameraOffset();
     }
 
-    private void ApplyCameraOffset()
+    public void ApplyCameraOffset()
     {
         Position = new Vector3(CameraOffsetX, Position.Y, Position.Z);
     }
@@ -115,7 +135,7 @@ public partial class MmoPlayerCameraRig : SpringArm3D
         if (@event is InputEventMouseMotion motion && (_leftMouseHeld || _rightMouseHeld))
         {
             // Only process look when avatar is visible (not locked during intro or with sheet open).
-            if (!_avatar.InputLocked)
+            if (InputLocked == false)
             {
                 float yawSign = InvertMouseX ? 1f : -1f;
                 float pitchSign = InvertMouseY ? 1f : -1f;
@@ -134,15 +154,15 @@ public partial class MmoPlayerCameraRig : SpringArm3D
         float dt = (float)delta;
         SpringLength = Mathf.Lerp(SpringLength, _targetZoom, dt * ZoomLerpSpeed);
 
-        if (!IsGameplayActive || CameraPivot == null || PlayerBody == null) return;
+        if (!IsGameplayActive) return;
 
-        if (_rightMouseHeld)
+        if (_rightMouseHeld && PlayerBody != null)
         {
-            // Right-drag steers the player character's facing yaw directly
             PlayerBody.GlobalRotation = new Vector3(0f, _yaw, 0f);
         }
 
-        CameraPivot.GlobalRotation = new Vector3(_pitch, _yaw, 0f);
+        // Rotate the SpringArm3D rig directly so Camera3D orbits around shoulder height
+        GlobalRotation = new Vector3(_pitch, _yaw, 0f);
     }
 
     public void AddYaw(float deltaYaw)

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode cull_front, unshaded;
+render_mode cull_back, unshaded;
 
 // Palette texture: 4x4 RGBA (row 2 = accents). Built by PixelPaletteForge.
 uniform sampler2D palette_tex : hint_default_white, filter_nearest, repeat_disable;
@@ -28,10 +28,10 @@ void fragment() {
 
 	float h = hash(cellId);
 	if (h < 0.94) {
-		ALBEDO = vec3(0.0);
+		ALBEDO = vec3(1.0); // White base for non-star cells (black when alpha-blended)
 		ALPHA = 1.0;
-		return;
 	}
+	else {
 
 	vec3 starDir = (cellId + vec3(hash(cellId + 1.7), hash(cellId + 2.3), hash(cellId + 3.1))) * 0.02;
 	float dist = length(dir - normalize(starDir) * length(starDir));
@@ -46,4 +46,5 @@ void fragment() {
 
 	ALBEDO = vec3(0.0);
 	EMISSION = starColor * core * tw;
+	}
 }
