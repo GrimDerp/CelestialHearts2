@@ -94,7 +94,9 @@ public partial class CharacterSheetPanel : Control
         InputOwnershipChanged?.Invoke(false);
     }
 
-    public void Toggle(Face face)
+    private bool _inventoryExpanded = true;
+		
+	public void Toggle(Face face)
     {
         if (IsOpen && CurrentFace == face)
             Close();
@@ -105,7 +107,22 @@ public partial class CharacterSheetPanel : Control
     private void SetFace(Face face)
     {
         _face = face;
+        CurrentFace = face;
+        if (face == Face.Inventory)
+            _inventoryExpanded = true;
         RebuildContent();
+    }
+
+    private Game FindGameNode()
+    {
+        var root = GetTree()?.Root;
+        if (root == null) return null;
+        foreach (var child in root.GetChildren())
+        {
+            if (child is Game g)
+                return g;
+        }
+        return null;
     }
 
     private void RebuildContent()
@@ -114,32 +131,51 @@ public partial class CharacterSheetPanel : Control
             child.QueueFree();
 
         var sheet = CharacterSheetManager.Instance.Sheet;
-        GameEntity targetIdentity = null;
+        var game = FindGameNode();
 
-        // If there's a current target, use its identity for the stats display
-        var game = GetTree()?.Root?.GetNodeOrNull<Game>("Main");
-        if (game?.CurrentTarget?.Identity != null)
-        {
-            targetIdentity = game.CurrentTarget.Identity;
-        }
+        // Use targeted entity's identity if selected via Tab; otherwise show the player's identity!
+        GameEntity activeIdentity = game?.CurrentTarget?.Identity ?? game?.PlayerIdentity;
 
         switch (_face)
         {
             case Face.Combined:
-                AddSection("PILOT & SHIP — STATS", StatsText(sheet, targetIdentity));
+                AddSection("ENTITY STATS", StatsText(sheet, activeIdentity));
                 AddSection("AETHERWEAVE TAGS", TagsText(sheet));
-                AddSection("CARGO HOLD (click to equip)", InventoryButtons(sheet));
+                AddExpandableInventory(sheet);
                 AddSection("PAPER DOLL (click to unequip)", PaperDollButtons(sheet));
                 break;
             case Face.Inventory:
-                AddSection("CARGO HOLD (click to equip)", InventoryButtons(sheet));
+                _inventoryExpanded = true;
+                AddExpandableInventory(sheet);
                 AddSection("PAPER DOLL (click to unequip)", PaperDollButtons(sheet));
                 break;
             case Face.Sheet:
-                AddSection("STATS", StatsText(sheet, targetIdentity));
+                AddSection("ENTITY STATS", StatsText(sheet, activeIdentity));
                 AddSection("AETHERWEAVE TAGS", TagsText(sheet));
                 AddSection("PAPER DOLL (click to unequip)", PaperDollButtons(sheet));
                 break;
+        }
+    }
+
+    private void AddExpandableInventory(CharacterSheetData sheet)
+    {
+        string arrow = _inventoryExpanded ? "▼" : "▶";
+        var toggleBtn = new Button
+        {
+            Text = $"{arrow} CARGO HOLD / INVENTORY ({sheet.Inventory.Count} items)  [Click to {(_inventoryExpanded ? "Collapse" : "Expand")}]",
+            Modulate = TerminalUi.FlareOrange,
+            Alignment = HorizontalAlignment.Left
+        };
+        toggleBtn.Pressed += () =>
+        {
+            _inventoryExpanded = !_inventoryExpanded;
+            RebuildContent();
+        };
+        _content.AddChild(toggleBtn);
+
+        if (_inventoryExpanded)
+        {
+            _content.AddChild(InventoryButtons(sheet));
         }
     }
 
@@ -158,40 +194,35 @@ public partial class CharacterSheetPanel : Control
             _content.AddChild(content);
     }
 
-    private static string StatsText(CharacterSheetData sheet, GameEntity targetIdentity = null)
+    private static string StatsText(CharacterSheetData sheet, GameEntity identity = null)
     {
         var lines = new List<string>();
 
-        // If inspecting a targeted entity (not the player ship), use its stats
-        if (targetIdentity != null && targetIdentity.Stats != null)
+        if (identity != null && identity.Stats != null)
         {
-            var stats = targetIdentity.Stats;
-                lines.Add($"=== {targetIdentity.DisplayName} ({targetIdentity.Kind}) ===");
-
-            
-            // Vitals & Defense
+            var stats = identity.Stats;
+            lines.Add($"=== {identity.DisplayName} ({identity.Kind}) ===");
             lines.Add($"HP: {stats.CurrentHp}/{stats.MaxHp}  |  AC: {stats.Ac}");
             lines.Add("");
 
-            // Core Attributes with modifiers
             lines.Add("Attributes:");
-            lines.Add($"STR {EntityStats.GetModifier(stats.Str):+2,+3,-3,-2}  DEX {EntityStats.GetModifier(stats.Dex):+2,+3,-3,-2}  CON {EntityStats.GetModifier(stats.Con):+2,+3,-3,-2} (VIT)");
-            lines.Add($"INT {EntityStats.GetModifier(stats.Int):+2,+3,-3,-2}  WIS {EntityStats.GetModifier(stats.Wis):+2,+3,-3,-2}  CHA {EntityStats.GetModifier(stats.Cha):+2,+3,-3,-2}");
+            lines.Add($"STR {stats.Str} ({EntityStats.GetModifier(stats.Str):+0;-#;+0})   DEX {stats.Dex} ({EntityStats.GetModifier(stats.Dex):+0;-#;+0})   CON {stats.Con} ({EntityStats.GetModifier(stats.Con):+0;-#;+0}) [VIT]");
+            lines.Add($"INT {stats.Int} ({EntityStats.GetModifier(stats.Int):+0;-#;+0})   WIS {stats.Wis} ({EntityStats.GetModifier(stats.Wis):+0;-#;+0})   CHA {stats.Cha} ({EntityStats.GetModifier(stats.Cha):+0;-#;+0}) [MND]");
             lines.Add("");
 
-            // Soul Stats
-            lines.Add("Soul Stats:");
+            lines.Add("Soul & Resonance:");
             lines.Add($"Presence {stats.Presence}  |  Luck {stats.Luck}  |  Bravery {stats.Bravery}  |  Faith {stats.Faith}");
-            lines.Add("");
-
-            // Combat Derived
-            lines.Add($"Hit Chance: {stats.Hit}%  |  Crit Chance: {stats.Crit}%");
+            lines.Add($"Hit {stats.Hit:+0;-#;+0}  |  Crit {stats.Crit}%");
         }
         else if (sheet.Stats.Count > 0)
         {
             foreach (var stat in sheet.Stats)
                 lines.Add($"{stat.Key,-16} {stat.Value:F0}");
         }
+        
+     //   return string.Join("\n", lines);
+    //}
+
         else
         {
             lines.Add("(no stats — the void is quiet)");

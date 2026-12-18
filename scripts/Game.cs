@@ -24,7 +24,8 @@ public partial class Game : Node3D
 	public int _storySeed;
 	public bool _introDone;
 	public ITargetable _currentTarget;
-	public ITargetable CurrentTarget => _currentTarget;
+	public ITargetable CurrentTarget => _currentTarget; 
+	public GameEntity PlayerIdentity => _playerEntity?.Identity;
 
 	// Starfall state machine: Orbit → Intro (drop) → Handoff → Gameplay
 	public enum StarfallState { Orbit, Intro, Handoff, Gameplay }
