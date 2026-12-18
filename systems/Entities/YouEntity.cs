@@ -12,7 +12,7 @@ namespace CelestialHearts2.Systems.Entities;
 /// what it says is saveable and deterministic), and grants story tags to the sheet
 /// (the quest-giving hook).
 /// </summary>
-public partial class YouEntity : Node3D
+public partial class YouEntity : Node3D, ITargetable
 {
     public GameEntity Identity { get; private set; }
 
@@ -57,6 +57,16 @@ public partial class YouEntity : Node3D
         tween.SetLoops();
     }
 
+    /// <summary>Initialize beacon height above terrain at (2f, -4f) with +1.8f clearance.</summary>
+    public void InitializeBeaconHeight(float terrainY)
+    {
+        if (_beacon != null)
+        {
+            _beacon.Position = new Vector3(_beacon.Position.X, terrainY + 1.8f, _beacon.Position.Z);
+            GD.Print($"[YouEntity] Beacon snapped to Y={terrainY + 1.8f:F1} above terrain");
+        }
+    }
+
     /// <summary>Stand in for a different kind of actor (net player, NPC) without a new node.</summary>
     public void Become(GameEntity identity)
     {
@@ -65,12 +75,22 @@ public partial class YouEntity : Node3D
     }
 
     /// <summary>
+    /// Resolve a topic via LineGenerator (e.g. TracerySimulator or DialogueFactory),
+    /// falling back to <paramref name="fallbackLine"/> if no generator is bound or it returns empty.
+    /// </summary>
+    public void SayTopic(string topic, string fallbackLine)
+    {
+        string resolved = LineGenerator?.Invoke(topic);
+        Say(string.IsNullOrEmpty(resolved) ? fallbackLine : resolved);
+    }
+
+    /// <summary>
     /// Speak one line. Written to the blackboard as a token so dialogue systems and
     /// saves can reference exactly what the GM said, then surfaced via Spoke for UI.
     /// </summary>
     public void Say(string line)
     {
-        WorldBlackboard.Instance.SetFlag("gm.last_line", line);
+        WorldBlackboard.Instance?.SetFlag("gm.last_line", line);
         GD.Print($"[GM:{Identity.DisplayName}] {line}");
         Spoke?.Invoke(line);
     }
@@ -84,6 +104,12 @@ public partial class YouEntity : Node3D
 
     /// <summary>Ask the world for a flag (what you've done so far) to branch on.</summary>
     public string Ask(string key, string fallback = "") => WorldBlackboard.Instance.GetFlag(key, fallback);
+
+    // ---- ITargetable implementation
+
+    Node3D ITargetable.WorldNode => this;
+
+    bool ITargetable.IsFriendly => true;
 
     private static StandardMaterial3D CreateGlowMaterial()
     {

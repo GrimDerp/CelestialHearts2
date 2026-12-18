@@ -98,7 +98,7 @@ public partial class SpitefulCartographer : Node3D
             return;
 
         // Per-cell seed keeps each chunk deterministic, modulated by Tracery/AetherWeave/GM state.
-        string gmLine = WorldBlackboard.Instance != null ? WorldBlackboard.Instance.GetFlag("gm_last_line", "") : "";
+        string gmLine = WorldBlackboard.Instance != null ? WorldBlackboard.Instance.GetFlag("gm.last_line", "") : "";
         string weaveTag = ZoneManager.AetherWeave != null ? ZoneManager.AetherWeave.GetHashCode().ToString() : "0";
         int cellSeed = TracerySeedRegistry.Derive(_terrainBaseSeed, $"cell:{cell.X}:{cell.Y}:gm:{gmLine.GetHashCode()}:aw:{weaveTag}");
         var data = LithoForgeBasalt.Forge(cellSeed, ChunkGridSize, ChunkCellSize);

@@ -1,6 +1,9 @@
 using Godot;
 using System.Collections.Generic;
+using System.Linq;
+using CelestialHearts2.Autoloads;
 using CelestialHearts2.Systems.TerminalGui;
+using CelestialHearts2.Systems.Entities;
 
 namespace CelestialHearts2.Systems.CharacterSheet;
 
@@ -111,11 +114,19 @@ public partial class CharacterSheetPanel : Control
             child.QueueFree();
 
         var sheet = CharacterSheetManager.Instance.Sheet;
+        GameEntity targetIdentity = null;
+
+        // If there's a current target, use its identity for the stats display
+        var game = GetTree()?.Root?.GetNodeOrNull<Game>("Main");
+        if (game?.CurrentTarget?.Identity != null)
+        {
+            targetIdentity = game.CurrentTarget.Identity;
+        }
 
         switch (_face)
         {
             case Face.Combined:
-                AddSection("PILOT & SHIP — STATS", StatsText(sheet));
+                AddSection("PILOT & SHIP — STATS", StatsText(sheet, targetIdentity));
                 AddSection("AETHERWEAVE TAGS", TagsText(sheet));
                 AddSection("CARGO HOLD (click to equip)", InventoryButtons(sheet));
                 AddSection("PAPER DOLL (click to unequip)", PaperDollButtons(sheet));
@@ -125,7 +136,7 @@ public partial class CharacterSheetPanel : Control
                 AddSection("PAPER DOLL (click to unequip)", PaperDollButtons(sheet));
                 break;
             case Face.Sheet:
-                AddSection("STATS", StatsText(sheet));
+                AddSection("STATS", StatsText(sheet, targetIdentity));
                 AddSection("AETHERWEAVE TAGS", TagsText(sheet));
                 AddSection("PAPER DOLL (click to unequip)", PaperDollButtons(sheet));
                 break;
@@ -147,12 +158,46 @@ public partial class CharacterSheetPanel : Control
             _content.AddChild(content);
     }
 
-    private static string StatsText(CharacterSheetData sheet)
+    private static string StatsText(CharacterSheetData sheet, GameEntity targetIdentity = null)
     {
         var lines = new List<string>();
-        foreach (var stat in sheet.Stats)
-            lines.Add($"{stat.Key,-16} {stat.Value:F0}");
-        return lines.Count > 0 ? string.Join("\n", lines) : "(no stats — the void is quiet)";
+
+        // If inspecting a targeted entity (not the player ship), use its stats
+        if (targetIdentity != null && targetIdentity.Stats != null)
+        {
+            var stats = targetIdentity.Stats;
+                lines.Add($"=== {targetIdentity.DisplayName} ({targetIdentity.Kind}) ===");
+
+            
+            // Vitals & Defense
+            lines.Add($"HP: {stats.CurrentHp}/{stats.MaxHp}  |  AC: {stats.Ac}");
+            lines.Add("");
+
+            // Core Attributes with modifiers
+            lines.Add("Attributes:");
+            lines.Add($"STR {EntityStats.GetModifier(stats.Str):+2,+3,-3,-2}  DEX {EntityStats.GetModifier(stats.Dex):+2,+3,-3,-2}  CON {EntityStats.GetModifier(stats.Con):+2,+3,-3,-2} (VIT)");
+            lines.Add($"INT {EntityStats.GetModifier(stats.Int):+2,+3,-3,-2}  WIS {EntityStats.GetModifier(stats.Wis):+2,+3,-3,-2}  CHA {EntityStats.GetModifier(stats.Cha):+2,+3,-3,-2}");
+            lines.Add("");
+
+            // Soul Stats
+            lines.Add("Soul Stats:");
+            lines.Add($"Presence {stats.Presence}  |  Luck {stats.Luck}  |  Bravery {stats.Bravery}  |  Faith {stats.Faith}");
+            lines.Add("");
+
+            // Combat Derived
+            lines.Add($"Hit Chance: {stats.Hit}%  |  Crit Chance: {stats.Crit}%");
+        }
+        else if (sheet.Stats.Count > 0)
+        {
+            foreach (var stat in sheet.Stats)
+                lines.Add($"{stat.Key,-16} {stat.Value:F0}");
+        }
+        else
+        {
+            lines.Add("(no stats — the void is quiet)");
+        }
+
+        return string.Join("\n", lines);
     }
 
     private static string TagsText(CharacterSheetData sheet)

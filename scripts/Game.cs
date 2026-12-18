@@ -9,6 +9,7 @@ using CelestialHearts2.Systems.Zones;
 using CelestialHearts2.Systems.TerminalGui;
 using CelestialHearts2.Systems.WorldBoot;
 using System.Text;
+using System.Collections.Generic;
 
 public partial class Game : Node3D
 {
@@ -22,6 +23,8 @@ public partial class Game : Node3D
 	public Camera3D _cinematicCamera;
 	public int _storySeed;
 	public bool _introDone;
+	public ITargetable _currentTarget;
+	public ITargetable CurrentTarget => _currentTarget;
 
 	// Starfall state machine: Orbit → Intro (drop) → Handoff → Gameplay
 	public enum StarfallState { Orbit, Intro, Handoff, Gameplay }
@@ -111,8 +114,15 @@ public partial class Game : Node3D
 		"Target acquisition: pending",
 		"Atmospheric entry imminent"
 	};
+	public static readonly string[] GmInteractFallbacks = {
+		"Still here. Good. The ridge to the east has been asking about you.",
+		"Careful—stare at the beacon much longer and I'll start charging rent.",
+		"You're standing awfully close for someone who hasn't even asked my name twice.",
+		"The stars are keeping score, pilot. Try not to look too predictable."
+	};
 	public float _gmUpdateTimer;
 	public int _gmUpdateCount;
+	private int _gmInteractCount;
 
 	public SpitefulCartographer _cartographer;
 
@@ -124,6 +134,12 @@ public partial class Game : Node3D
 	public SkylineScatter _scatter;
 	public PlayerEntity _playerEntity;
 	public YouEntity _youEntity;
+
+	/// <summary>Current target entity from Tab cycling (ITargetable).</summary>
+	//private ITargetable CurrentTarget = null;
+
+	/// <summary>Fired when CurrentTarget changes.</summary>
+	public System.Action<ITargetable> TargetChanged;
 
 	public override void _Ready()
 	{
@@ -221,7 +237,9 @@ public partial class Game : Node3D
 		// "You": the GM/AI presence, an in-world entity like any NPC. Stands near the dock
 		// so the player can meet it; speaks through the blackboard, grants story tags.
 		_youEntity = new YouEntity { Name = "YouEntity" };
-		_youEntity.Position = new Vector3(2f, 1.5f, -4f);
+		float gmY = GetTerrainHeightAt(2f, -4f);
+		_youEntity.Position = new Vector3(2f, gmY, -4f);
+		_youEntity.InitializeBeaconHeight(gmY);
 		AddChild(_youEntity);
 		_youEntity.Spoke += OnGmSpoke;
 
@@ -240,6 +258,26 @@ public partial class Game : Node3D
 		SetStreamTarget(_ship);
 
 		var hudLayer = new CanvasLayer { Name = "HudLayer", Layer = 5 };
+		_statusLabel = new Label
+		{
+			Name = "StatusLabel",
+			HorizontalAlignment = HorizontalAlignment.Center,
+			VerticalAlignment = VerticalAlignment.Center,
+			AutowrapMode = TextServer.AutowrapMode.WordSmart,
+			Visible = true,
+		};
+		_statusLabel.SetAnchorsPreset(Control.LayoutPreset.BottomWide);
+		_statusLabel.OffsetLeft = 40f;
+		_statusLabel.OffsetRight = -40f;
+		_statusLabel.OffsetTop = -64f;
+		_statusLabel.OffsetBottom = -16f;
+		_statusLabel.AddThemeFontSizeOverride("font_size", 18);
+		_statusLabel.AddThemeColorOverride("font_color", new Color(0.88f, 0.94f, 1.0f));
+		_statusLabel.AddThemeColorOverride("font_shadow_color", new Color(0f, 0f, 0f, 0.85f));
+		_statusLabel.AddThemeConstantOverride("shadow_offset_x", 1);
+		_statusLabel.AddThemeConstantOverride("shadow_offset_y", 1);
+		hudLayer.AddChild(_statusLabel);
+		AddChild(hudLayer);
 
 		// Pilot-and-ship sheet: one panel, three faces (Tab/I/C).
 		var sheetLayer = new CanvasLayer { Name = "SheetLayer", Layer = 6 };
@@ -248,6 +286,9 @@ public partial class Game : Node3D
 		AddChild(sheetLayer);
 		// Modal ownership: while the sheet is open, the pilot sleeps (gravity still settles them).
 		_sheetPanel.InputOwnershipChanged += locked => _avatar.InputLocked = locked;
+
+		// Key bindings: C/I toggle sheet faces, Tab cycles targets, E interacts
+		// (handled in _UnhandledInput below)
 
 		PlaceMarker("ShipDock", "ship_entry", new Vector3(4f, 4.5f, -6f));
 		PlaceMarker("EastRidgeExit", "zone_exit", new Vector3(28f, 0.5f, 4f));
@@ -361,8 +402,7 @@ public partial class Game : Node3D
 	public void DeliverGmStatusMessage()
 	{
 		int idx = _gmUpdateCount % GmStatusMessages.Length;
-		if (_statusLabel != null)
-			_statusLabel.Text = "» " + GmStatusMessages[idx];
+		_youEntity?.SayTopic("starfall_hint", GmStatusMessages[idx]);
 		_gmUpdateCount++;
 	}
 
@@ -373,8 +413,7 @@ public partial class Game : Node3D
 
 	public void OnGmSpoke(string line)
 	{
-		if (WorldBlackboard.Instance != null)
-			WorldBlackboard.Instance.SetFlag("gm_last_line", line);
+		WorldBlackboard.Instance?.SetFlag("gm.last_line", line);
 		if (_statusLabel != null)
 			_statusLabel.Text = "» " + line;
 	}
@@ -389,14 +428,93 @@ public partial class Game : Node3D
 
 	public void OnInteractPressed()
 	{
+		// Check if we have a current target within range and interact with it
+		if (_currentTarget != null && _avatar != null)
+		{
+			var targetNode = _currentTarget.WorldNode;
+			if (targetNode != null && _avatar.GlobalPosition.DistanceTo(targetNode.GlobalPosition) < 4f)
+			{
+				string fallback = GmInteractFallbacks[_gmInteractCount % GmInteractFallbacks.Length];
+				_gmInteractCount++;
+				_youEntity.SayTopic("gm_interact", fallback);
+				return;
+			}
+		}
+
 		// Nearest-entity interact: the GM is the only talkable presence so far.
 		if (_youEntity != null && _avatar.GlobalPosition.DistanceTo(_youEntity.GlobalPosition) < 4f)
 		{
-			_youEntity.Say("Still here. Good. The ridge to the east has been asking about you.");
+			string fallback = GmInteractFallbacks[_gmInteractCount % GmInteractFallbacks.Length];
+			_gmInteractCount++;
+			_youEntity.SayTopic("gm_interact", fallback);
 			return;
 		}
 
-		_statusLabel.Text = "Nothing to interact with here yet.";
+		if (_statusLabel != null)
+			_statusLabel.Text = "Nothing to interact with here yet.";
+	}
+
+	/// <summary>Tab: cycle through nearest ITargetable entities within 25f.</summary>
+	public void OnKeyTabPressed()
+	{
+		var targets = GetTargetsInRange(25f);
+		if (targets.Count == 0)
+		{
+			if (_statusLabel != null)
+				_statusLabel.Text = "No targets in range.";
+			return;
+		}
+
+		// Find nearest target not already selected
+		var candidates = new List<ITargetable>();
+		foreach (var t in targets)
+		{
+			if (_currentTarget != t)
+				candidates.Add(t);
+		}
+
+		if (candidates.Count == 0)
+		{
+			_currentTarget = targets[0];
+		}
+		else if (candidates.Count > 0)
+		{
+			// Cycle to next target
+			var idx = candidates.IndexOf(_currentTarget);
+			idx = (idx + 1) % candidates.Count;
+			_currentTarget = candidates[idx];
+		}
+		else
+		{
+			_currentTarget = targets[0];
+		}
+
+		TargetChanged?.Invoke(_currentTarget);
+
+		if (_statusLabel != null)
+		{
+			var displayName = _currentTarget.Identity.DisplayName;
+			var hp = _currentTarget.Identity.Stats.CurrentHp;
+			var presence = _currentTarget.Identity.Stats.Presence;
+			_statusLabel.Text = $"[Target: {displayName} | HP:{hp} | AC:{_currentTarget.Identity.Stats.Ac} | Presence:{presence}] [E to interact]";
+		}
+	}
+
+	/// <summary>Get all ITargetable entities within range of the avatar.</summary>
+	private List<ITargetable> GetTargetsInRange(float range)
+	{
+		var targets = new List<ITargetable>();
+		if (_playerEntity == null || _playerEntity.Identity == null) return targets;
+
+		// Collect all known ITargetable entities
+		var you = _youEntity as ITargetable;
+		if (you != null && _avatar.GlobalPosition.DistanceTo(you.WorldNode.GlobalPosition) <= range)
+		{
+			targets.Add(you);
+		}
+
+		// TODO: Add NPC targets when implemented
+		return targets;
 	}
 
 	public void OnMarkerEntered(Node3D body)
@@ -435,12 +553,15 @@ public partial class Game : Node3D
 				break;
 		}
 
-		// GM status updates: cryptic hints every ~4s during Starfall sequence
-		_gmUpdateTimer += delta;
-		if (_gmUpdateTimer >= GmUpdateInterval)
+		// GM status updates: cryptic hints every ~4s during Starfall sequence (before gameplay)
+		if (_starfallState != StarfallState.Gameplay)
 		{
-			_gmUpdateTimer = 0.0f;
-			DeliverGmStatusMessage();
+			_gmUpdateTimer += delta;
+			if (_gmUpdateTimer >= GmUpdateInterval)
+			{
+				_gmUpdateTimer = 0.0f;
+				DeliverGmStatusMessage();
+			}
 		}
 	}
 
@@ -583,7 +704,7 @@ public partial class Game : Node3D
 						TogglePause();
 					break;
 				case Key.Tab:
-					_sheetPanel.Toggle(CharacterSheetPanel.Face.Combined);
+					OnKeyTabPressed();
 					break;
 				case Key.I:
 					_sheetPanel.Toggle(CharacterSheetPanel.Face.Inventory);
