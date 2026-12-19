@@ -42,7 +42,8 @@ public partial class StarfieldSkybox : MeshInstance3D
         // the sky and the cradle agree about what color this world is.
         var palette = PixelPaletteForge.ForZone(worldSeed, zoneId);
         material.SetShaderParameter("palette_tex", palette.Texture);
-
+		material.SetShaderParameter("seed_offset", (float)(worldSeed % 1000));
+		
         skybox.MaterialOverride = material;
         skybox._material = material;
         return skybox;
