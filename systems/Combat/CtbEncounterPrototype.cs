@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
+using CelestialHearts2.Systems.AetherWeave;
 
 namespace CelestialHearts.Combat
 {
@@ -102,6 +103,7 @@ namespace CelestialHearts.Combat
             [JsonPropertyName("zone_tags")] public List<string> ZoneTags { get; set; } = new();
             [JsonPropertyName("on_break_tag")] public string OnBreakTag { get; set; } = "";
             [JsonPropertyName("spirit_hint")] public string SpiritHint { get; set; } = "";
+			[JsonPropertyName("zone_hp")] public int ZoneHp { get; set; } = 45;
         }
 
         // ==========================================
@@ -114,6 +116,10 @@ namespace CelestialHearts.Combat
             public StandardMaterial3D Material { get; set; } = null!;
             public Color BaseColor { get; set; }
             public Combatant Owner { get; set; } = null!;
+			// New Magic & Break State
+			public int CurrentZoneHp { get; set; }
+			public bool IsBroken { get; set; }
+			public MagicSignature PrimedMagic { get; set; }
         }
 
         public class Combatant
@@ -551,6 +557,107 @@ private void TriggerCameraShake(float duration, float magnitude)
 _shakeTimer = duration;
 _shakeMagnitude = magnitude;
 }
+
+private readonly List<SkillData> _partySkills = new()
+{
+    new SkillData("aqua_jet", "Tidal Slash [Aqua]", 24f, CosmicPole.None, TerrestrialElement.Aqua),
+    new SkillData("ventus_arc", "Gale Cleave [Ventus]", 26f, CosmicPole.None, TerrestrialElement.Ventus),
+    new SkillData("solar_ignis", "Helios Flare [Solar+Ignis]", 32f, CosmicPole.Solar, TerrestrialElement.Ignis),
+    new SkillData("phoenix_tear", "Aether Phoenix [Aether Heal]", 55f, CosmicPole.Aether, TerrestrialElement.None, isHealing: true)
+};
+private int _skillIndex = 0;
+
+// Optional delegate/event to notify AetherWeave & Tracery cleanly without tight coupling:
+public event Action<string, string>? OnNarrativeReactionTriggered;
+public event Action<EncounterResult>? OnEncounterFinished;
+
+private string _activeEncounterId = string.Empty;
+
+public void StartEncounter(EncounterRequest request)
+{
+    if (request == null) return;
+    _activeEncounterId = request.EncounterId;
+    _worldFlags.Clear();
+    foreach (var flag in request.WorldFlags)
+        _worldFlags.Add(flag);
+
+    if (request.PartySkills.Count > 0)
+    {
+        _partySkills.Clear();
+        _partySkills.AddRange(request.PartySkills);
+        _skillIndex = 0;
+    }
+
+    EnterBattleFromRequest(request);
+}
+
+private async void EnterBattleFromRequest(EncounterRequest request)
+{
+    _savedCamPos = _camera.Position;
+    var tween = CreateTween();
+    tween.TweenProperty(_camera, "fov", 12.0f, 0.28f)
+        .SetTrans(Tween.TransitionType.Expo)
+        .SetEase(Tween.EaseType.In);
+    await ToSignal(tween, Tween.SignalName.Finished);
+    _worldRoot.Visible = false;
+    _overworldUi.Visible = false;
+    _battleRoot.Visible = true;
+    _battleUi.Visible = true;
+    _camera.Fov = 35.0f;
+
+    foreach (var entity in _spawnedEntities)
+    {
+        if (IsInstanceValid(entity)) entity.QueueFree();
+    }
+    _spawnedEntities.Clear();
+    _combatants.Clear();
+
+    foreach (var member in request.Party)
+    {
+        if (request.IsAmbush) member.ResetTurn(1.5f);
+        _combatants.Add(member);
+    }
+
+    for (int idx = 0; idx < request.Enemies.Count; idx++)
+    {
+        var eData = request.Enemies[idx];
+        var enemy = new Combatant(eData.Id, eData.Name, "enemy", eData.Speed, eData.Hp, eData.ActiveTags);
+        var eRoot = new Node3D { Position = new Vector3(idx * 3.0f, 0, -2.0f) };
+        _battleRoot.AddChild(eRoot);
+        _spawnedEntities.Add(eRoot);
+        enemy.RootEntity = eRoot;
+        foreach (var zData in eData.Zones)
+        {
+            Mesh mesh = zData.MeshType == "sphere"
+                ? new SphereMesh { Radius = 0.5f, Height = 1.0f }
+                : new BoxMesh { Size = Vector3.One };
+            var baseColor = Color.Color8(
+                (byte)zData.ColorRgb[0],
+                (byte)zData.ColorRgb[1],
+                (byte)zData.ColorRgb[2]
+            );
+            var mat = new StandardMaterial3D { AlbedoColor = baseColor };
+            var zNode = new MeshInstance3D
+            {
+                Mesh = mesh,
+                MaterialOverride = mat,
+                Position = new Vector3(zData.Offset[0], zData.Offset[1], zData.Offset[2]),
+                Scale = new Vector3(zData.Scale[0], zData.Scale[1], zData.Scale[2])
+            };
+            eRoot.AddChild(zNode);
+            enemy.Zones.Add(new ActiveZone
+            {
+                Data = zData,
+                Node = zNode,
+                Material = mat,
+                BaseColor = baseColor,
+                Owner = enemy
+            });
+        }
+        _combatants.Add(enemy);
+    }
+    AdvanceCtb();
+}
 // ==========================================
 // 6. TRANSITIONS, PROCESS & INPUT LOOP
 // ==========================================
@@ -581,6 +688,32 @@ _overworldUi.Visible = true;
 _camera.Fov = 30.0f;
 _camera.Position = _savedCamPos;
 _camera.LookAt(_heroSprite.GlobalPosition, Vector3.Up);
+
+if (OnEncounterFinished != null)
+{
+    var remainingHp = new Dictionary<string, int>();
+    bool anyPartyAlive = false;
+    bool anyEnemyAlive = false;
+    foreach (var c in _combatants)
+    {
+        if (c.Team == "party")
+        {
+            remainingHp[c.Id] = c.Hp;
+            if (c.Hp > 0) anyPartyAlive = true;
+        }
+        else if (c.Team == "enemy" && c.Hp > 0)
+        {
+            anyEnemyAlive = true;
+        }
+    }
+
+    OnEncounterFinished.Invoke(new EncounterResult
+    {
+        EncounterId = _activeEncounterId,
+        Victory = anyPartyAlive && !anyEnemyAlive,
+        RemainingPartyHp = remainingHp
+    });
+}
 }
 public override void _Process(double delta)
 {

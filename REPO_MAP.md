@@ -18,18 +18,18 @@
 - L11: `public override void _Ready()`
 - L16: `public bool HasSave()`
 - L21: `public void NewGame()`
-- L39: `public void SaveProgress(float playtimeSeconds)`
-- L47: `private Godot.Collections.Dictionary LoadRaw()`
-- L69: `private void WriteSave(Godot.Collections.Dictionary save)`
+- L44: `public void SaveProgress(float playtimeSeconds)`
+- L52: `private Godot.Collections.Dictionary LoadRaw()`
+- L74: `private void WriteSave(Godot.Collections.Dictionary save)`
 
 ## .\autoloads\SceneManager.cs
-- L4: `public partial class SceneManager : Node`
-- L19: `public override void _Ready()`
-- L35: `public void GoTo(string scenePath)`
-- L40: `public void GoTo(string scenePath, float fadeSeconds)`
-- L53: `public void GoBack()`
-- L63: `private void FadeOut(float seconds, System.Action onDone)`
-- L71: `private void FadeIn(float seconds)`
+- L5: `public partial class SceneManager : Node`
+- L20: `public override void _Ready()`
+- L36: `public void GoTo(string scenePath)`
+- L41: `public void GoTo(string scenePath, float fadeSeconds)`
+- L61: `public void GoBack()`
+- L71: `private void FadeOut(float seconds, System.Action onDone)`
+- L79: `private void FadeIn(float seconds)`
 
 ## .\autoloads\SettingsManager.cs
 - L3: `public partial class SettingsManager : Node`
@@ -59,14 +59,8 @@
 - L50: `public Zone GetStartingPlanetZone()`
 - L64: `public Zone GenerateNextZone(string kind, float directionX, float directionY, float directionZ)`
 
-## .\data\WorldFeatureManifest.cs
-- L6: `public enum FeatureKind { Cave, CliffOverhang, Shrine, Dungeon, Ruins }`
-- L8: `public sealed record WorldFeatureSite(`
-- L16: `public sealed class WorldFeatureManifest`
-- L22: `public IEnumerable<WorldFeatureSite> GetSitesInBounds(Rect2 xzBounds)`
-
 ## .\scripts\Bootstrap.cs
-- L4: `public partial class bootstrap : Node`
+- L4: `public partial class Bootstrap : Node`
 - L7: `public override void _Ready()`
 - L12: `public override void _Process(double delta)`
 
@@ -75,100 +69,54 @@
 - L7: `public override void _Ready()`
 - L14: `private void OnBackPressed()`
 
-## .\scripts\CtbEncounterPrototype.cs
-- L10: `public partial class CtbEncounterPrototype : Node3D`
-- L15: `private const string SampleEncounterJson = @"`
-- L70: `private readonly HashSet<string> _worldFlags = new()`
-- L76: `public class EncounterData`
-- L82: `public class EnemyData`
-- L86: `[JsonPropertyName("speed")] public int Speed { get; set; }`
-- L87: `[JsonPropertyName("hp")] public int Hp { get; set; }`
-- L92: `public class ZoneData`
-- L100: `[JsonPropertyName("base_hit")] public int BaseHit { get; set; }`
-- L101: `[JsonPropertyName("dmg_mult")] public float DmgMult { get; set; }`
-- L110: `public class ActiveZone`
-- L115: `public Color BaseColor { get; set; }`
-- L119: `public class Combatant`
-- L121: `public string Id { get; }`
-- L122: `public string Name { get; }`
-- L123: `public string Team { get; } // "party" or "enemy"`
-- L124: `public int Speed { get; }`
-- L125: `public int Hp { get; set; }`
-- L126: `public int MaxHp { get; }`
-- L127: `public HashSet<string> Tags { get; }`
-- L128: `public float Av { get; set; } // Action Value (lower acts sooner)`
-- L129: `public Node3D? RootEntity { get; set; }`
-- L132: `public Combatant(string id, string name, string team, int speed, int hp, IEnumerable<string>? tags = null)`
-- L144: `public void ResetTurn(float delayMult = 1.0f)`
-- L150: `private class SimEntry`
-- L153: `public float Av { get; set; }`
-- L156: `private static List<Combatant> PredictTurnOrder(IEnumerable<Combatant> combatants, int steps = 6)`
-- L202: `private Vector3 _savedCamPos = new(0, 11, 18); // Godot +Z points toward viewer`
-- L217: `public override void _Ready()`
-- L225: `private void SetupLightingAndCamera()`
-- L253: `private void SetupOverworld()`
-- L276: `private void SetupBattleArena()`
-- L300: `private void SetupHud()`
-- L347: `private static Panel CreatePanel(Vector2 pos, Vector2 size, Color bgColor)`
-- L361: `private static Label CreateLabel(string text, Vector2 pos, int fontSize, Color color)`
-- L371: `private void LoadFromJson(string jsonStr)`
-- L427: `private List<ActiveZone> GetActiveZones()`
-- L439: `private async void AdvanceCtb()`
-- L478: `private void UpdateCtbUi()`
-- L490: `private void RefreshTargetUi()`
-- L511: `private async void ExecutePlayerAttack()`
-- L540: `private async void BlinkZone(ActiveZone zone, float duration)`
-- L549: `private void TriggerCameraShake(float duration, float magnitude)`
-- L557: `private async void EnterBattle()`
-- L572: `private void ExitBattle()`
-- L585: `public override void _Process(double delta)`
-- L613: `public override void _UnhandledInput(InputEvent @event)`
-
 ## .\scripts\Game.cs
-- L13: `public partial class Game : Node3D`
-- L27: `public enum StarfallState { Orbit, Intro, Handoff, Gameplay }`
-- L31: `public bool _lookOnly;   // middle-mouse held: camera rotates, pilot holds position`
-- L32: `public bool _lookMove;  // right-mouse held: look AND the pilot advances where you point`
-- L37: `public static readonly Vector3 ShipDropEndBase = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
-- L48: `public static Vector3 ShipDropEnd = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
-- L51: `public static readonly Vector3 AvatarSpawnOffset = new(3f, 24.0f, 2f); // +2.5f clearance like intro camera`
-- L54: `public float GetTerrainHeightAt(float x, float z)`
-- L68: `public void SetupCameraAnchors()`
-- L90: `public const float OrbitDuration = 9.0f; // Slow, high vulture circle`
-- L108: `public static readonly string[] GmStatusMessages = {`
-- L120: `public static void BootWorld()`
-- L128: `public override void _Ready()`
-- L192: `public void Ready_StarfallSetup()`
-- L260: `public void PlaceMarker(string name, string kind, Vector3 position)`
-- L268: `public void OnShipLanded()`
-- L310: `public void StartHandoffTween()`
-- L320: `public void FinishHandoff()`
-- L353: `public void DeliverGmStatusMessage()`
-- L361: `public float SmoothStep(float t)`
-- L366: `public void OnGmSpoke(string line)`
-- L374: `public void SetStreamTarget(Node3D target)`
-- L382: `public void OnInteractPressed()`
-- L394: `public void OnMarkerEntered(Node3D body)`
-- L403: `public override void _Process(double delta)`
-- L411: `public void UpdateStarfallSequence(float delta)`
-- L439: `public void UpdateOrbit(float delta)`
-- L475: `public void UpdateStarfallIntro(float delta)`
-- L535: `public void UpdateStarfallHandoff(float delta)`
-- L540: `public void UpdateGameplayCamera(float delta)`
-- L549: `public void OnResumePressed()`
-- L554: `public void OnSavePressed()`
-- L560: `public void OnSettingsPressed()`
-- L565: `public void OnMainMenuPressed()`
-- L570: `public void OnQuitPressed()`
-- L575: `public override void _UnhandledInput(InputEvent @event)`
-- L637: `private void TogglePause()`
-- L646: `private void SetPause(bool paused)`
-- L652: `public void LogCameraState()`
-- L671: `public void OnNewGame()`
-- L691: `private void SpawnInitialChunks()`
-- L736: `private void StartOrbitSequence()`
-- L743: `private void SpawnShip()`
-- L762: `private void LockCameraToShip()`
+- L14: `public partial class Game : Node3D`
+- L31: `public enum StarfallState { Orbit, Intro, Handoff, Gameplay }`
+- L35: `public bool _lookOnly;   // middle-mouse held: camera rotates, pilot holds position`
+- L36: `public bool _lookMove;  // right-mouse held: look AND the pilot advances where you point`
+- L41: `public static readonly Vector3 ShipDropEndBase = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
+- L52: `public static Vector3 ShipDropEnd = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
+- L55: `public static readonly Vector3 AvatarSpawnOffset = new(3f, 24.0f, 2f); // +2.5f clearance like intro camera`
+- L58: `public float GetTerrainHeightAt(float x, float z)`
+- L72: `public void SetupCameraAnchors()`
+- L94: `public const float OrbitDuration = 9.0f; // Slow, high vulture circle`
+- L112: `public static readonly string[] GmStatusMessages = {`
+- L118: `public static readonly string[] GmInteractFallbacks = {`
+- L131: `public static void BootWorld()`
+- L145: `public override void _Ready()`
+- L209: `public void Ready_StarfallSetup()`
+- L302: `public void PlaceMarker(string name, string kind, Vector3 position)`
+- L310: `public void OnShipLanded()`
+- L352: `public void StartHandoffTween()`
+- L370: `public void FinishHandoff()`
+- L403: `public void DeliverGmStatusMessage()`
+- L410: `public float SmoothStep(float t)`
+- L415: `public void OnGmSpoke(string line)`
+- L422: `public void SetStreamTarget(Node3D target)`
+- L430: `public void OnInteractPressed()`
+- L459: `public void OnKeyTabPressed()`
+- L505: `private List<ITargetable> GetTargetsInRange(float range)`
+- L521: `public void OnMarkerEntered(Node3D body)`
+- L530: `public override void _Process(double delta)`
+- L538: `public void UpdateStarfallSequence(float delta)`
+- L569: `public void UpdateOrbit(float delta)`
+- L598: `public void UpdateStarfallIntro(float delta)`
+- L650: `public void UpdateStarfallHandoff(float delta)`
+- L655: `public void UpdateGameplayCamera(float delta)`
+- L664: `public void OnResumePressed()`
+- L669: `public void OnSavePressed()`
+- L675: `public void OnSettingsPressed()`
+- L680: `public void OnMainMenuPressed()`
+- L685: `public void OnQuitPressed()`
+- L690: `public override void _UnhandledInput(InputEvent @event)`
+- L752: `private void TogglePause()`
+- L761: `private void SetPause(bool paused)`
+- L767: `public void LogCameraState()`
+- L786: `public void OnNewGame()`
+- L806: `private void SpawnInitialChunks()`
+- L851: `private void StartOrbitSequence()`
+- L858: `private void SpawnShip()`
+- L877: `private void LockCameraToShip()`
 
 ## .\scripts\IntroCameraRig.cs
 - L3: `public partial class IntroCameraRig : Camera3D`
@@ -231,18 +179,16 @@
 - L17: `[Export] public float ZoomStep = 1.0f;`
 - L18: `[Export] public float ZoomLerpSpeed = 12.0f;`
 - L23: `public float Pitch { get => _pitch; set => _pitch = value; }`
-- L29: `public bool InputLocked { get; set; }`
-- L30: `public Camera3D Camera { get; private set; }`
-- L32: `public bool IsGameplayActive`
-- L48: `public bool InputLocked { get; set; }`
-- L51: `public Camera3D Camera { get; private set; }`
-- L54: `public override void _Ready()`
-- L92: `public override void _ExitTree()`
-- L100: `private void ApplySettingsFromManager()`
-- L111: `public void ApplyCameraOffset()`
-- L116: `public override void _UnhandledInput(InputEvent @event)`
-- L153: `public override void _Process(double delta)`
-- L169: `public void AddYaw(float deltaYaw)`
+- L31: `public bool IsGameplayActive`
+- L47: `public bool InputLocked { get; set; }`
+- L50: `public Camera3D Camera { get; private set; }`
+- L53: `public override void _Ready()`
+- L91: `public override void _ExitTree()`
+- L99: `private void ApplySettingsFromManager()`
+- L110: `public void ApplyCameraOffset()`
+- L115: `public override void _UnhandledInput(InputEvent @event)`
+- L152: `public override void _Process(double delta)`
+- L168: `public void AddYaw(float deltaYaw)`
 
 ## .\scripts\MmoPlayerController.cs
 - L3: `public partial class MmoPlayerController : CharacterBody3D`
@@ -299,6 +245,12 @@
 - L100: `private void StartRetroBurn()`
 - L112: `private void CompleteLanding()`
 
+## .\systems\AetherWeave\AetherCrystalSpawner.cs
+- L11: `public partial class AetherCrystalSpawner : Node3D`
+- L16: `public MultiMeshInstance3D? CreateAnomalySpireCluster(`
+- L71: `public static class ProceduralCrystalMesh`
+- L76: `public static ArrayMesh CreateTetrahedron(float scale)`
+
 ## .\systems\AetherWeave\AetherWeave.cs
 - L11: `public sealed class NarrativeTag`
 - L23: `public string? FluxAbilityName { get; set; }`
@@ -315,6 +267,15 @@
 - L55: `public IEnumerable<string> ResolveAbilitiesByTagName(string tagName)`
 - L64: `public void InitializeCoreFluxTags()`
 - L73: `private void InitializeTag(string tagId, string tagName, string description, string fluxAbility, string topic)`
+
+## .\systems\AetherWeave\CosmicPole.cs
+- L6: `public enum CosmicPole`
+
+## .\systems\AetherWeave\Signature.cs
+- L6: `public record Signature(`
+
+## .\systems\AetherWeave\TerrestrialElement.cs
+- L6: `public enum TerrestrialElement`
 
 ## .\systems\CharacterSheet\CharItem.cs
 - L11: `public sealed class CharItem`
@@ -345,25 +306,27 @@
 - L179: `public void UnequipFromSlot(int slot)`
 
 ## .\systems\CharacterSheet\CharacterSheetPanel.cs
-- L12: `public partial class CharacterSheetPanel : Control`
-- L14: `public enum Face { Combined, Inventory, Sheet }`
-- L21: `public Face CurrentFace { get; private set; }`
-- L22: `public bool IsOpen { get; private set; }`
-- L27: `public static CharacterSheetPanel Create()`
-- L36: `private void BuildUi()`
-- L72: `private Button MakeTab(string text, Face face)`
-- L79: `public void Open(Face face)`
-- L87: `public void Close()`
-- L94: `public void Toggle(Face face)`
-- L102: `private void SetFace(Face face)`
-- L108: `private void RebuildContent()`
-- L135: `private void AddSection(string title, string body)`
-- L142: `private void AddSection(string title, Control content)`
-- L150: `private static string StatsText(CharacterSheetData sheet)`
-- L158: `private static string TagsText(CharacterSheetData sheet)`
-- L168: `private static Control InventoryButtons(CharacterSheetData sheet)`
-- L190: `private static Control PaperDollButtons(CharacterSheetData sheet)`
-- L210: `private static int FirstEmptySlot(CharacterSheetData sheet)`
+- L15: `public partial class CharacterSheetPanel : Control`
+- L17: `public enum Face { Combined, Inventory, Sheet }`
+- L24: `public Face CurrentFace { get; private set; }`
+- L25: `public bool IsOpen { get; private set; }`
+- L30: `public static CharacterSheetPanel Create()`
+- L39: `private void BuildUi()`
+- L75: `private Button MakeTab(string text, Face face)`
+- L82: `public void Open(Face face)`
+- L90: `public void Close()`
+- L99: `public void Toggle(Face face)`
+- L107: `private void SetFace(Face face)`
+- L116: `private Game FindGameNode()`
+- L128: `private void RebuildContent()`
+- L160: `private void AddExpandableInventory(CharacterSheetData sheet)`
+- L182: `private void AddSection(string title, string body)`
+- L189: `private void AddSection(string title, Control content)`
+- L197: `private static string StatsText(CharacterSheetData sheet, GameEntity identity = null)`
+- L234: `private static string TagsText(CharacterSheetData sheet)`
+- L244: `private static Control InventoryButtons(CharacterSheetData sheet)`
+- L266: `private static Control PaperDollButtons(CharacterSheetData sheet)`
+- L286: `private static int FirstEmptySlot(CharacterSheetData sheet)`
 
 ## .\systems\CharacterSheet\ModifierSources.cs
 - L15: `public sealed class EquippedModuleSource : IModifierSource`
@@ -395,6 +358,197 @@
 - L58: `public static Dictionary<string, float> Evaluate(`
 - L72: `public static Dictionary<string, float> Evaluate(`
 
+## .\systems\Combat\BiomeEncounterRegistry.cs
+- L9: `public partial class BiomeEncounterRegistry : Node`
+- L18: `public bool IsLoaded { get; private set; }`
+- L20: `public override void _Ready()`
+- L26: `public void LoadRegistry(string resPath)`
+- L89: `public bool TryGetArchetype(string archetypeId, out MonsterArchetypeDef archetype)`
+- L98: `public List<MonsterArchetypeDef> RollEncounterGroup(string biomeId)`
+- L157: `public List<TMonster> SpawnRolledEncounter<TMonster>(`
+- L175: `public sealed class EncounterDatabaseDto`
+- L184: `public sealed class MonsterArchetypeDef`
+- L205: `public sealed class MonsterZoneDef`
+- L243: `public Vector3 GetOffsetVector() =>`
+- L246: `public Vector3 GetScaleVector() =>`
+- L249: `public Color GetGodotColor() =>`
+- L257: `public sealed class BiomeSpawnEntry`
+
+## .\systems\Combat\CombatNarrativeBridge.cs
+- L7: `public partial class CombatNarrativeBridge : Node`
+- L13: `private static readonly Dictionary<string, string[]> ReactionBarks = new()`
+- L37: `public void BindToEncounter(CtbEncounterPrototype encounter, Action<string>? onBarkGenerated = null)`
+- L52: `private static string ExpandTraceryBark(string tagId, string targetId)`
+
+## .\systems\Combat\CtbEncounterPrototype.cs
+- L11: `public partial class CtbEncounterPrototype : Node3D`
+- L16: `private const string SampleEncounterJson = @"`
+- L71: `private readonly HashSet<string> _worldFlags = new()`
+- L77: `public class EncounterData`
+- L83: `public class EnemyData`
+- L87: `[JsonPropertyName("speed")] public int Speed { get; set; }`
+- L88: `[JsonPropertyName("hp")] public int Hp { get; set; }`
+- L93: `public class ZoneData`
+- L101: `[JsonPropertyName("base_hit")] public int BaseHit { get; set; }`
+- L102: `[JsonPropertyName("dmg_mult")] public float DmgMult { get; set; }`
+- L112: `public class ActiveZone`
+- L117: `public Color BaseColor { get; set; }`
+- L120: `public int CurrentZoneHp { get; set; }`
+- L121: `public bool IsBroken { get; set; }`
+- L122: `public MagicSignature PrimedMagic { get; set; }`
+- L125: `public class Combatant`
+- L127: `public string Id { get; }`
+- L128: `public string Name { get; }`
+- L129: `public string Team { get; } // "party" or "enemy"`
+- L130: `public int Speed { get; }`
+- L131: `public int Hp { get; set; }`
+- L132: `public int MaxHp { get; }`
+- L133: `public HashSet<string> Tags { get; }`
+- L134: `public float Av { get; set; } // Action Value (lower acts sooner)`
+- L135: `public Node3D? RootEntity { get; set; }`
+- L138: `public Combatant(string id, string name, string team, int speed, int hp, IEnumerable<string>? tags = null)`
+- L150: `public void ResetTurn(float delayMult = 1.0f)`
+- L156: `private class SimEntry`
+- L159: `public float Av { get; set; }`
+- L162: `private static List<Combatant> PredictTurnOrder(IEnumerable<Combatant> combatants, int steps = 6)`
+- L208: `private Vector3 _savedCamPos = new(0, 11, 18); // Godot +Z points toward viewer`
+- L223: `public override void _Ready()`
+- L231: `private void SetupLightingAndCamera()`
+- L259: `private void SetupOverworld()`
+- L282: `private void SetupBattleArena()`
+- L306: `private void SetupHud()`
+- L353: `private static Panel CreatePanel(Vector2 pos, Vector2 size, Color bgColor)`
+- L367: `private static Label CreateLabel(string text, Vector2 pos, int fontSize, Color color)`
+- L377: `private void LoadFromJson(string jsonStr)`
+- L433: `private List<ActiveZone> GetActiveZones()`
+- L445: `private async void AdvanceCtb()`
+- L484: `private void UpdateCtbUi()`
+- L496: `private void RefreshTargetUi()`
+- L517: `private async void ExecutePlayerAttack()`
+- L546: `private async void BlinkZone(ActiveZone zone, float duration)`
+- L555: `private void TriggerCameraShake(float duration, float magnitude)`
+- L561: `private readonly List<SkillData> _partySkills = new()`
+- L576: `public void StartEncounter(EncounterRequest request)`
+- L594: `private async void EnterBattleFromRequest(EncounterRequest request)`
+- L664: `private async void EnterBattle()`
+- L679: `private void ExitBattle()`
+- L718: `public override void _Process(double delta)`
+- L746: `public override void _UnhandledInput(InputEvent @event)`
+
+## .\systems\Combat\ElementalReactionSystem.cs
+- L8: `public enum CosmicPole`
+- L20: `public enum TerrestrialElement`
+- L29: `public enum HybridReaction`
+- L84: `public struct MagicSignature`
+- L86: `[JsonPropertyName("cosmic")] public CosmicPole Cosmic { get; set; }`
+- L87: `[JsonPropertyName("element")] public TerrestrialElement Element { get; set; }`
+- L88: `[JsonPropertyName("is_healing")] public bool IsHealingIntent { get; set; }`
+- L90: `public MagicSignature(`
+- L103: `public struct ReactionOutcome`
+- L107: `public float ZoneBreakBonusMult; // Extra break damage to limbs/zones`
+- L108: `public float CtbDelayBonus;      // Extra Action Value (AV) pushback on enemy`
+- L112: `public string NarrativeTagId;    // Hook for AetherWeave & Tracery`
+- L115: `public static class ElementalReactionSystem`
+- L117: `private static readonly Dictionary<(TerrestrialElement, TerrestrialElement), HybridReaction> ElementCombos = new()`
+- L138: `private static readonly Dictionary<(CosmicPole, TerrestrialElement), HybridReaction> Infusions = new()`
+- L177: `public static ReactionOutcome ResolveHit(`
+- L266: `private static bool IsPair(CosmicPole a, CosmicPole b, CosmicPole p1, CosmicPole p2)`
+- L268: `private static void ApplyElementComboBonuses(ref ReactionOutcome outcome, HybridReaction combo, bool isConductive)`
+
+## .\systems\Combat\EncounterRequest.cs
+- L9: `public sealed class EncounterRequest`
+- L12: `public bool IsAmbush { get; set; }`
+
+## .\systems\Combat\EncounterResult.cs
+- L10: `public sealed class EncounterResult`
+- L16: `public bool Victory { get; set; }`
+
+## .\systems\Combat\EncounterTriggerBridge.cs
+- L16: `public partial class EncounterTriggerBridge : Node`
+- L22: `[Export] public NodePath BattleSystemPath { get; set; } = new();`
+- L25: `[Export] public float EncounterStepThreshold { get; set; } = 100.0f;`
+- L79: `public override void _Ready()`
+- L93: `public override void _ExitTree()`
+- L109: `public void AccumulateSteps(float distanceMoved, float biomeDangerMultiplier, string biomeEncounterTableId)`
+- L142: `public void TriggerNpcEncounter(Node3D monsterNpcNode, string enemyArchetypeId, bool isAmbush = false)`
+- L166: `private void BuildAndLaunchRequest(`
+- L217: `public void OnEncounterFinished(EncounterResult result)`
+
+## .\systems\Combat\MonsterFactory.cs
+- L16: `public class MonsterFactory`
+- L22: `public class EnemyDatabase`
+- L31: `public class BiomeSpawnEntry`
+- L53: `public MonsterFactory(string jsonResPath = "res://Data/enemies.json")`
+- L63: `public void LoadFromDisk(string resPath)`
+- L101: `public List<CtbEncounterPrototype.EnemyData> CreateEncounterGroup(string key, int dangerTier = 1)`
+- L129: `private List<CtbEncounterPrototype.EnemyData> RollBiomeEncounter(List<BiomeSpawnEntry> entries, int dangerTier)`
+- L163: `private static CtbEncounterPrototype.EnemyData CloneAndScaleEnemy(`
+- L207: `private void RegisterBuiltInFallbacks()`
+
+## .\systems\Combat\MonsterNpcPool.cs
+- L11: `public partial class MonsterNpcPool : Node`
+- L13: `[Export] public PackedScene? MonsterNpcScene { get; set; }`
+- L14: `[Export] public int InitialPoolSize { get; set; } = 16;`
+- L19: `public override void _Ready()`
+- L27: `public void Prewarm(int count)`
+- L40: `public OverworldMonsterNpc Acquire(`
+- L69: `public void Release(OverworldMonsterNpc npc)`
+- L84: `public void ReleaseAllForDungeon(string dungeonInstanceId)`
+- L99: `private void ParkNode(OverworldMonsterNpc npc)`
+- L107: `private OverworldMonsterNpc CreateNewInstance()`
+
+## .\systems\Combat\OverworldMonsterNpc.cs
+- L11: `public partial class OverworldMonsterNpc : CharacterBody3D`
+- L13: `public enum AiBehaviorMode`
+- L27: `[Export] public string ArchetypeId { get; set; } = "iron_sentinel";`
+- L30: `[Export] public string EncounterGroupOverride { get; set; } = string.Empty;`
+- L34: `[Export] public string DungeonInstanceId { get; set; } = string.Empty;`
+- L37: `[Export] public string RoomId { get; set; } = string.Empty;`
+- L40: `[Export] public bool PersistDefeat { get; set; } = true;`
+- L43: `[Export] public string PersistentSpawnKey { get; set; } = string.Empty;`
+- L46: `[Export] public AiBehaviorMode BehaviorMode { get; set; } = AiBehaviorMode.Wander;`
+- L47: `[Export] public float PatrolSpeed { get; set; } = 2.4f;`
+- L48: `[Export] public float ChaseSpeed { get; set; } = 4.6f;`
+- L49: `[Export] public float AggroRadius { get; set; } = 8.5f;`
+- L50: `[Export] public float LeashRadius { get; set; } = 18.0f;`
+- L51: `[Export] public float WanderRadius { get; set; } = 5.0f;`
+- L52: `[Export] public float ContactTriggerRadius { get; set; } = 1.35f;`
+- L53: `[Export] public Vector3[] PatrolOffsets { get; set; } = Array.Empty<Vector3>();`
+- L56: `[Export] public NodePath EncounterBridgePath { get; set; } = new();`
+- L57: `[Export] public string PlayerGroupName { get; set; } = "player";`
+- L79: `private bool _isRoomActive = true; // Toggled by dungeon room managers to sleep off-screen rooms`
+- L85: `public override void _Ready()`
+- L111: `public void InitializeSpawn(`
+- L129: `public void SetRoomActive(bool active)`
+- L143: `public override void _PhysicsProcess(double delta)`
+- L209: `private Vector3 ComputeChaseVelocity(Vector3 playerPos)`
+- L216: `private Vector3 ComputeIdleOrPatrolVelocity(float dt)`
+- L249: `private void PickNextWanderPoint()`
+- L264: `private void BeginEncounterWithPlayer(Node3D player)`
+- L305: `public async void ResetAfterRetreat(float graceSeconds = 2.5f)`
+
+## .\systems\Combat\SkillData.cs
+- L6: `public class SkillData`
+- L34: `public MagicSignature Signature`
+- L46: `public SkillData() { }`
+- L48: `public SkillData(`
+
+## .\systems\Encounters\MonsterFactory.cs
+- L16: `public class MonsterFactory`
+- L22: `public class EnemyDatabase`
+- L31: `public class BiomeSpawnEntry`
+- L53: `public MonsterFactory(string jsonResPath = "res://Data/enemies.json")`
+- L63: `public void LoadFromDisk(string resPath)`
+- L101: `public List<CtbEncounterPrototype.EnemyData> CreateEncounterGroup(string key, int dangerTier = 1)`
+- L129: `private List<CtbEncounterPrototype.EnemyData> RollBiomeEncounter(List<BiomeSpawnEntry> entries, int dangerTier)`
+- L163: `private static CtbEncounterPrototype.EnemyData CloneAndScaleEnemy(`
+- L207: `private void RegisterBuiltInFallbacks()`
+- L283: `public partial class MonsterFactory : Node`
+- L285: `[Export] public BiomeEncounterRegistry Registry { get; set; }`
+- L286: `[Export] public MonsterNpcPool Pool { get; set; }`
+- L289: `public OverworldMonsterNpc CreateFromArchetype(`
+- L309: `public OverworldMonsterNpc CreateById(string archetypeId, int slotIndex = 0)`
+
 ## .\systems\Entities\CraftingBench.cs
 - L10: `public sealed class CraftRecipe`
 - L18: `public System.Func<CharItem> OutputFactory { get; set; }`
@@ -403,14 +557,30 @@
 - L48: `public CharItem Craft(string recipeId, System.Func<string, int> itemCount, System.Action<string> consume)`
 
 ## .\systems\Entities\GameEntity.cs
-- L8: `public enum EntityKind`
-- L24: `public sealed class GameEntity`
-- L26: `public string Id { get; set; }`
-- L27: `public string DisplayName { get; set; }`
-- L28: `public EntityKind Kind { get; set; }`
-- L31: `public int? NetSeat { get; set; }`
-- L36: `public GameEntity(string id, string displayName, EntityKind kind)`
-- L44: `public static GameEntity CreateNetPlayer(int seat, string name) =>`
+- L11: `public enum EntityKind`
+- L23: `public sealed class EntityStats`
+- L31: `public int Str { get; set; } = 10;   // Strength`
+- L32: `public int Dex { get; set; } = 10;   // Dexterity`
+- L33: `public int Con { get; set; } = 10;   // Constitution (Vitality)`
+- L35: `public int Int { get; set; } = 10;   // Intelligence (Mind)`
+- L36: `public int Wis { get; set; } = 10;   // Wisdom (Mind)`
+- L37: `public int Cha { get; set; } = 10;   // Charisma`
+- L43: `public int Presence { get; set; } = 50;   // GM/authority aura`
+- L44: `public int Luck { get; set; } = 5;       // Fortune dice roll bonus`
+- L45: `public int Bravery { get; set; } = 25;    // Fear resistance, combat focus`
+- L46: `public int Faith { get; set; } = 30;     // AetherWeave resonance`
+- L49: `public int Hit { get; set; } = 80;       // Hit chance %`
+- L50: `public int Crit { get; set; } = 15;      // Crit chance %`
+- L63: `public sealed class GameEntity`
+- L65: `public string Id { get; set; }`
+- L66: `public string DisplayName { get; set; }`
+- L67: `public EntityKind Kind { get; set; }`
+- L70: `public int? NetSeat { get; set; }`
+- L77: `public GameEntity(string id, string displayName, EntityKind kind)`
+- L85: `public static GameEntity CreateNetPlayer(int seat, string name) =>`
+
+## .\systems\Entities\ITargetable.cs
+- L10: `public interface ITargetable`
 
 ## .\systems\Entities\PlayerEntity.cs
 - L16: `public partial class PlayerEntity : Node`
@@ -424,23 +594,35 @@
 - L98: `public void Jump()`
 
 ## .\systems\Entities\YouEntity.cs
-- L15: `public partial class YouEntity : Node3D`
+- L15: `public partial class YouEntity : Node3D, ITargetable`
 - L17: `public GameEntity Identity { get; private set; }`
-- L25: `public override void _Ready()`
-- L55: `public void Become(GameEntity identity)`
-- L65: `public void Say(string line)`
-- L73: `public void GrantTag(string tag)`
-- L82: `private static StandardMaterial3D CreateGlowMaterial()`
+- L31: `public override void _Ready()`
+- L61: `public void InitializeBeaconHeight(float terrainY)`
+- L71: `public void Become(GameEntity identity)`
+- L81: `public void SayTopic(string topic, string fallbackLine)`
+- L91: `public void Say(string line)`
+- L99: `public void GrantTag(string tag)`
+- L114: `private static StandardMaterial3D CreateGlowMaterial()`
+
+## .\systems\SpitefulCartography\AetherCrystalSpawner.cs
+- L6: `public static class AetherCrystalSpawner`
+- L12: `public static MultiMeshInstance3D? CreateAnomalySpireCluster(`
 
 ## .\systems\SpitefulCartography\CartographerMath.cs
 - L9: `public static class CartographerMath`
+- L20: `public static float Fbm2D(float x, float z, int seed)`
 
 ## .\systems\SpitefulCartography\LithoForgeBasalt.cs
-- L9: `public enum CoarseNeighborFlags`
-- L22: `public static class LithoForgeBasalt`
-- L24: `public struct ChunkData`
-- L39: `public static ChunkData Forge(int seed, int gridSize, float cellSize, float padRadius = 0f)`
-- L72: `static void StitchBorders(float[,] heights, int vertsPerSide, CoarseNeighborFlags coarseEdges)`
+- L11: `public enum CoarseNeighborFlags`
+- L24: `public static class LithoForgeBasalt`
+- L26: `public struct ChunkData`
+- L35: `public ArrayMesh? EntranceHoleMesh;  // Trimesh for cave/dungeon openings`
+- L49: `public static ChunkData Forge(int seed, int gridSize, float cellSize, float padRadius = 0f)`
+- L57: `public static ChunkData Forge(`
+- L212: `public static float SampleWorldHeight(int seed, float x, float z, float padRadius = 0f)`
+- L219: `public static void AppendSkirts(`
+- L253: `private static void StitchBorders(float[,] heights, int vertsPerSide, CoarseNeighborFlags coarseEdges)`
+- L284: `public static bool IsInsideCaveEntrance(`
 
 ## .\systems\SpitefulCartography\PainterAdeptRydia.cs
 - L9: `public static class PainterAdeptRydia`
@@ -466,39 +648,99 @@
 - L191: `private static float LabF(float v)`
 
 ## .\systems\SpitefulCartography\SkylineScatter.cs
-- L14: `public partial class SkylineScatter : Node3D`
-- L16: `private struct ScatterSlot`
-- L23: `[Export] public int PoolSize { get; set; } = 24;`
-- L24: `[Export] public float SpawnRadius { get; set; } = 128f;`
-- L25: `[Export] public float RecycleRadius { get; set; } = 256f;`
-- L26: `[Export] public float ScatterCellSize { get; set; } = 32f;`
-- L29: `public Node3D Target { get; set; }`
+- L8: `public partial class SkylineScatter : Node3D`
+- L10: `private class ScatterSlot`
+- L18: `[Export] public int PoolSize { get; set; } = 32;`
+- L19: `[Export] public float SpawnRadius { get; set; } = 192f;`
+- L20: `[Export] public float RecycleRadius { get; set; } = 240f;`
+- L21: `[Export] public float ScatterCellSize { get; set; } = 56f;`
+- L25: `public System.Func<float, float, float> SampleTerrainHeight { get; set; }`
+- L28: `public Node3D Target { get; set; }`
 - L36: `public override void _Ready()`
-- L74: `public override void _PhysicsProcess(double delta)`
-- L100: `private void EnsureScatter(Vector2I cell)`
-- L141: `private void ReleaseScatter(Vector2I cell)`
-- L150: `private int GetFreeSlot()`
-- L165: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
+- L72: `public override void _PhysicsProcess(double delta)`
+- L123: `private void EnsureScatter(Vector2I cell)`
+- L158: `private void ReleaseScatter(Vector2I cell)`
+- L168: `private bool HasFreeSlot()`
+- L175: `private ScatterSlot ClaimFreeSlot()`
+- L188: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
+- L215: `public partial class SkylineScatter : Node3D`
+- L217: `private struct ScatterSlot`
+- L224: `[Export] public int PoolSize { get; set; } = 24;`
+- L225: `[Export] public float SpawnRadius { get; set; } = 128f;`
+- L226: `[Export] public float RecycleRadius { get; set; } = 256f;`
+- L227: `[Export] public float ScatterCellSize { get; set; } = 32f;`
+- L230: `public Node3D Target { get; set; }`
+- L237: `public override void _Ready()`
+- L275: `public override void _PhysicsProcess(double delta)`
+- L301: `private void EnsureScatter(Vector2I cell)`
+- L342: `private void ReleaseScatter(Vector2I cell)`
+- L351: `private int GetFreeSlot()`
+- L366: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
 
 ## .\systems\SpitefulCartography\SpitefulCartographer.cs
-- L14: `public partial class SpitefulCartographer : Node3D`
-- L16: `[Export] public int ChunkGridSize { get; set; } = 32;`
-- L17: `[Export] public float ChunkCellSize { get; set; } = 2.0f;`
-- L19: `public struct ChunkPair`
-- L34: `public Node3D Target { get; set; }`
-- L41: `public override void _Ready()`
-- L63: `public override void _PhysicsProcess(double delta)`
-- L95: `private void EnsureChunk(Vector2I cell)`
-- L111: `public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)`
-- L145: `public void RecycleChunk(Vector2I cell)`
-- L157: `private ChunkPair GetOrCreatePair()`
+- L16: `public partial class SpitefulCartographer : Node3D`
+- L18: `[Export] public bool Enable3DPockets { get; set; } = true;`
+- L19: `[Export] public float ChunkCellSize { get; set; } = 32.0f;`
+- L21: `public struct ChunkPair`
+- L26: `public MeshInstance3D? PocketMeshInstance;  // Child mesh for pocket/cave sites`
+- L27: `public CollisionShape3D? PocketColShape;  // Collision shape for pocket mesh`
+- L28: `public MultiMeshInstance3D? CrystalMultiMesh;  // Crystal anomaly spire cluster`
+- L29: `public Node? PocketMeshNode;  // Reference to spawned pocket mesh (for cleanup)`
+- L30: `public MultiMeshInstance3D? AnomalySpireNode;  // Reference to crystal anomaly spire (for cleanup)`
+- L31: `public ArrayMesh? HoleMesh;  // Mesh for pocket/cave sites`
+- L55: `public Node3D Target { get; set; }`
+- L62: `public override void _Ready()`
+- L84: `public override void _PhysicsProcess(double delta)`
+- L130: `private void EnsureChunk(Vector2I cell)`
+- L148: `public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)`
+- L258: `private void SpawnPocketMesh(WorldFeatureSite site, ArrayMesh holeMesh)`
+- L278: `private void SpawnCrystalAnomalies(WorldFeatureSite site, ArrayMesh holeMesh)`
+- L302: `private MultiMeshInstance3D? CreateAnomalySpireCluster(List<Vector3> anomalies, Vector3 origin)`
+- L318: `public void RecycleChunk(Vector2I cell)`
+- L363: `private ChunkPair GetOrCreatePair()`
 
 ## .\systems\SpitefulCartography\StarfieldSkybox.cs
 - L11: `public partial class StarfieldSkybox : MeshInstance3D`
 - L15: `[Export] public float Radius { get; set; } = 300f;`
 - L16: `[Export] public float DriftDegreesPerSecond { get; set; } = 0.25f;`
 - L22: `public static StarfieldSkybox Create(int worldSeed, string zoneId)`
-- L51: `public override void _Process(double delta)`
+- L52: `public override void _Process(double delta)`
+
+## .\systems\SpitefulCartography\SubterraneanPocketForge.cs
+- L8: `public static class SubterraneanPocketForge`
+- L14: `public sealed class PocketMeshData`
+- L16: `public required Vector3[] Vertices { get; init; }`
+- L17: `public required List<Vector3> CrystalAnomalies { get; init; }`
+- L18: `public required Vector3 WorldOrigin { get; init; }`
+- L22: `private static readonly Vector3I[] CornerOffsets =`
+- L28: `private static readonly int[,] EdgeCorners =`
+- L35: `public static bool IsNearChunkSeam(Vector3 worldPos, float chunkWorldSize, float seamBand = 6.0f)`
+- L51: `public static RoomNode[] BuildRoomGraph(WorldFeatureSite site, out float effectiveMaxRadius)`
+- L126: `public static float SampleDensity(`
+- L235: `private static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b)`
+- L248: `public static PocketMeshData? BuildPocketMeshData(`
+- L396: `public static ArrayMesh? CommitPocketMeshMainThread(PocketMeshData data)`
+- L415: `public static ConcavePolygonShape3D? BuildCollisionShapeMainThread(PocketMeshData data)`
+- L425: `private static void EmitSanitizedQuad(`
+- L444: `private static void TryEmitTriangle(`
+
+## .\systems\SpitefulCartography\TerrainDeltaRegistry.cs
+- L6: `public enum EditOp { Carve, Fill, Flatten }`
+- L8: `public sealed record TerrainEditStamp(`
+- L15: `public sealed class TerrainDeltaRegistry`
+- L19: `public IEnumerable<Vector2I> ApplyStamp(TerrainEditStamp stamp, float chunkWorldSize)`
+- L43: `public IReadOnlyList<TerrainEditStamp> GetStampsForChunk(Vector2I cell) =>`
+
+## .\systems\SpitefulCartography\WorldFeatureManifest.cs
+- L6: `public enum FeatureKind { Cave, CliffOverhang, Shrine, Dungeon, Ruins }`
+- L14: `public sealed record WorldFeatureSite(`
+- L25: `public sealed class WorldFeatureManifest`
+- L35: `public void SayAboutFeature(WorldFeatureSite site, string fallbackLine)`
+- L41: `public IEnumerable<WorldFeatureSite> GetSitesInBounds(Rect2 xzBounds)`
+
+## .\systems\SpitefulCartography\WorldSiteDirector.cs
+- L9: `public static class WorldSiteDirector`
+- L11: `public static WorldFeatureManifest BuildZoneManifest(`
 
 ## .\systems\TerminalGui\TerminalUi.cs
 - L9: `public static class TerminalUi`
@@ -549,12 +791,12 @@
 - L38: `private void OnBodyEntered(Node3D body)`
 
 ## .\systems\Zones\Zone.cs
-- L12: `public sealed class Zone`
-- L24: `public int Seed { get; set; }`
-- L27: `public string? ParentId { get; set; }`
-- L30: `public float X { get; set; }`
-- L31: `public float Y { get; set; }`
-- L32: `public float Z { get; set; }`
-- L35: `public NarrativeTag PrimaryTag { get; set; }`
-- L38: `public float Radius { get; set; }`
-- L43: `public Zone(string id, string name, int seed, float x = 0, float y = 0, float z = 0)`
+- L16: `public sealed class Zone`
+- L28: `public int Seed { get; set; }`
+- L31: `public string? ParentId { get; set; }`
+- L34: `public float X { get; set; }`
+- L35: `public float Y { get; set; }`
+- L36: `public float Z { get; set; }`
+- L39: `public NarrativeTag PrimaryTag { get; set; }`
+- L42: `public float Radius { get; set; }`
+- L53: `public Zone(string id, string name, int seed, float x = 0, float y = 0, float z = 0)`

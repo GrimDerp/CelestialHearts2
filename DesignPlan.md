@@ -15,6 +15,7 @@ These are non-negotiable development rules:
 1. **Standalone** — single-player, no online dependency.
 2. **C# on Godot 4.7** — existing project skeleton (`New Game Project.csproj`, autoloads, scene flow). Never invent `.csproj` files; build from the Godot-generated one.
 3. **Build stays green** — every commit compiles: `dotnet build` must pass before moving on.
+4. **Pocket Forge Integration** — SubterraneanPocketForge (room-graph mesher) + AetherCrystalSpawner wired into SpitefulCartographer for cave/dungeon pocket meshes with crystal anomaly clusters; Chebyshev distance gate limits spawns to 2 chunks per tick.
 4. **Playable at all times** — the game runs and is playable throughout development, not just "works in editor." Verify with `run_godot.py smoke`.
 5. **Stub-first systems** — planned systems are stubbed into code (or commented) until fully implemented. A stub means: exists in the scene graph / call chain, does nothing harmful, has a clear TODO boundary.
 6. **One feature at a time** — each feature lands behind a green build + smoke test before the next starts.
@@ -39,6 +40,11 @@ Central info generator: produces core data consumed by multiple other systems (m
 ## 5. System Architecture (Boss-approved names)
 
 All generators feed off **Tracery** — the home-brewed branching-storyline simulation used by every narrative/zone system.
+
+### Subterranean Pocket Forge (new)
+- **SubterraneanPocketForge** — Room-graph procedural generation for cave/dungeon sites; outputs structured mesh data with crystal anomaly points
+- **AetherCrystalSpawner** — Spawns MultiMesh clusters of glowing crystal shards at anomaly locations, using zone accent color
+- **SpitefulCartographer** — Extended with pocket mesh spawning: Chebyshev distance gate (≤2 chunks/tick), site-bound queries, active stamp support for user edits, and explicit cleanup in RecycleChunk()
 
 ### Buses (live, M0+)
 
@@ -169,7 +175,78 @@ Zones are a type of entity so that NarrativeTags, CreativeSeed descriptors, and 
 - `systems/NarrativeTags/`: `NarrativeTag` (id, name, description, effects list) + `NarrativeTagRegistry` (apply-to-entity, query-tags-by-entity, resolve-abilities-by-tag).
 - Applies to any entity — including zones. Stub-level semantics for now: data descriptors + query API until concrete gameplay lands.
 - Initial Flux ability set: **LunarFlux, SolarFlux, VoidFlux, AstralFlux, TerraNova** (ability/system identifiers; exact effect semantics defined as implemented).
+## 13. Pocket Forge Integration (new)
+
+### SubterraneanPocketForge
+- **Room-graph generation**: `BuildRoomGraph()` creates connected chambers with parent-child links for caves/dungeons
+- **Density sampling**: `SampleDensity()` considers room clearance + active stamps; fallback to mask-based for compatibility
+- **Mesh data output**: `BuildPocketMeshData()` returns vertices, crystal anomalies, and world origin (local space)
+- **Main-thread commits**: `CommitPocketMeshMainThread()` and `BuildCollisionShapeMainThread()` for safe mesh/shape creation
+
+### AetherCrystalSpawner
+- **Static class** with `CreateAnomalySpireCluster(anomalies, seed, accentColor)` returning `MultiMeshInstance3D`
+- Uses prism shard mesh with emission glow; random rotations/scales per instance
+- Pulls accent color from `PixelPaletteForge.ForSeed(seed).Colors[2]`
+
+### SpitefulCartographer Integration
+- **ChunkPair extension**: Added `PocketMeshInstance`, `PocketColShape`, `CrystalMultiMesh` fields for pooling
+- **Chebyshev gate**: Limits spawns to 2 chunks per tick via `_lastCenterCell` tracking
+- **Site queries**: Builds world XZ Rect2, calls `Manifest.GetSitesInBounds()`, filters by chunk overlap
+- **Active stamps**: Passes `TerrainDeltaRegistry.GetActiveStampsForCell(cell)` to affect pocket generation
+- **Cleanup**: Explicitly clears all pocket/crystal fields in `RecycleChunk()` (no memory leaks)
+
+### Key Design Decisions
+1. **Chebyshev Distance Gate**: At most 2 chunks per tick → smooth frame times
+2. **Active Stamps Support**: User terrain edits modify pocket generation in real-time
+3. **Main Thread Safety**: All mesh/shape commits happen on main thread via dedicated helpers
+4. **Explicit Cleanup**: Clears all new fields when recycling chunks
 
 ---
 
-*Last updated: 2026-12-10 — intro flight sequence + zone system plan (§12): zones-as-entities decision, ZoneManager deterministic seeds, NarrativeTags/Flux abilities, cyan/orange CRT terminal UI canonicalized in §7, feature list filled.*
+## 14. Performance Audit & Refactors (SpitefulCartography)
+
+### 1. Zero-Allocation Buffer Pooling
+**Priority: High** — Pre-allocate scratch buffers to eliminate megabytes of heap churn per second.
+
+| File | Lines | Issue | Fix |
+|------|-------|-------|-----|
+| `LithoForgeBasalt.cs` | ~50-120 | `new List<Vector3>()`, `new float[,]` in `Forge()` | Add static scratch buffers: `DensityScratch[65*65]`, `VertsScratch[8192]`, `NormalsScratch[8192]`, `IndicesScratch[16384]`. Use `.Clear()` per chunk. |
+| `SubterraneanPocketForge.cs` | ~248-390 | `new float[,,] grid[dim+1, dim+1, dim+1]`, `new List<Vector3>()` in `BuildPocketMeshData()` | Add static scratch: `DensityScratch[65*65*65]`, `CellVertScratch[64*64*64]`, `VertScratch[8192]`, `AnomalyScratch[128]`. Use flat indexing helper. |
+| `SpitefulCartographer.cs` | ~170-235 | No chunk spawn cap — could spawn unlimited chunks per tick if Manifest query returns many sites | Add `_chunksSpawnedThisTick` counter, cap at 2-4 per `_PhysicsProcess` call. |
+
+### 2. Early-Out / Fast-Reject Guards
+**Priority: Medium** — Bounding-box + coarse probe before full voxel grid allocation.
+
+| File | Lines | Issue | Fix |
+|------|-------|-------|-----|
+| `SubterraneanPocketForge.cs` | ~248-263 | No bounding-box check before allocating 64³ grid | Add: if `site.Radius < 4f` or `activeStamps == null && rooms == null`, return early with empty data. |
+| `SpitefulCartographer.cs` | ~170-235 | Spawns pocket mesh for every matching site without limit | Add `_chunksSpawnedThisTick` counter, break outer loop when ≥4 chunks spawned. |
+
+### 3. Node, Mesh & Material Recycling
+**Priority: Medium-High** — Reuse pooled nodes instead of `QueueFree()` + new allocations.
+
+| File | Lines | Issue | Fix |
+|------|-------|-------|-----|
+| `SpitefulCartographer.cs` | ~35-310 | Creates new `MeshInstance3D`, `CollisionShape3D`, `MultiMeshInstance3D` per spawn; only clears fields in `RecycleChunk()` | Extend `_pool` to include pocket/crystal nodes. In `GetOrCreatePair()`, also grab pooled pocket mesh instance and collision shape. In `SpawnChunk()`, reuse existing instances instead of `new`. |
+| `SkylineScatter.cs` | ~30-65 | Already has `_pool` for boxes/beacons — good pattern, but no LOD culling | Add `_lodStep` check: hide/enable pooled slots based on chunk distance (`lodStep >= 2`). |
+| `PainterAdeptRydia.cs` | ~14-30 | `CreateBiomeMaterial()` allocates new `ShaderMaterial` per mesh | Cache materials in `static readonly Dictionary<int, ShaderMaterial> _materialsBySeed`. Return cached or create new. |
+
+### 4. RenderingServer & PhysicsServer3D Offload
+**Priority: Low-Medium** — Direct RIDs eliminate scene-tree overhead for distant LOD chunks.
+
+| File | Lines | Issue | Fix |
+|------|-------|-------|-----|
+| `SpitefulCartographer.cs` | ~170-235 | Uses Godot nodes (`MeshInstance3D`, `MultiMeshInstance3D`) for all pocket meshes/crystals | For distant chunks (`lodStep >= 2`), replace node children with `RenderingServer.InstanceCreate()` + `InstanceSetVisible(false)` and `PhysicsServer3D.BodySetShapeDisabled()`. Track RIDs in `_activeChunks[cell].PocketMeshRid`, etc. Clean up via `FreeRid()` in `_ExitTree()`. |
+| `SkylineScatter.cs` | ~80-140 | Uses pooled `MeshInstance3D` nodes for all skyline boxes | Same as above: switch to RIDs for distant slots (`dist > 200f`). Only use nodes for LOD=0/1. |
+
+### Summary
+**Top 5 wins** (quick wins, high impact):
+1. Pre-allocate `DensityScratch[65*65*65]` + `VertScratch[8192]` in `SubterraneanPocketForge.cs` → ~2MB heap churn eliminated per chunk spawn.
+2. Cache `ShaderMaterial` by seed in `PainterAdeptRystdia.cs` → 3-5 allocations per frame eliminated.
+3. Add `_chunksSpawnedThisTick` cap in `SpitefulCartographer.cs` → prevents frame spikes when many sites match.
+4. Pool pocket mesh/collision nodes alongside main chunk pair in `SpitefulCartographer.cs` → explicit cleanup, no leaks.
+5. Add early-out for small sites (`Radius < 4f`) in `SubterraneanPocketForge.cs` → skips full grid allocation for trivial features.
+
+---
+
+*Last updated: 2026-12-14 — pocket forge integration added (§13), performance audit added (§14).*

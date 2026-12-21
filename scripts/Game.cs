@@ -837,7 +837,7 @@ public partial class Game : Node3D
 		foreach (var cell in initialCells)
 		{
 			int cellSeed = TracerySeedRegistry.Derive(_cartographer._terrainBaseSeed, $"cell:{cell.X}:{cell.Y}:gm:{gmLine.GetHashCode()}:aw:{weaveTag}");
-			var data = LithoForgeBasalt.Forge(cellSeed, _cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f);
+			var data = LithoForgeBasalt.Forge(cellSeed, (int)_cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f);
 			_cartographer.SpawnChunk(cell, data);
 		}
 

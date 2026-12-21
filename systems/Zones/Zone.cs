@@ -3,6 +3,10 @@ using System.Collections.Generic;
 using CelestialHearts2.Systems.AetherWeave;
 using CelestialHearts2.Systems.Tracery;
 
+using Godot;
+using SpitefulCartography;
+using CelestialHearts2.Systems.SpitefulCartography;
+
 namespace CelestialHearts2.Systems.Zones;
 
 /// <summary>
@@ -36,6 +40,12 @@ public sealed class Zone
 
 	/// <summary>Distance from the center/origin of the zone.</summary>
 	public float Radius { get; set; }
+
+	/// <summary>Bounding rectangle in world space for collision and spatial queries.</summary>
+	public Rect2 BoundingRect => new(new Vector2(X - Radius, Z - Radius), new Vector2(2 * Radius, 2 * Radius));
+
+	/// <summary>List of sites/features contained within this zone.</summary>
+	public List<WorldFeatureSite> Sites { get; set; } = new();
 
 	/// <summary>
 	/// Create a new Zone.

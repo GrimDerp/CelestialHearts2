@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 
 public partial class SceneManager : Node
@@ -45,8 +46,15 @@ public partial class SceneManager : Node
 
 		FadeOut(fadeSeconds, () =>
 		{
-			GetTree().ChangeSceneToFile(scenePath);
-			FadeIn(fadeSeconds);
+			try
+			{
+				GetTree().ChangeSceneToFile(scenePath);
+				FadeIn(fadeSeconds);
+			}
+			catch (Exception e)
+			{
+				GD.PushError($"SceneManager: Failed to load {scenePath}: {e.Message}");
+			}
 		});
 	}
 

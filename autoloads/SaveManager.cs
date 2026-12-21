@@ -20,7 +20,7 @@ public partial class SaveManager : Node
 
 	public void NewGame()
 	{
-		Godot.Collections.Dictionary save = new()
+		var save = new Godot.Collections.Dictionary
 		{
 			["version"] = 1,
 			["playtime_seconds"] = 0f,
@@ -28,11 +28,16 @@ public partial class SaveManager : Node
 		};
 		WriteSave(save);
 
+		// Wait for Game node to be instantiated before triggering OnNewGame
 		var tree = (Engine.GetMainLoop() as SceneTree);
 		if (tree != null)
 		{
-			var game = tree.Root.GetNodeOrNull<Game>("Game");
-			game?.OnNewGame();
+			var gameNode = tree.Root;
+			if (gameNode is Node root)
+			{
+				var game = root.GetNodeOrNull<Game>("Game");
+				game?.OnNewGame();
+			}
 		}
 	}
 

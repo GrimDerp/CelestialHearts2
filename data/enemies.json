@@ -1,0 +1,252 @@
+{
+  "archetypes": [
+    {
+      "id": "abyssal_lich",
+      "name": "Trench Revenant",
+      "speed": 16,
+      "hp": 150,
+      "active_tags": [ "UNDEAD", "ABYSSAL_BOUND" ],
+      "zones": [
+        {
+          "zone_id": "ribcage_reliquary",
+          "label": "SOUL RELIQUARY",
+          "mesh_type": "cube",
+          "offset": [ 0, 1.5, 0 ],
+          "scale": [ 1.1, 1.6, 0.8 ],
+          "color_rgb": [ 65, 45, 95 ],
+          "base_hit": 80,
+          "dmg_mult": 1.2,
+          "zone_hp": 55,
+          "zone_tags": [ "UNDEAD", "PHYLACTERY" ],
+          "on_break_tag": "SOUL_EXPOSED",
+          "spirit_hint": "Undead vessel! Aether healing items invert into 2.0x purifying damage."
+        },
+        {
+          "zone_id": "abyss_crown",
+          "label": "BRINE CROWN",
+          "mesh_type": "sphere",
+          "offset": [ 0, 2.6, 0 ],
+          "scale": [ 0.8, 0.6, 0.8 ],
+          "color_rgb": [ 30, 180, 170 ],
+          "base_hit": 55,
+          "dmg_mult": 1.8,
+          "zone_hp": 35,
+          "zone_tags": [ "WEAKPOINT", "UNDEAD" ],
+          "on_break_tag": "SILENCED",
+          "spirit_hint": "Channels Abyssal tides. Absorbs Abyssal attacks as healing!"
+        }
+      ]
+    },
+    {
+      "id": "ignis_cinder_golem",
+      "name": "Caldera Colossus",
+      "speed": 10,
+      "hp": 220,
+      "active_tags": [ "ARMORED", "IGNIS_CORE" ],
+      "zones": [
+        {
+          "zone_id": "basalt_torso",
+          "label": "OBSIDIAN CARAPACE",
+          "mesh_type": "cube",
+          "offset": [ 0, 1.4, 0 ],
+          "scale": [ 1.8, 1.8, 1.3 ],
+          "color_rgb": [ 45, 40, 42 ],
+          "base_hit": 90,
+          "dmg_mult": 0.8,
+          "zone_hp": 80,
+          "zone_tags": [ "HEAVY_PLATE", "IGNIS_RESIST" ],
+          "on_break_tag": "SHELL_SHATTERED",
+          "spirit_hint": "Thick volcanic rock. Cool with Aqua or fracture with Terra impacts."
+        },
+        {
+          "zone_id": "magma_furnace",
+          "label": "IGNIS FURNACE",
+          "mesh_type": "sphere",
+          "offset": [ 0, 1.5, 0.65 ],
+          "scale": [ 0.75, 0.75, 0.5 ],
+          "color_rgb": [ 255, 95, 25 ],
+          "base_hit": 50,
+          "dmg_mult": 2.3,
+          "zone_hp": 45,
+          "zone_tags": [ "WEAKPOINT", "IGNIS_PRIMED" ],
+          "on_break_tag": "THERMAL_VENT",
+          "spirit_hint": "Exposed magma heart. Aqua triggers Steam Shock and delays its turn!"
+        }
+      ]
+    },
+    {
+      "id": "lunar_moth_stalker",
+      "name": "Nocturne Phasma",
+      "speed": 24,
+      "hp": 110,
+      "active_tags": [ "FLYING", "LUNAR_VEIL" ],
+      "zones": [
+        {
+          "zone_id": "silver_wings",
+          "label": "CRESCENT WINGS",
+          "mesh_type": "cube",
+          "offset": [ 0, 1.8, -0.3 ],
+          "scale": [ 2.4, 1.1, 0.2 ],
+          "color_rgb": [ 165, 185, 235 ],
+          "base_hit": 65,
+          "dmg_mult": 1.3,
+          "zone_hp": 40,
+          "zone_tags": [ "EVASIVE", "VENTUS_SENSITIVE" ],
+          "on_break_tag": "GROUNDED",
+          "spirit_hint": "High evasion while airborne. Sever wings with Ventus or Lunar blades."
+        },
+        {
+          "zone_id": "lunar_lantern",
+          "label": "ECLIPSE SPORE SAC",
+          "mesh_type": "sphere",
+          "offset": [ 0, 1.1, 0.2 ],
+          "scale": [ 0.6, 0.6, 0.6 ],
+          "color_rgb": [ 220, 235, 255 ],
+          "base_hit": 50,
+          "dmg_mult": 2.0,
+          "zone_hp": 30,
+          "zone_tags": [ "WEAKPOINT", "LUNAR_CHARGED" ],
+          "on_break_tag": "DAZZLED",
+          "spirit_hint": "Stores Lunar dust. Solar strikes trigger an Eclipse Burst!"
+        }
+      ]
+    },
+    {
+      "id": "void_rift_weaver",
+      "name": "Nullity Archon",
+      "speed": 19,
+      "hp": 140,
+      "active_tags": [ "VOID_TOUCHED", "ETHEREAL" ],
+      "zones": [
+        {
+          "zone_id": "singularity_core",
+          "label": "EVENT HORIZON",
+          "mesh_type": "sphere",
+          "offset": [ 0, 1.6, 0 ],
+          "scale": [ 0.9, 0.9, 0.9 ],
+          "color_rgb": [ 35, 15, 55 ],
+          "base_hit": 70,
+          "dmg_mult": 1.5,
+          "zone_hp": 50,
+          "zone_tags": [ "VOID_ANCHOR" ],
+          "on_break_tag": "RIFT_COLLAPSED",
+          "spirit_hint": "Warps physical strikes. Astral magic destabilizes its gravity well."
+        },
+        {
+          "zone_id": "astral_astrolabe",
+          "label": "STOLEN ASTROLABE",
+          "mesh_type": "cube",
+          "offset": [ 1.1, 1.9, 0.3 ],
+          "scale": [ 0.5, 0.8, 0.5 ],
+          "color_rgb": [ 245, 210, 90 ],
+          "base_hit": 55,
+          "dmg_mult": 1.9,
+          "zone_hp": 35,
+          "zone_tags": [ "WEAKPOINT", "ASTRAL_RELIC" ],
+          "on_break_tag": "DISARMED",
+          "spirit_hint": "Corrupted Astral focus. Shattering this stops party-wide Void drain."
+        }
+      ]
+    },
+    {
+      "id": "terra_amber_beetle",
+      "name": "Geomancer Scarab",
+      "speed": 12,
+      "hp": 175,
+      "active_tags": [ "ARMORED", "TERRA_BOUND" ],
+      "zones": [
+        {
+          "zone_id": "quartz_shell",
+          "label": "RESONANT SHELL",
+          "mesh_type": "sphere",
+          "offset": [ 0, 1.0, 0 ],
+          "scale": [ 1.6, 1.1, 1.8 ],
+          "color_rgb": [ 140, 110, 75 ],
+          "base_hit": 85,
+          "dmg_mult": 0.9,
+          "zone_hp": 65,
+          "zone_tags": [ "HEAVY_PLATE", "TERRA_CONDUCTIVE" ],
+          "on_break_tag": "ARMOR_BROKEN",
+          "spirit_hint": "Crystalline carapace. Ventus erodes plating; Terra resonates."
+        },
+        {
+          "zone_id": "aether_horn",
+          "label": "LEYLINE HORN",
+          "mesh_type": "cube",
+          "offset": [ 0, 1.3, 1.1 ],
+          "scale": [ 0.35, 0.45, 0.9 ],
+          "color_rgb": [ 110, 240, 180 ],
+          "base_hit": 55,
+          "dmg_mult": 2.1,
+          "zone_hp": 35,
+          "zone_tags": [ "WEAKPOINT", "AETHER_CHANNEL" ],
+          "on_break_tag": "AETHER_LEAK",
+          "spirit_hint": "Draws Aether from the terrain. Breaking restores party MP!"
+        }
+      ]
+    },
+    {
+      "id": "solar_seraph_construct",
+      "name": "Helios Warden",
+      "speed": 20,
+      "hp": 165,
+      "active_tags": [ "CONSTRUCT", "SOLAR_AURA" ],
+      "zones": [
+        {
+          "zone_id": "aegis_halo",
+          "label": "CORONA HALO",
+          "mesh_type": "sphere",
+          "offset": [ 0, 2.5, -0.2 ],
+          "scale": [ 1.3, 1.3, 0.25 ],
+          "color_rgb": [ 255, 225, 110 ],
+          "base_hit": 60,
+          "dmg_mult": 1.6,
+          "zone_hp": 45,
+          "zone_tags": [ "SOLAR_SHIELD" ],
+          "on_break_tag": "AURA_EXTINGUISHED",
+          "spirit_hint": "Radiates blinding Solar heat. Lunar magic dims the halo rapidly."
+        },
+        {
+          "zone_id": "prism_core",
+          "label": "SOLAR PRISM",
+          "mesh_type": "cube",
+          "offset": [ 0, 1.5, 0.1 ],
+          "scale": [ 0.8, 1.2, 0.7 ],
+          "color_rgb": [ 255, 175, 60 ],
+          "base_hit": 75,
+          "dmg_mult": 1.4,
+          "zone_hp": 60,
+          "zone_tags": [ "CONSTRUCT" ],
+          "on_break_tag": "OVERHEATED",
+          "spirit_hint": "Refracts beam attacks. Heavy physical blows crack the crystal."
+        }
+      ]
+    }
+  ],
+  "biome_tables": {
+    "sunken_ruins": [
+      { "archetype_id": "iron_sentinel", "weight": 60, "min_count": 1, "max_count": 1 },
+      { "archetype_id": "abyssal_lich", "weight": 40, "min_count": 1, "max_count": 2 }
+    ],
+    "ashfall_caldera": [
+      { "archetype_id": "ignis_cinder_golem", "weight": 55, "min_count": 1, "max_count": 1 },
+      { "archetype_id": "terra_amber_beetle", "weight": 30, "min_count": 1, "max_count": 2 },
+      { "archetype_id": "solar_seraph_construct", "weight": 15, "min_count": 1, "max_count": 1 }
+    ],
+    "twilight_canopy": [
+      { "archetype_id": "lunar_moth_stalker", "weight": 55, "min_count": 1, "max_count": 3 },
+      { "archetype_id": "terra_amber_beetle", "weight": 30, "min_count": 1, "max_count": 2 },
+      { "archetype_id": "void_rift_weaver", "weight": 15, "min_count": 1, "max_count": 1 }
+    ],
+    "astral_observatory": [
+      { "archetype_id": "void_rift_weaver", "weight": 45, "min_count": 1, "max_count": 2 },
+      { "archetype_id": "solar_seraph_construct", "weight": 35, "min_count": 1, "max_count": 1 },
+      { "archetype_id": "lunar_moth_stalker", "weight": 20, "min_count": 1, "max_count": 2 }
+    ],
+    "abyssal_trench_dungeon": [
+      { "archetype_id": "abyssal_lich", "weight": 50, "min_count": 1, "max_count": 2 },
+      { "archetype_id": "void_rift_weaver", "weight": 30, "min_count": 1, "max_count": 1 },
+      { "archetype_id": "iron_sentinel", "weight": 20, "min_count": 1, "max_count": 1 }
+    ]
+  }
+}
