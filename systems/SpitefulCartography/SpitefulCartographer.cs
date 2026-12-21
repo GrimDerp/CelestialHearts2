@@ -69,13 +69,9 @@ public partial class SpitefulCartographer : Node3D
             return;
         }
 
-        // Palette seed derives from world seed + zone id (not zone.Seed), so the look
-        // stays in lockstep with dialogue/quest seeds even if the terrain re-rolls.
-        _zoneSeed = TracerySeedRegistry.Derive(ZoneManager.Instance.WorldSeed, "palette:" + zone.Id);
-
-        // Terrain noise rides the same Tracery chain as the palette — hills and hues
-        // are born from one seed, so a zone always looks like it sounds.
-        _terrainBaseSeed = TracerySeedRegistry.Derive(ZoneManager.Instance.WorldSeed, "terrain:" + zone.Id);
+        // Use ZoneDefinition's derived seeds for deterministic palette/terrain generation
+        _zoneSeed = zone.DerivedPaletteSeed;
+        _terrainBaseSeed = zone.DerivedTerrainSeed;
 
         // Forge the origin chunk synchronously; streaming takes over once Target is set.
         var data = LithoForgeBasalt.Forge(_terrainBaseSeed, Vector2.Zero, (int)ChunkGridSize, ChunkCellSize, padRadius: 12f, activeSites: Manifest.GetSitesInBounds(ZoneManager.Instance.CurrentZone!.BoundingRect).ToList());
@@ -139,7 +135,16 @@ public partial class SpitefulCartographer : Node3D
         int cellSeed = TracerySeedRegistry.Derive(_terrainBaseSeed, $"cell:{cell.X}:{cell.Y}:gm:{gmLine.GetHashCode()}:aw:{weaveTag}");
         
         var zone = ZoneManager.Instance.CurrentZone;
-        var data = LithoForgeBasalt.Forge(cellSeed, new Vector2(cell.X, cell.Y), (int)ChunkGridSize, ChunkCellSize, activeSites: zone?.Sites);
+        // Filter sites by chunk bounds instead of passing all zone sites
+        var chunkBounds = new Rect2(
+            cell.X * ChunkGridSize * ChunkCellSize,
+            cell.Y * ChunkGridSize * ChunkCellSize,
+            ChunkGridSize * ChunkCellSize,
+            ChunkGridSize * ChunkCellSize
+        );
+        var activeSites = Manifest.GetSitesInBounds(chunkBounds).ToList();
+        
+        var data = LithoForgeBasalt.Forge(cellSeed, new Vector2(cell.X, cell.Y), (int)ChunkGridSize, ChunkCellSize, activeSites: activeSites);
         SpawnChunk(cell, data);
     }
 

@@ -533,22 +533,6 @@
 - L46: `public SkillData() { }`
 - L48: `public SkillData(`
 
-## .\systems\Encounters\MonsterFactory.cs
-- L16: `public class MonsterFactory`
-- L22: `public class EnemyDatabase`
-- L31: `public class BiomeSpawnEntry`
-- L53: `public MonsterFactory(string jsonResPath = "res://Data/enemies.json")`
-- L63: `public void LoadFromDisk(string resPath)`
-- L101: `public List<CtbEncounterPrototype.EnemyData> CreateEncounterGroup(string key, int dangerTier = 1)`
-- L129: `private List<CtbEncounterPrototype.EnemyData> RollBiomeEncounter(List<BiomeSpawnEntry> entries, int dangerTier)`
-- L163: `private static CtbEncounterPrototype.EnemyData CloneAndScaleEnemy(`
-- L207: `private void RegisterBuiltInFallbacks()`
-- L283: `public partial class MonsterFactory : Node`
-- L285: `[Export] public BiomeEncounterRegistry Registry { get; set; }`
-- L286: `[Export] public MonsterNpcPool Pool { get; set; }`
-- L289: `public OverworldMonsterNpc CreateFromArchetype(`
-- L309: `public OverworldMonsterNpc CreateById(string archetypeId, int slotIndex = 0)`
-
 ## .\systems\Entities\CraftingBench.cs
 - L10: `public sealed class CraftRecipe`
 - L18: `public System.Func<CharItem> OutputFactory { get; set; }`
@@ -680,24 +664,25 @@
 ## .\systems\SpitefulCartography\SpitefulCartographer.cs
 - L16: `public partial class SpitefulCartographer : Node3D`
 - L18: `[Export] public bool Enable3DPockets { get; set; } = true;`
-- L19: `[Export] public float ChunkCellSize { get; set; } = 32.0f;`
-- L21: `public struct ChunkPair`
-- L26: `public MeshInstance3D? PocketMeshInstance;  // Child mesh for pocket/cave sites`
-- L27: `public CollisionShape3D? PocketColShape;  // Collision shape for pocket mesh`
-- L28: `public MultiMeshInstance3D? CrystalMultiMesh;  // Crystal anomaly spire cluster`
-- L29: `public Node? PocketMeshNode;  // Reference to spawned pocket mesh (for cleanup)`
-- L30: `public MultiMeshInstance3D? AnomalySpireNode;  // Reference to crystal anomaly spire (for cleanup)`
-- L31: `public ArrayMesh? HoleMesh;  // Mesh for pocket/cave sites`
-- L55: `public Node3D Target { get; set; }`
-- L62: `public override void _Ready()`
-- L84: `public override void _PhysicsProcess(double delta)`
-- L130: `private void EnsureChunk(Vector2I cell)`
-- L148: `public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)`
-- L258: `private void SpawnPocketMesh(WorldFeatureSite site, ArrayMesh holeMesh)`
-- L278: `private void SpawnCrystalAnomalies(WorldFeatureSite site, ArrayMesh holeMesh)`
-- L302: `private MultiMeshInstance3D? CreateAnomalySpireCluster(List<Vector3> anomalies, Vector3 origin)`
-- L318: `public void RecycleChunk(Vector2I cell)`
-- L363: `private ChunkPair GetOrCreatePair()`
+- L19: `[Export] public float ChunkCellSize { get; set; } = 16.0f;`
+- L20: `[Export] public float ChunkGridSize { get; set; } = 16.0f;`
+- L22: `public struct ChunkPair`
+- L27: `public MeshInstance3D? PocketMeshInstance;  // Child mesh for pocket/cave sites`
+- L28: `public CollisionShape3D? PocketColShape;  // Collision shape for pocket mesh`
+- L29: `public MultiMeshInstance3D? CrystalMultiMesh;  // Crystal anomaly spire cluster`
+- L30: `public Node? PocketMeshNode;  // Reference to spawned pocket mesh (for cleanup)`
+- L31: `public MultiMeshInstance3D? AnomalySpireNode;  // Reference to crystal anomaly spire (for cleanup)`
+- L32: `public ArrayMesh? HoleMesh;  // Mesh for pocket/cave sites`
+- L56: `public Node3D Target { get; set; }`
+- L63: `public override void _Ready()`
+- L85: `public override void _PhysicsProcess(double delta)`
+- L131: `private void EnsureChunk(Vector2I cell)`
+- L149: `public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)`
+- L259: `private void SpawnPocketMesh(WorldFeatureSite site, ArrayMesh holeMesh)`
+- L279: `private void SpawnCrystalAnomalies(WorldFeatureSite site, ArrayMesh holeMesh)`
+- L303: `private MultiMeshInstance3D? CreateAnomalySpireCluster(List<Vector3> anomalies, Vector3 origin)`
+- L319: `public void RecycleChunk(Vector2I cell)`
+- L364: `private ChunkPair GetOrCreatePair()`
 
 ## .\systems\SpitefulCartography\StarfieldSkybox.cs
 - L11: `public partial class StarfieldSkybox : MeshInstance3D`

@@ -1,3 +1,6 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
 using Godot;
 using CelestialHearts2.Systems.Tracery;
 
@@ -17,37 +20,47 @@ public static class PixelPaletteForge
     {
         public StyleProfile Profile;
         public int Seed;
+		public string ThemeTag;      // e.g., "volcanic", "frost", "aether", "lush"
         public Color[] Colors; // 16 colors
         public ImageTexture Texture;   // 4x4 RGBA8, ready to hand to a shader
     }
 
-    private static readonly System.Collections.Generic.Dictionary<int, PaletteData> _cache = new();
+    private static readonly System.Collections.Generic.Dictionary<long, PaletteData> _cache = new();
 
     /// <summary>
-    /// Get (or build) the palette for a zone, derived from the world seed via Tracery.
+    /// Primary entry point: derives the zone seed via TracerySeedRegistry and applies
+    /// AetherWeave tags + Tracery descriptors to build the 4x4 palette.
     /// </summary>
-    public static PaletteData ForZone(int worldSeed, string zoneId)
+    public static PaletteData ForZone(
+        int worldSeed,
+        string zoneId,
+        IReadOnlyCollection<string> aetherTags = null,
+        IReadOnlyCollection<string> traceryDescriptors = null)
     {
         int seed = TracerySeedRegistry.Derive(worldSeed, "palette:" + zoneId);
-        return ForSeed(seed);
+        var ctx = new ZoneVisualContext(
+            seed,
+            zoneId,
+            aetherTags ?? Array.Empty<string>(),
+            traceryDescriptors ?? Array.Empty<string>()
+        );
+        return ForContext(ctx);
     }
 
-    /// <summary>
-    /// Get (or build) the palette for an already-derived seed.
-    /// The cache is forever: a seed's palette never changes, so why re-roll?
-    /// </summary>
-    public static PaletteData ForSeed(int seed)
+    public static PaletteData ForSeed(int seed) => ForContext(ZoneVisualContext.FromSeed(seed));
+
+    public static PaletteData ForContext(ZoneVisualContext ctx)
     {
-        if (_cache.TryGetValue(seed, out var data))
+        if (_cache.TryGetValue((long)(ctx.Seed << 32), out var data))
             return data;
 
         // Odd/even split keeps both profiles reachable without a config file to babysit.
-        var profile = (StyleProfile)((seed % 2 + 2) % 2);
-        var colors = BuildColors(profile, seed);
+        var profile = (StyleProfile)((ctx.Seed % 2 + 2) % 2);
+        var colors = BuildColors(profile, ctx.Seed);
         var texture = BuildTexture(colors);
 
-        data = new PaletteData { Profile = profile, Seed = seed, Colors = colors, Texture = texture };
-        _cache[seed] = data;
+        data = new PaletteData { Profile = profile, Seed = ctx.Seed, Colors = colors, Texture = texture };
+        _cache[(long)(ctx.Seed << 32)] = data;
         return data;
     }
 
@@ -81,11 +94,159 @@ public static class PixelPaletteForge
         var rng = new RandomNumberGenerator();
         rng.Seed = (uint)(seed & 0x7FFFFFFF);
 
+        // Start with your Zelda or SF2Anime base palette
         return profile switch
         {
             StyleProfile.Zelda => ZeldaPalette(rng),
             _ => SF2AnimePalette(rng),
         };
+    }
+
+    private static Color[] ApplyTheme(Color[] c, string themeTag, StyleProfile profile)
+    {
+        return themeTag switch
+        {
+            "volcanic" => ApplyVolcanicTheme(c, profile),
+            "frost"    => ApplyFrostTheme(c, profile),
+            "arid"     => ApplyAridTheme(c, profile),
+            "aether"   => ApplyAetherTheme(c, profile),
+            "ruin"     => ApplyRuinTheme(c, profile),
+            _          => c
+        };
+    }
+
+    private static Color[] BuildColors(StyleProfile profile, int seed, string themeTag)
+    {
+        var rng = new RandomNumberGenerator();
+        rng.Seed = (uint)(seed & 0x7FFFFFFF);
+
+        // Start with your Zelda or SF2Anime base palette
+        var baseColors = profile switch
+        {
+            StyleProfile.Zelda => ZeldaPalette(rng),
+            _ => SF2AnimePalette(rng),
+        };
+
+        // Apply biome/elemental overrides from AetherWeave & Tracery while keeping
+        // the 4-row contract: [0]=cap, [1]=cliff, [2]=accent, [3]=dark dither.
+        return ApplyTheme(baseColors, themeTag, profile);
+    }
+
+    private static Color[] ApplyVolcanicTheme(Color[] c, StyleProfile profile)
+    {
+        bool anime = profile == StyleProfile.SF2Anime;
+        // Row 0: cooled ash / charcoal crust
+        c[0] = anime ? new Color(0.24f, 0.20f, 0.28f) : new Color(0.22f, 0.20f, 0.20f);
+        c[1] = new Color(0.17f, 0.15f, 0.17f);
+        c[2] = new Color(0.32f, 0.27f, 0.30f);
+        c[3] = new Color(0.12f, 0.10f, 0.12f);
+        // Row 2: molten lava / ember accents
+        c[8]  = new Color(0.98f, 0.42f, 0.14f);
+        c[9]  = new Color(0.98f, 0.78f, 0.22f);
+        c[10] = new Color(0.86f, 0.20f, 0.18f);
+        c[11] = new Color(0.55f, 0.22f, 0.20f);
+        // Row 3: deep crimson-charcoal dither shadows
+        c[12] = new Color(0.26f, 0.10f, 0.12f);
+        c[15] = new Color(0.10f, 0.06f, 0.08f);
+        return c;
+    }
+
+    private static Color[] ApplyFrostTheme(Color[] c, StyleProfile profile)
+    {
+        bool anime = profile == StyleProfile.SF2Anime;
+        // Row 0: crisp snow / glacial cyan
+        c[0] = anime ? new Color(0.76f, 0.88f, 0.96f) : new Color(0.82f, 0.88f, 0.92f);
+        c[1] = new Color(0.64f, 0.78f, 0.90f);
+        c[2] = new Color(0.90f, 0.95f, 0.99f);
+        c[3] = new Color(0.50f, 0.66f, 0.82f);
+        // Row 2: ice crystal / aurora accents
+        c[8]  = new Color(0.35f, 0.92f, 0.95f);
+        c[9]  = new Color(0.78f, 0.56f, 0.96f);
+        c[10] = new Color(0.96f, 0.98f, 1.00f);
+        c[11] = new Color(0.45f, 0.65f, 0.85f);
+        // Row 3: deep slate-blue dither shadows
+        c[12] = new Color(0.25f, 0.36f, 0.54f);
+        c[15] = new Color(0.14f, 0.22f, 0.38f);
+        return c;
+    }
+
+    private static Color[] ApplyAridTheme(Color[] c, StyleProfile profile)
+    {
+        // Row 0: golden sand / dry steppe
+        c[0] = new Color(0.82f, 0.68f, 0.42f);
+        c[1] = new Color(0.74f, 0.58f, 0.34f);
+        c[2] = new Color(0.90f, 0.78f, 0.50f);
+        c[3] = new Color(0.62f, 0.48f, 0.28f);
+        // Row 1: warm terracotta mesa rock
+        c[4] = new Color(0.68f, 0.38f, 0.26f);
+        c[5] = new Color(0.56f, 0.30f, 0.20f);
+        c[6] = new Color(0.78f, 0.46f, 0.32f);
+        c[7] = new Color(0.44f, 0.22f, 0.16f);
+        return c;
+    }
+
+    private static Color[] ApplyAetherTheme(Color[] c, StyleProfile profile)
+    {
+        // Shift ground toward twilight teal/indigo and supercharge Row 2 accents
+        c[0] = new Color(0.24f, 0.36f, 0.52f);
+        c[1] = new Color(0.18f, 0.28f, 0.44f);
+        c[2] = new Color(0.32f, 0.46f, 0.64f);
+        c[3] = new Color(0.14f, 0.20f, 0.34f);
+        // Row 2: glowing Aether cyan, magenta, and starlight gold
+        c[8]  = new Color(0.28f, 0.95f, 0.92f);
+        c[9]  = new Color(0.88f, 0.42f, 0.96f);
+        c[10] = new Color(0.98f, 0.88f, 0.44f);
+        c[11] = new Color(0.46f, 0.64f, 0.98f);
+        return c;
+    }
+
+    private static Color[] ApplyRuinTheme(Color[] c, StyleProfile profile)
+    {
+        // Row 0: weathered flagstone / mossy slate
+        c[0] = new Color(0.44f, 0.48f, 0.46f);
+        c[1] = new Color(0.36f, 0.40f, 0.39f);
+        c[2] = new Color(0.54f, 0.58f, 0.55f);
+        c[3] = new Color(0.28f, 0.32f, 0.31f);
+        return c;
+    }
+
+    private static string ResolveDominantTheme(
+        IReadOnlyCollection<string> aetherTags,
+        IReadOnlyCollection<string> traceryDescriptors)
+    {
+        foreach (var raw in aetherTags.Concat(traceryDescriptors))
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            string t = raw.ToLowerInvariant();
+
+            if (t.Contains("volcan") || t.Contains("ignis") || t.Contains("magma") || t.Contains("scorch"))
+                return "volcanic";
+            if (t.Contains("frost") || t.Contains("glac") || t.Contains("snow") || t.Contains("tundra"))
+                return "frost";
+            if (t.Contains("desert") || t.Contains("dune") || t.Contains("arid") || t.Contains("mesa"))
+                return "arid";
+            if (t.Contains("aether") || t.Contains("void") || t.Contains("crystal") || t.Contains("arcane"))
+                return "aether";
+            if (t.Contains("ruin") || t.Contains("dungeon") || t.Contains("temple") || t.Contains("crypt"))
+                return "ruin";
+        }
+        return "lush";
+    }
+
+    private static ImageTexture BuildTexture(Color[] colors)
+    {
+        // 4x4 RGBA8: the whole "texture" is a palette table. Four pixels of dignity.
+        // Wrap in an ImageTexture so shaders can actually sample it — a raw Image
+        // is just data with delusions of grandeur.
+        var image = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);
+        for (int row = 0; row < 4; row++)
+        {
+            for (int col = 0; col < 4; col++)
+            {
+                image.SetPixel(col, row, colors[row * 4 + col]);
+            }
+        }
+        return ImageTexture.CreateFromImage(image);
     }
 
     // Row layout: [0]=grass cap, [1]=rock trim, [2]=accent, [3]=dark variant.
@@ -150,22 +311,6 @@ public static class PixelPaletteForge
             new Color(0.42f, 0.38f, 0.52f),
             new Color(0.08f + hueShift, 0.28f, 0.21f),
         };
-    }
-
-    private static ImageTexture BuildTexture(Color[] colors)
-    {
-        // 4x4 RGBA8: the whole "texture" is a palette table. Four pixels of dignity.
-        // Wrap in an ImageTexture so shaders can actually sample it — a raw Image
-        // is just data with delusions of grandeur.
-        var image = Image.CreateEmpty(4, 4, false, Image.Format.Rgba8);
-        for (int row = 0; row < 4; row++)
-        {
-            for (int col = 0; col < 4; col++)
-            {
-                image.SetPixel(col, row, colors[row * 4 + col]);
-            }
-        }
-        return ImageTexture.CreateFromImage(image);
     }
 
     private static float[] ToLab(Color c)

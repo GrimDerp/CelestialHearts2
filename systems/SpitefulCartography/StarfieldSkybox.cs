@@ -54,5 +54,12 @@ public partial class StarfieldSkybox : MeshInstance3D
         _time += delta;
         _material?.SetShaderParameter("time", (float)_time);
         Rotation = new Vector3(0, Mathf.DegToRad(DriftDegreesPerSecond) * (float)_time, 0);
+
+        // Snap skybox to the active viewport camera so it stays overhead during gameplay
+        var viewport = GetViewport();
+        if (viewport != null && viewport.GetCamera3D() is Camera3D cam)
+        {
+            GlobalPosition = cam.GlobalPosition;
+        }
     }
 }

@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using CelestialHearts2.Systems.AetherWeave;
 using CelestialHearts2.Systems.Tracery;
 using CelestialHearts2.Systems.Zones;
@@ -19,8 +20,19 @@ public partial class ZoneManager : Node3D
 
 	private readonly List<Zone> _allZones = new();
 
-	/// <summary>The current active zone.</summary>
-	public Zone CurrentZone { get; set; }
+	/// <summary>Current active zone.</summary>
+	public Zone CurrentZone { get; private set; }
+
+	/// <summary>Semantic signals for external systems.</summary>
+	[Signal] public delegate void ActiveZoneChangedEventHandler(
+		string zoneId,
+		string traceryDescriptor,
+		Godot.Collections.Array<string> effectiveTags,
+		int seed
+	);
+
+	[Export] public NodePath StarlightBusPath { get; set; } = "/root/StarlightBus";
+	[Export] public NodePath DungeonRoomManagerPath { get; set; } = "/root/Main/DungeonRoomManager";
 
 	/// <summary>The collection of all realized zones in the current journey.</summary>
 	public IReadOnlyList<Zone> AllZones => _allZones;
@@ -31,17 +43,110 @@ public partial class ZoneManager : Node3D
 	/// <summary>Reference to the AetherWeave Registry.</summary>
 	public static AetherWeaveRegistry AetherWeave { get; set; }
 
-	/// <summary>
-	/// Initializes the ZoneManager.
+	/// <summary>Active zones that overlap with player position.</summary>
+	private readonly HashSet<Zone> _activeOverlaps = new();
+
+	/// <summary>Manages the generation and navigation of game zones.
+	/// Handles the deterministic creation of the world via Tracery storyGrowth patterns.
 	/// </summary>
 	public override void _Ready()
 	{
+		_instance = this;
 		AetherWeave = new AetherWeaveRegistry();
 		AetherWeave.InitializeCoreFluxTags();
-		
+
 		// Define the starting planet zone
 		CurrentZone = GetStartingPlanetZone();
 		_allZones.Add(CurrentZone);
+	}
+
+	/// <summary>Updates player position and recalculates active zone overlaps.</summary>
+	public void UpdatePlayerPosition(Vector3 worldPos)
+	{
+		bool overlapsChanged = false;
+
+		foreach (var zone in _allZones)
+		{
+			bool wasActive = _activeOverlaps.Contains(zone);
+			bool isNowActive = zone.ContainsWithHysteresis(worldPos, wasActive);
+
+			if (isNowActive && !wasActive)
+			{
+				_activeOverlaps.Add(zone);
+			}
+			else if (!isNowActive && wasActive)
+			{
+				_activeOverlaps.Remove(zone);
+			}
+
+			if (isNowActive != wasActive)
+			{
+				overlapsChanged = true;
+			}
+		}
+
+		if (overlapsChanged)
+		{
+			Zone? nextPrimary = _activeOverlaps.OrderByDescending(z => z.Priority).FirstOrDefault();
+			if (nextPrimary != null && nextPrimary != CurrentZone)
+			{
+				CurrentZone = nextPrimary;
+				OnActiveZoneChanged(CurrentZone);
+			}
+		}
+	}
+
+	/// <summary>Resolves and emits the active zone change with merged tags.</summary>
+	public void OnActiveZoneChanged(Zone? newZone)
+	{
+		if (newZone == null) return;
+
+		// Merge tags from all active zones
+		var mergedTags = new HashSet<string>();
+		foreach (var zone in _activeOverlaps)
+		{
+			foreach (var tag in zone.Tags)
+			{
+				mergedTags.Add(tag);
+			}
+			mergedTags.Add(zone.PrimaryTag.TagId);
+		}
+		var tagArray = new Godot.Collections.Array<string>();
+		foreach (var tag in mergedTags)
+		{
+			tagArray.Add(tag);
+		}
+
+		// 1. Emit Godot [Signal] for direct node subscribers
+		EmitSignal(
+			SignalName.ActiveZoneChanged,
+			newZone.Id,
+			newZone.Description,
+			tagArray,
+			newZone.Seed
+		);
+
+		// 2. Publish to Starlight/Constellation Bus (updates ZoneVisualRegistry & PainterAdeptRydia)
+		var bus = GetNodeOrNull(StarlightBusPath);
+		if (bus != null && bus.HasMethod("PublishZoneChanged"))
+		{
+			bus.Call("PublishZoneChanged", newZone.Id, tagArray, newZone.Description, newZone.Seed);
+		}
+
+		// 3. Notify DungeonRoomManager when entering or leaving a "dungeon" tagged zone
+		var dungeonManager = GetNodeOrNull(DungeonRoomManagerPath);
+		if (dungeonManager != null)
+		{
+			bool isDungeon = tagArray.Contains("dungeon");
+			if (isDungeon && dungeonManager.HasMethod("ActivateDungeonZone"))
+			{
+				dungeonManager.Call("ActivateDungeonZone", newZone.Id, tagArray, newZone.Seed);
+			}
+			else if (!isDungeon && dungeonManager.HasMethod("DeactivateDungeonZone"))
+			{
+				dungeonManager.Call("DeactivateDungeonZone");
+			}
+		}
 	}
 
 	/// <summary>
@@ -53,6 +158,7 @@ public partial class ZoneManager : Node3D
 		int seed = TracerySeedRegistry.Derive(WorldSeed, "zone:origin_planet");
 		return new Zone("origin_planet", "Home World", seed, 0, 0, 0)
 		{
+			Radius = 250f,
 			PrimaryTag = new NarrativeTag(
 				"home_tag", "The Origin", "The cradle of existence.", "TerraNova", "terranova")
 		};
