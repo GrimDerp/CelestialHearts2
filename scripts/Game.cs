@@ -144,9 +144,6 @@ public partial class Game : Node3D
 
 	public override void _Ready()
 	{
-		_cartographer = new SpitefulCartographer();
-		AddChild(_cartographer);
-
 		TerminalUi.AddCrtOverlay(this);
 
 		BootWorld();
@@ -212,6 +209,18 @@ public partial class Game : Node3D
 		StartOrbitSequence();
 
 		LogCameraState();
+		
+		// Diagnostic: log cartographer state for troubleshooting terrain issues
+		GD.Print($"[Game] SpitefulCartographer instantiated: {_cartographer != null}");
+		if (_cartographer != null)
+		{
+			GD.Print($"[Game] Cartographer children count: {_cartographer.GetChildCount()}");
+			for (int i = 0; i < _cartographer.GetChildCount(); i++)
+			{
+				var child = _cartographer.GetChild(i);
+				GD.Print($"[Game] Child {i}: {child.Name} ({child.GetType().Name})");
+			}
+		}
 	}
 
 	public void Ready_StarfallSetup()

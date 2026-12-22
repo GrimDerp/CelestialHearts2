@@ -56,6 +56,9 @@ public partial class SpitefulCartographer : Node3D
     // Track spawned crystal anomalies for cleanup
     private readonly System.Collections.Generic.HashSet<string> _spawnedAnomalies = new();
 
+    /// <summary>The starfield skybox dome rendered by the cartography system.</summary>
+    private StarfieldSkybox _skybox;
+
     /// <summary>
     /// The node whose position drives streaming (ship during intro, pilot after).
     /// </summary>
@@ -68,16 +71,22 @@ public partial class SpitefulCartographer : Node3D
 
     public override void _Ready()
     {
-        var zone = ZoneManager.Instance.CurrentZone;
+        var zone = ZoneManager.Instance?.CurrentZone;
         if (zone == null)
         {
-            GD.PushWarning("SpitefulCartographer: no current zone, skipping terrain forge.");
+            GD.PushWarning($"SpitefulCartographer: CurrentZone is null at /{GetPath()}, deferring terrain forge.");
             return;
         }
 
         // Use ZoneDefinition's derived seeds for deterministic palette/terrain generation
         _zoneSeed = zone.DerivedPaletteSeed;
         _terrainBaseSeed = zone.DerivedTerrainSeed;
+
+        // Spawn the starfield skybox immediately (it's part of the cartographer system)
+        var skybox = StarfieldSkybox.Create(_terrainBaseSeed, "default");
+        skybox.Name = "StarfieldSkybox";
+        AddChild(skybox);
+        _skybox = skybox;
 
         // Forge the origin chunk synchronously; streaming takes over once Target is set.
         var data = LithoForgeBasalt.Forge(_terrainBaseSeed, Vector2.Zero, (int)ChunkGridSize, ChunkCellSize, padRadius: 12f, activeSites: Manifest.GetSitesInBounds(ZoneManager.Instance.CurrentZone!.BoundingRect).ToList());
@@ -128,6 +137,16 @@ public partial class SpitefulCartographer : Node3D
 
         // Update last center cell for Chebyshev distance gating
         _lastCenterCell = new Vector2I(playerCellX, playerCellY);
+
+        // Snap skybox to the active viewport camera so it stays overhead during gameplay
+        if (_skybox != null)
+        {
+            var viewport = GetViewport();
+            if (viewport != null && viewport.GetCamera3D() is Camera3D cam)
+            {
+                _skybox.GlobalPosition = cam.GlobalPosition;
+            }
+        }
     }
 
     private void EnsureChunk(Vector2I cell)
@@ -192,8 +211,11 @@ public partial class SpitefulCartographer : Node3D
         pair.Root.Position = new Vector3(cell.X * chunkWorldSize, 0, cell.Y * chunkWorldSize);
         
         pair.Shape.Shape = data.CollisionShape;
-        // Forge pre-scales map heights by 1/cellSize; scale the body to match.
+        // Forge pre-scales map heights by 1/cellSize; scale both body and mesh to match.
         pair.Body.Scale = new Vector3(ChunkCellSize, ChunkCellSize, ChunkCellSize);
+        pair.Mesh.Scale = new Vector3(ChunkCellSize, ChunkCellSize, ChunkCellSize);
+
+        GD.Print($"[SpitefulCartographer] Chunk {cell.X},{cell.Y} scaled: mesh={pair.Mesh.Scale}, body={pair.Body.Scale}");
 
         PainterAdeptRydia.ApplyBiomeColor(pair.Mesh, _zoneSeed);
 

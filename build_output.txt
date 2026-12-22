@@ -1,26 +1,10 @@
 MSBuild version 17.9.8+b34f75857 for .NET
   Determining projects to restore...
   All projects are up-to-date for restore.
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(192,10): error CS1002: ; expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(192,10): error CS1022: Type or namespace definition, or end-of-file expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(192,58): error CS1001: Identifier expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(192,58): error CS1002: ; expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(193,12): error CS1002: ; expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(194,3): error CS1022: Type or namespace definition, or end-of-file expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(240,2): error CS1022: Type or namespace definition, or end-of-file expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(241,1): error CS1022: Type or namespace definition, or end-of-file expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
+  New Game Project -> F:\AiStuff\Projects\Shell\CelestialHearts2\.godot\mono\temp\bin\Debug\New Game Project.dll
 
-Build FAILED.
-
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(192,10): error CS1002: ; expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(192,10): error CS1022: Type or namespace definition, or end-of-file expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(192,58): error CS1001: Identifier expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(192,58): error CS1002: ; expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(193,12): error CS1002: ; expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(194,3): error CS1022: Type or namespace definition, or end-of-file expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(240,2): error CS1022: Type or namespace definition, or end-of-file expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
-F:\AiStuff\Projects\Shell\CelestialHearts2\autoloads\ZoneManager.cs(241,1): error CS1022: Type or namespace definition, or end-of-file expected [F:\AiStuff\Projects\Shell\CelestialHearts2\New Game Project.csproj]
+Build succeeded.
     0 Warning(s)
-    8 Error(s)
+    0 Error(s)
 
-Time Elapsed 00:00:00.81
+Time Elapsed 00:00:00.86
