@@ -391,6 +391,148 @@ public static class SubterraneanPocketForge
     }
 
     /// <summary>
+    /// Build pocket mesh data with explicit safeRadius and voxelSize parameters.
+    /// Returns pure vertex arrays in LOCAL space (relative to site.WorldOrigin).
+    /// </summary>
+    public static PocketMeshData? BuildPocketMesh(
+        int worldSeed,
+        WorldFeatureSite site,
+        float safeRadius,
+        float voxelSize,
+        IReadOnlyList<TerrainEditStamp>? activeStamps = null)
+    {
+        var crystalAnomalies = new List<Vector3>();
+
+        var rooms = BuildRoomGraph(site, out _);
+
+        int dim = Mathf.Clamp(Mathf.CeilToInt((safeRadius * 2f) / voxelSize) + 2, 4, 66);
+
+        Vector3 minCorner = site.WorldOrigin - Vector3.One * (safeRadius + voxelSize);
+        Vector3 maxCorner = site.WorldOrigin + Vector3.One * (safeRadius + voxelSize);
+
+        float[,,] grid = new float[dim + 1, dim + 1, dim + 1];
+        for (int x = 0; x <= dim; x++)
+        {
+            for (int y = 0; y <= dim; y++)
+            {
+                for (int z = 0; z <= dim; z++)
+                {
+                    Vector3 wp = minCorner + new Vector3(x, y, z) * voxelSize;
+                    grid[x, y, z] = SampleDensity(worldSeed, wp, site, rooms, activeStamps);
+                }
+            }
+        }
+
+        int[,,] cellVertIndex = new int[dim, dim, dim];
+        var verts = new List<Vector3>();
+        float[] cornerVal = new float[8];
+
+        for (int x = 0; x < dim; x++)
+        {
+            for (int y = 0; y < dim; y++)
+            {
+                for (int z = 0; z < dim; z++)
+                {
+                    cellVertIndex[x, y, z] = -1;
+                    int mask = 0;
+                    for (int i = 0; i < 8; i++)
+                    {
+                        var o = CornerOffsets[i];
+                        float v = grid[x + o.X, y + o.Y, z + o.Z];
+                        cornerVal[i] = v;
+                        if (v < 0f) mask |= (1 << i);
+                    }
+
+                    if (mask == 0 || mask == 255) continue;
+
+                    Vector3 avg = Vector3.Zero;
+                    int crossings = 0;
+                    for (int e = 0; e < 12; e++)
+                    {
+                        int c0 = EdgeCorners[e, 0];
+                        int c1 = EdgeCorners[e, 1];
+                        float v0 = cornerVal[c0];
+                        float v1 = cornerVal[c1];
+                        if ((v0 < 0f) == (v1 < 0f)) continue;
+
+                        float denom = v0 - v1;
+                        float t = Mathf.Abs(denom) > 1e-5f ? Mathf.Clamp(v0 / denom, 0f, 1f) : 0.5f;
+                        avg += ((Vector3)CornerOffsets[c0]).Lerp((Vector3)CornerOffsets[c1], t);
+                        crossings++;
+                    }
+
+                    if (crossings > 0)
+                    {
+                        Vector3 pos = minCorner + (new Vector3(x, y, z) + avg / crossings) * voxelSize;
+
+                        if (!float.IsFinite(pos.X) || !float.IsFinite(pos.Y) || !float.IsFinite(pos.Z))
+                        {
+                            if (crystalAnomalies.Count < 32)
+                                crystalAnomalies.Add((minCorner + new Vector3(x, y, z) * voxelSize) - site.WorldOrigin);
+                            continue;
+                        }
+
+                        pos = pos.Clamp(minCorner, maxCorner);
+                        cellVertIndex[x, y, z] = verts.Count;
+                        verts.Add(pos - site.WorldOrigin);
+                    }
+                }
+            }
+        }
+
+        if (verts.Count == 0) return null;
+
+        var triVerts = new List<Vector3>(verts.Count * 6);
+        float maxAllowedEdge = voxelSize * 3.5f;
+
+        for (int x = 1; x < dim; x++)
+        {
+            for (int y = 1; y < dim; y++)
+            {
+                for (int z = 1; z < dim; z++)
+                {
+                    float d0 = grid[x, y, z];
+
+                    if ((d0 < 0f) != (grid[x + 1, y, z] < 0f))
+                    {
+                        EmitSanitizedQuad(triVerts, verts,
+                            cellVertIndex[x, y - 1, z - 1], cellVertIndex[x, y, z - 1],
+                            cellVertIndex[x, y, z], cellVertIndex[x, y - 1, z],
+                            d0 < 0f, maxAllowedEdge, crystalAnomalies);
+                    }
+
+                    float dy = grid[x, y + 1, z];
+                    if ((d0 < 0f) != (dy < 0f))
+                    {
+                        EmitSanitizedQuad(triVerts, verts,
+                            cellVertIndex[x - 1, y - 1, z - 1], cellVertIndex[x - 1, y, z],
+                            cellVertIndex[x, y, z], cellVertIndex[x, y, z - 1],
+                            d0 < 0f, maxAllowedEdge, crystalAnomalies);
+                    }
+
+                    float dz = grid[x, y, z + 1];
+                    if ((d0 < 0f) != (dz < 0f))
+                    {
+                        EmitSanitizedQuad(triVerts, verts,
+                            cellVertIndex[x - 1, y - 1, z], cellVertIndex[x, y - 1, z],
+                            cellVertIndex[x, y, z], cellVertIndex[x - 1, y, z],
+                            d0 < 0f, maxAllowedEdge, crystalAnomalies);
+                    }
+                }
+            }
+        }
+
+        if (triVerts.Count < 3) return null;
+
+        return new PocketMeshData
+        {
+            Vertices = triVerts.ToArray(),
+            CrystalAnomalies = crystalAnomalies,
+            WorldOrigin = site.WorldOrigin
+        };
+    }
+
+    /// <summary>
     /// MUST be called on the Godot main thread (e.g., via CallDeferred).
     /// </summary>
     public static ArrayMesh? CommitPocketMeshMainThread(PocketMeshData data)

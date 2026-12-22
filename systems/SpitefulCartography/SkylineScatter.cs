@@ -15,10 +15,10 @@ public partial class SkylineScatter : Node3D
         public bool InUse;
     }
 
-    [Export] public int PoolSize { get; set; } = 32;
-    [Export] public float SpawnRadius { get; set; } = 192f;
-    [Export] public float RecycleRadius { get; set; } = 240f;
-    [Export] public float ScatterCellSize { get; set; } = 56f;
+    [Export] public int PoolSize { get; set; } = 64;
+    [Export] public float SpawnRadius { get; set; } = 128f;
+    [Export] public float RecycleRadius { get; set; } = 256f;
+    [Export] public float ScatterCellSize { get; set; } = 64f;
     [Export(PropertyHint.Range, "0.05,1.0,0.05")] public float SpawnChance { get; set; } = 0.69f;
 
     /// <summary>Optional terrain height lookup (x, z) -> y so structures sit flush on hills.</summary>
@@ -138,9 +138,22 @@ public partial class SkylineScatter : Node3D
             return;
 
         float halfCell = ScatterCellSize * 0.5f;
-        float width = rng.RandfRange(1.5f, 8f);
-        float depth = rng.RandfRange(1.5f, 8f);
-        float height = rng.RandfRange(2f, 12f);
+
+        // Map cell hash to FeatureKind distribution: ambient 20%, ruins/shrines 40%, dungeons/fortresses 40%
+        int featureKind = rng.RandiRange(0, 9); // Simulate FeatureKind distribution
+        float baseScale;
+        switch (featureKind)
+        {
+            case 0 or 1: baseScale = rng.RandfRange(2.0f, 7.0f); break;   // AmbientRock/Pillar (small)
+            case 2 or 3 or 4: baseScale = rng.RandfRange(8.0f, 18.0f); break; // Ruins/Temple/Citadel (medium)
+            case 5 or 6: baseScale = rng.RandfRange(12.0f, 24.0f); break; // Shrine/Monument (large)
+            case 7 or 8: baseScale = rng.RandfRange(16.0f, 30.0f); break; // Dungeon/Fortress (huge)
+            default: baseScale = rng.RandfRange(5.0f, 15.0f); break;
+        }
+
+        float width = baseScale * rng.RandfRange(0.8f, 1.2f);
+        float depth = baseScale * rng.RandfRange(0.8f, 1.2f);
+        float height = baseScale * rng.RandfRange(1.2f, 1.6f);
 		float sink = Mathf.Max(0.8f, Mathf.Min(width, depth) * 0.25f);
 
         float worldX = (cell.X + 0.5f) * ScatterCellSize + rng.RandfRange(-halfCell + width * 0.5f, halfCell - width * 0.5f);

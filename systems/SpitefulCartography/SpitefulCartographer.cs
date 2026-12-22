@@ -19,17 +19,23 @@ public partial class SpitefulCartographer : Node3D
     [Export] public float ChunkCellSize { get; set; } = 16.0f;
 	[Export] public float ChunkGridSize { get; set; } = 16.0f;
 
+    // Pocket guardrails: cap to nearest 3x3 chunks, 1 site per chunk, max 48^3 voxels
+    private const int MaxPocketsPerChunk = 1;
+    private const float MinPocketRadius = 4f;
+    private const float MaxPocketRadius = 36f;
+
     public struct ChunkPair
     {
         public MeshInstance3D Mesh;
         public StaticBody3D Body;
         public CollisionShape3D Shape;
-        public MeshInstance3D? PocketMeshInstance;  // Child mesh for pocket/cave sites
+        public MeshInstance3D? PocketMeshInstance;  // Child mesh for pocket/cave sites (local space)
         public CollisionShape3D? PocketColShape;  // Collision shape for pocket mesh
         public MultiMeshInstance3D? CrystalMultiMesh;  // Crystal anomaly spire cluster
         public Node? PocketMeshNode;  // Reference to spawned pocket mesh (for cleanup)
         public MultiMeshInstance3D? AnomalySpireNode;  // Reference to crystal anomaly spire (for cleanup)
         public ArrayMesh? HoleMesh;  // Mesh for pocket/cave sites
+        public Node3D Root;  // Parent node that positions both Mesh and Body together
     }
 
     //public const float ChunkGridSize = 16.0f; 
@@ -159,6 +165,7 @@ public partial class SpitefulCartographer : Node3D
         }
 
         ChunkPair pair = GetOrCreatePair();
+        pair.Mesh.Visible = true; // Ensure recycled mesh is visible
 
         // Use SubterraneanPocketForge.BuildPocketMesh for cave/dungeon meshes
         ArrayMesh? pocketMesh = null;
@@ -174,19 +181,26 @@ public partial class SpitefulCartographer : Node3D
             // Apply biome color to the pocket mesh
             PainterAdeptRydia.ApplyBiomeColor(pair.Mesh, _zoneSeed);
         }
+        else
+        {
+            pair.Mesh.Mesh = data.Mesh;
+        }
         pair.Mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(_zoneSeed);
-        pair.Mesh.Position = new Vector3(cell.X * ChunkGridSize * ChunkCellSize, 0, cell.Y * ChunkGridSize * ChunkCellSize);
+        
+        // Position the Root node (which holds both Mesh and Body)
+        float chunkWorldSize = ChunkGridSize * ChunkCellSize;
+        pair.Root.Position = new Vector3(cell.X * chunkWorldSize, 0, cell.Y * chunkWorldSize);
+        
         pair.Shape.Shape = data.CollisionShape;
         // Forge pre-scales map heights by 1/cellSize; scale the body to match.
         pair.Body.Scale = new Vector3(ChunkCellSize, ChunkCellSize, ChunkCellSize);
-        pair.Body.Position = pair.Mesh.Position;
 
         PainterAdeptRydia.ApplyBiomeColor(pair.Mesh, _zoneSeed);
 
         // Chebyshev near-chunk gate for pocket spawning (spawn at most 2 chunks per tick)
         int chebyshevDist = Mathf.Max(Mathf.Abs(cell.X - _lastCenterCell.X), Mathf.Abs(cell.Y - _lastCenterCell.X));
         
-        if (chebyshevDist <= 2 && Manifest != null && _zone != null)
+        if (chebyshevDist <= 1 && Manifest != null && _zone != null)
         {
             // Build chunk's world XZ Rect2
             float cellMinX = cell.X * ChunkGridSize * ChunkCellSize;
@@ -195,6 +209,9 @@ public partial class SpitefulCartographer : Node3D
             float cellMaxZ = (cell.Y + 1) * ChunkGridSize * ChunkCellSize;
             var chunkRect = new Rect2(new Vector2(cellMinX, cellMinZ), new Vector2(ChunkGridSize * ChunkCellSize, ChunkGridSize * ChunkCellSize));
 
+            // Track sites already spawned in this chunk to enforce "1 site per chunk" rule
+            int pocketsSpawnedThisChunk = 0;
+            
             // Query sites in bounds and spawn pocket meshes for matching sites
             foreach (var site in Manifest.GetSitesInBounds(_zone.BoundingRect))
             {
@@ -209,9 +226,19 @@ public partial class SpitefulCartographer : Node3D
                 if (cellMinX <= siteMaxX && cellMaxX >= siteMinX &&
                     cellMinZ <= siteMaxZ && cellMaxZ >= siteMinZ)
                 {
+                    // Enforce "1 site per chunk" rule: stop after first pocket
+                    if (pocketsSpawnedThisChunk >= MaxPocketsPerChunk) break;
+
+                    // Clamp radius to reasonable bounds
+                    float safeRadius = Mathf.Clamp(site.Radius, MinPocketRadius, MaxPocketRadius);
+                    
+                    // Calculate voxel size to keep pockets under 48^3 voxels
+                    float voxelSize = Mathf.Max(1.25f, (safeRadius * 2f) / 48f);
+
                     // Spawn pocket mesh with active stamps
                     var activeStamps = DeltaRegistry.GetStampsForChunk(cell);
-                    var meshData = SubterraneanPocketForge.BuildPocketMeshData(_terrainBaseSeed, site, baseVoxelSize: 1.25f, activeStamps: activeStamps);
+                    var meshData = SubterraneanPocketForge.BuildPocketMesh(_terrainBaseSeed, site, safeRadius, voxelSize, activeStamps: activeStamps);
+                    
                     if (meshData != null && meshData.Vertices.Length > 0)
                     {
                         var committedMesh = SubterraneanPocketForge.CommitPocketMeshMainThread(meshData);
@@ -220,7 +247,9 @@ public partial class SpitefulCartographer : Node3D
                             pair.PocketMeshInstance = new MeshInstance3D();
                             pair.PocketMeshInstance.Mesh = committedMesh;
                             pair.PocketMeshInstance.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(_zoneSeed);
-                            pair.PocketMeshInstance.Position = site.WorldOrigin;
+                            // Align pocket mesh in local space (relative to Root) - subtract chunk world origin
+                            Vector3 chunkWorldOrigin = new Vector3(cellMinX, 0f, cellMinZ);
+                            pair.PocketMeshInstance.Position = new Vector3(-chunkWorldOrigin.X, 0f, -chunkWorldOrigin.Y);
                             pair.PocketMeshInstance.Name = $"Pocket_{site.SiteId}";
                             
                             // Apply collision shape
@@ -229,17 +258,19 @@ public partial class SpitefulCartographer : Node3D
                             {
                                 pair.PocketColShape = new CollisionShape3D();
                                 pair.PocketColShape.Shape = colShape;
-                                pair.PocketColShape.Transform = new Transform3D(Basis.Identity, site.WorldOrigin);
+                                // Position in local space (same as mesh)
+                                pair.PocketColShape.Transform = Transform3D.Identity;
                             }
 
-                            AddChild(pair.PocketMeshInstance);
+                            pair.Root.AddChild(pair.PocketMeshInstance);
                             _spawnedPocketSites.Add(site.SiteId);
+                            pocketsSpawnedThisChunk++;
                         }
 
                         // Spawn crystal anomalies for matching sites
                         if (meshData.CrystalAnomalies.Count > 0)
                         {
-                            var accentColor = PixelPaletteForge.ForSeed(_zoneSeed).Colors[2]; // Accent row
+                            var accentColor = PixelPaletteForge.ForSeed(_zoneSeed).Colors.Length > 0 ? PixelPaletteForge.ForSeed(_zoneSeed).Colors[2] : new Color(0.4f, 0.85f, 1.0f); // Accent row
                             var spireCluster = AetherCrystalSpawner.CreateAnomalySpireCluster(meshData.CrystalAnomalies, _terrainBaseSeed, accentColor);
                             if (spireCluster != null)
                             {
@@ -363,6 +394,44 @@ public partial class SpitefulCartographer : Node3D
 
         pair.Mesh.Visible = false;
         pair.HoleMesh = null;
+        
+        // Clear pocket mesh references (don't free, just reset)
+        if (pair.PocketMeshInstance != null && pair.PocketMeshInstance.IsInsideTree())
+        {
+            pair.PocketMeshInstance.Mesh = null;
+            pair.PocketMeshInstance.Position = Vector3.Zero;
+            pair.PocketMeshInstance.QueueFree();
+            pair.PocketMeshInstance = null;
+        }
+
+        if (pair.PocketColShape != null && pair.PocketColShape.IsInsideTree())
+        {
+            pair.PocketColShape.Shape = null;
+            pair.PocketColShape.Transform = Transform3D.Identity;
+            pair.PocketColShape.QueueFree();
+            pair.PocketColShape = null;
+        }
+
+        if (pair.CrystalMultiMesh != null && pair.CrystalMultiMesh.IsInsideTree())
+        {
+            if (pair.CrystalMultiMesh.Multimesh != null)
+                pair.CrystalMultiMesh.Multimesh.VisibleInstanceCount = 0;
+            pair.CrystalMultiMesh.QueueFree();
+            pair.CrystalMultiMesh = null;
+        }
+
+        if (pair.PocketMeshNode != null && pair.PocketMeshNode.IsInsideTree())
+        {
+            pair.PocketMeshNode.QueueFree();
+            pair.PocketMeshNode = null;
+        }
+
+        if (pair.AnomalySpireNode != null && pair.AnomalySpireNode.IsInsideTree())
+        {
+            pair.AnomalySpireNode.QueueFree();
+            pair.AnomalySpireNode = null;
+        }
+
         _pool.Add(pair);
     }
 
@@ -381,14 +450,21 @@ public partial class SpitefulCartographer : Node3D
             return candidate;
         }
 
+        // Create a parent Node3D to hold both Mesh and Body together
+        var root = new Node3D();
+        AddChild(root);
+
         var mesh = new MeshInstance3D();
-        AddChild(mesh);
+        root.AddChild(mesh);
+
+        // Apply default biome material immediately on creation
+        mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(_zoneSeed);
 
         var body = new StaticBody3D();
         var collisionShape = new CollisionShape3D();
         body.AddChild(collisionShape);
-        AddChild(body);
+        root.AddChild(body);
 
-        return new ChunkPair { Mesh = mesh, Body = body, Shape = collisionShape };
+        return new ChunkPair { Root = root, Mesh = mesh, Body = body, Shape = collisionShape };
     }
 }

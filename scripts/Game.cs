@@ -200,6 +200,14 @@ public partial class Game : Node3D
 
 		Ready_StarfallSetup();
 
+		// Instantiate cartographer and skyline BEFORE spawning chunks (they need to exist)
+		_cartographer = new SpitefulCartographer { Name = "SpitefulCartographer" };
+		AddChild(_cartographer);
+		
+		var scatter = new SkylineScatter { Name = "SkylineScatter" };
+		AddChild(scatter);
+		_scatter = scatter;
+
 		SpawnInitialChunks();
 		StartOrbitSequence();
 
@@ -243,15 +251,6 @@ public partial class Game : Node3D
 		_youEntity.InitializeBeaconHeight(gmY);
 		AddChild(_youEntity);
 		_youEntity.Spoke += OnGmSpoke;
-
-		// Sky and skyline: the starfield dome renders full of stars, the scatter pool
-		// seeds beacons per grid cell around whoever is streaming.
-		var skybox = StarfieldSkybox.Create(ZoneManager.Instance.WorldSeed, ZoneManager.Instance.CurrentZone.Id);
-		AddChild(skybox);
-
-		var scatter = new SkylineScatter { Name = "SkylineScatter" };
-		AddChild(scatter);
-		_scatter = scatter;
 
 		// Setup camera anchors with terrain-aware heights after world boot
 		SetupCameraAnchors();
@@ -806,6 +805,9 @@ public partial class Game : Node3D
 	private void SpawnInitialChunks()
 	{
 		if (_cartographer == null || _scatter == null) return;
+		{
+			_cartographer.Target = _avatar; // Or _ship during re-entry, then swapped to _avatar at line 425!
+		}
 
 		GD.Print("[Game] Spawning initial terrain chunks");
 
@@ -834,10 +836,12 @@ public partial class Game : Node3D
 		string weaveTag = ZoneManager.AetherWeave != null ? ZoneManager.AetherWeave.GetHashCode().ToString() : "0";
 
 		// Forge and spawn each chunk with Tracery + AetherWeave + GM-modulated seed
+		float chunkWorldSize = _cartographer.ChunkGridSize * _cartographer.ChunkCellSize;
 		foreach (var cell in initialCells)
 		{
 			int cellSeed = TracerySeedRegistry.Derive(_cartographer._terrainBaseSeed, $"cell:{cell.X}:{cell.Y}:gm:{gmLine.GetHashCode()}:aw:{weaveTag}");
-			var data = LithoForgeBasalt.Forge(cellSeed, (int)_cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f);
+			Vector2 worldOffset = new Vector2(cell.X * chunkWorldSize, cell.Y * chunkWorldSize);
+			var data = LithoForgeBasalt.Forge(cellSeed, worldOffset, (int)_cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f);
 			_cartographer.SpawnChunk(cell, data);
 		}
 

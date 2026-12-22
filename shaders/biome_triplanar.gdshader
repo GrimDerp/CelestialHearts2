@@ -155,6 +155,9 @@ void fragment() {
 	}
 	EMISSION = albedo * glow;
 
+	// Debug: fallback emissive floor if no directional light (terrain won't render in dark)
+	ALBEDO += albedo * 0.25;
+
 	// Chunky SNES-style 8-direction quantized normal relief
 	vec3 qn = wn;
 	qn.x = floor(qn.x * 2.0 + 0.5) / 2.0;

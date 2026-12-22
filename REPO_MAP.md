@@ -52,12 +52,18 @@
 - L34: `public string GetFlag(string key, string fallback = "") =>`
 
 ## .\autoloads\ZoneManager.cs
-- L14: `public partial class ZoneManager : Node3D`
-- L23: `public Zone CurrentZone { get; set; }`
-- L32: `public static AetherWeaveRegistry AetherWeave { get; set; }`
-- L37: `public override void _Ready()`
-- L50: `public Zone GetStartingPlanetZone()`
-- L64: `public Zone GenerateNextZone(string kind, float directionX, float directionY, float directionZ)`
+- L15: `public partial class ZoneManager : Node3D`
+- L24: `public Zone CurrentZone { get; private set; }`
+- L27: `[Signal] public delegate void ActiveZoneChangedEventHandler(`
+- L34: `[Export] public NodePath StarlightBusPath { get; set; } = "/root/StarlightBus";`
+- L35: `[Export] public NodePath DungeonRoomManagerPath { get; set; } = "/root/Main/DungeonRoomManager";`
+- L44: `public static AetherWeaveRegistry AetherWeave { get; set; }`
+- L52: `public override void _Ready()`
+- L64: `public void UpdatePlayerPosition(Vector3 worldPos)`
+- L100: `public void OnActiveZoneChanged(Zone? newZone)`
+- L120: `// 1. Emit Godot [Signal] for direct node subscribers`
+- L155: `public Zone GetStartingPlanetZone()`
+- L170: `public Zone GenerateNextZone(string kind, float directionX, float directionY, float directionZ)`
 
 ## .\scripts\Bootstrap.cs
 - L4: `public partial class Bootstrap : Node`
@@ -84,39 +90,39 @@
 - L118: `public static readonly string[] GmInteractFallbacks = {`
 - L131: `public static void BootWorld()`
 - L145: `public override void _Ready()`
-- L209: `public void Ready_StarfallSetup()`
-- L302: `public void PlaceMarker(string name, string kind, Vector3 position)`
-- L310: `public void OnShipLanded()`
-- L352: `public void StartHandoffTween()`
-- L370: `public void FinishHandoff()`
-- L403: `public void DeliverGmStatusMessage()`
-- L410: `public float SmoothStep(float t)`
-- L415: `public void OnGmSpoke(string line)`
-- L422: `public void SetStreamTarget(Node3D target)`
-- L430: `public void OnInteractPressed()`
-- L459: `public void OnKeyTabPressed()`
-- L505: `private List<ITargetable> GetTargetsInRange(float range)`
-- L521: `public void OnMarkerEntered(Node3D body)`
-- L530: `public override void _Process(double delta)`
-- L538: `public void UpdateStarfallSequence(float delta)`
-- L569: `public void UpdateOrbit(float delta)`
-- L598: `public void UpdateStarfallIntro(float delta)`
-- L650: `public void UpdateStarfallHandoff(float delta)`
-- L655: `public void UpdateGameplayCamera(float delta)`
-- L664: `public void OnResumePressed()`
-- L669: `public void OnSavePressed()`
-- L675: `public void OnSettingsPressed()`
-- L680: `public void OnMainMenuPressed()`
-- L685: `public void OnQuitPressed()`
-- L690: `public override void _UnhandledInput(InputEvent @event)`
-- L752: `private void TogglePause()`
-- L761: `private void SetPause(bool paused)`
-- L767: `public void LogCameraState()`
-- L786: `public void OnNewGame()`
-- L806: `private void SpawnInitialChunks()`
-- L851: `private void StartOrbitSequence()`
-- L858: `private void SpawnShip()`
-- L877: `private void LockCameraToShip()`
+- L217: `public void Ready_StarfallSetup()`
+- L301: `public void PlaceMarker(string name, string kind, Vector3 position)`
+- L309: `public void OnShipLanded()`
+- L351: `public void StartHandoffTween()`
+- L369: `public void FinishHandoff()`
+- L402: `public void DeliverGmStatusMessage()`
+- L409: `public float SmoothStep(float t)`
+- L414: `public void OnGmSpoke(string line)`
+- L421: `public void SetStreamTarget(Node3D target)`
+- L429: `public void OnInteractPressed()`
+- L458: `public void OnKeyTabPressed()`
+- L504: `private List<ITargetable> GetTargetsInRange(float range)`
+- L520: `public void OnMarkerEntered(Node3D body)`
+- L529: `public override void _Process(double delta)`
+- L537: `public void UpdateStarfallSequence(float delta)`
+- L568: `public void UpdateOrbit(float delta)`
+- L597: `public void UpdateStarfallIntro(float delta)`
+- L649: `public void UpdateStarfallHandoff(float delta)`
+- L654: `public void UpdateGameplayCamera(float delta)`
+- L663: `public void OnResumePressed()`
+- L668: `public void OnSavePressed()`
+- L674: `public void OnSettingsPressed()`
+- L679: `public void OnMainMenuPressed()`
+- L684: `public void OnQuitPressed()`
+- L689: `public override void _UnhandledInput(InputEvent @event)`
+- L751: `private void TogglePause()`
+- L760: `private void SetPause(bool paused)`
+- L766: `public void LogCameraState()`
+- L785: `public void OnNewGame()`
+- L805: `private void SpawnInitialChunks()`
+- L855: `private void StartOrbitSequence()`
+- L862: `private void SpawnShip()`
+- L881: `private void LockCameraToShip()`
 
 ## .\scripts\IntroCameraRig.cs
 - L3: `public partial class IntroCameraRig : Camera3D`
@@ -596,93 +602,129 @@
 - L9: `public static class CartographerMath`
 - L20: `public static float Fbm2D(float x, float z, int seed)`
 
+## .\systems\SpitefulCartography\ForgeTransitionAtlas.cs
+
 ## .\systems\SpitefulCartography\LithoForgeBasalt.cs
 - L11: `public enum CoarseNeighborFlags`
 - L24: `public static class LithoForgeBasalt`
 - L26: `public struct ChunkData`
-- L35: `public ArrayMesh? EntranceHoleMesh;  // Trimesh for cave/dungeon openings`
-- L49: `public static ChunkData Forge(int seed, int gridSize, float cellSize, float padRadius = 0f)`
-- L57: `public static ChunkData Forge(`
-- L212: `public static float SampleWorldHeight(int seed, float x, float z, float padRadius = 0f)`
-- L219: `public static void AppendSkirts(`
-- L253: `private static void StitchBorders(float[,] heights, int vertsPerSide, CoarseNeighborFlags coarseEdges)`
-- L284: `public static bool IsInsideCaveEntrance(`
+- L40: `public static ChunkData Forge(int seed, int gridSize, float cellSize, float padRadius = 0f)`
+- L45: `public static ChunkData Forge(`
+- L193: `public static float SampleWorldHeight(int seed, float x, float z, float padRadius = 0f)`
+- L200: `public static void AppendSkirts(`
+- L233: `private static void StitchBorders(float[,] heights, int vertsPerSide, CoarseNeighborFlags coarseEdges)`
+- L254: `public static bool IsInsideCaveEntrance(`
+- L285: `public enum CoarseNeighborFlags`
+- L298: `public static class LithoForgeBasalt`
+- L300: `public struct ChunkData`
+- L309: `public ArrayMesh? EntranceHoleMesh;  // Trimesh for cave/dungeon openings`
+- L323: `public static ChunkData Forge(int seed, int gridSize, float cellSize, float padRadius = 0f)`
+- L331: `public static ChunkData Forge(`
+- L486: `public static float SampleWorldHeight(int seed, float x, float z, float padRadius = 0f)`
+- L493: `public static void AppendSkirts(`
+- L527: `private static void StitchBorders(float[,] heights, int vertsPerSide, CoarseNeighborFlags coarseEdges)`
+- L558: `public static bool IsInsideCaveEntrance(`
 
 ## .\systems\SpitefulCartography\PainterAdeptRydia.cs
-- L9: `public static class PainterAdeptRydia`
-- L15: `private static Shader GetBiomeShader()`
-- L28: `public static ShaderMaterial CreateBiomeMaterial(int seed)`
-- L42: `public static void ApplyBiomeColor(GeometryInstance3D geometry, int seed)`
+- L7: `public readonly record struct RydiaBiomePrompt(`
+- L17: `public static class PainterAdeptRydia`
+- L23: `private static Shader GetBiomeShader()`
+- L36: `public static ShaderMaterial CreateBiomeMaterial(int seed)`
+- L45: `public static ShaderMaterial CreateBiomeMaterial(ZoneVisualContext ctx)`
+- L53: `public static void UpdateBiomeMaterial(ShaderMaterial material, ZoneVisualContext ctx)`
+- L89: `public static ShaderMaterial CreateBiomeMaterial(RydiaBiomePrompt prompt)`
+- L160: `public static void ApplyBiomeColor(GeometryInstance3D geometry, int seed)`
 
 ## .\systems\SpitefulCartography\PixelPaletteForge.cs
-- L12: `public static class PixelPaletteForge`
-- L14: `public enum StyleProfile { Zelda, SF2Anime }`
-- L16: `public struct PaletteData`
-- L20: `public Color[] Colors; // 16 colors`
-- L21: `public ImageTexture Texture;   // 4x4 RGBA8, ready to hand to a shader`
-- L29: `public static PaletteData ForZone(int worldSeed, string zoneId)`
-- L39: `public static PaletteData ForSeed(int seed)`
-- L58: `public static Color Quantize(Color c, PaletteData data)`
-- L79: `private static Color[] BuildColors(StyleProfile profile, int seed)`
-- L93: `private static Color[] ZeldaPalette(RandomNumberGenerator rng)`
-- L124: `private static Color[] SF2AnimePalette(RandomNumberGenerator rng)`
-- L155: `private static ImageTexture BuildTexture(Color[] colors)`
-- L171: `private static float[] ToLab(Color c)`
-- L186: `private static float SrgbToLinear(float v)`
-- L191: `private static float LabF(float v)`
+- L15: `public static class PixelPaletteForge`
+- L17: `public enum StyleProfile { Zelda, SF2Anime }`
+- L19: `public struct PaletteData`
+- L23: `public string ThemeTag;      // e.g., "volcanic", "frost", "aether", "lush"`
+- L24: `public Color[] Colors; // 16 colors`
+- L25: `public ImageTexture Texture;   // 4x4 RGBA8, ready to hand to a shader`
+- L34: `public static PaletteData ForZone(`
+- L52: `public static PaletteData ForContext(ZoneVisualContext ctx)`
+- L71: `public static Color Quantize(Color c, PaletteData data)`
+- L92: `private static Color[] BuildColors(StyleProfile profile, int seed)`
+- L105: `private static Color[] ApplyTheme(Color[] c, string themeTag, StyleProfile profile)`
+- L118: `private static Color[] BuildColors(StyleProfile profile, int seed, string themeTag)`
+- L135: `private static Color[] ApplyVolcanicTheme(Color[] c, StyleProfile profile)`
+- L154: `private static Color[] ApplyFrostTheme(Color[] c, StyleProfile profile)`
+- L173: `private static Color[] ApplyAridTheme(Color[] c, StyleProfile profile)`
+- L188: `private static Color[] ApplyAetherTheme(Color[] c, StyleProfile profile)`
+- L203: `private static Color[] ApplyRuinTheme(Color[] c, StyleProfile profile)`
+- L213: `private static string ResolveDominantTheme(`
+- L236: `private static ImageTexture BuildTexture(Color[] colors)`
+- L254: `private static Color[] ZeldaPalette(RandomNumberGenerator rng)`
+- L285: `private static Color[] SF2AnimePalette(RandomNumberGenerator rng)`
+- L316: `private static float[] ToLab(Color c)`
+- L331: `private static float SrgbToLinear(float v)`
+- L336: `private static float LabF(float v)`
+
+## .\systems\SpitefulCartography\PixelTileRecipeForge.cs
+- L2: `public static Image ForgeNormalMapFromIndices(int[,] indexGrid, int`
+- L7: `static float IndexToHeight(int idx) => idx switch`
+
+## .\systems\SpitefulCartography\SkylineClusterSpawner.cs
+- L8: `public static class SkylineClusterSpawner`
+- L10: `public struct ClusterHandle`
+- L16: `public static bool TrySpawnCluster(`
+- L124: `public static void RecycleCluster(List<SkylineScatter.ScatterSlot>`
+- L138: `private static float Halton(int index, int b)`
 
 ## .\systems\SpitefulCartography\SkylineScatter.cs
 - L8: `public partial class SkylineScatter : Node3D`
 - L10: `private class ScatterSlot`
-- L18: `[Export] public int PoolSize { get; set; } = 32;`
-- L19: `[Export] public float SpawnRadius { get; set; } = 192f;`
-- L20: `[Export] public float RecycleRadius { get; set; } = 240f;`
-- L21: `[Export] public float ScatterCellSize { get; set; } = 56f;`
+- L18: `[Export] public int PoolSize { get; set; } = 64;`
+- L19: `[Export] public float SpawnRadius { get; set; } = 128f;`
+- L20: `[Export] public float RecycleRadius { get; set; } = 256f;`
+- L21: `[Export] public float ScatterCellSize { get; set; } = 64f;`
 - L25: `public System.Func<float, float, float> SampleTerrainHeight { get; set; }`
 - L28: `public Node3D Target { get; set; }`
 - L36: `public override void _Ready()`
 - L72: `public override void _PhysicsProcess(double delta)`
 - L123: `private void EnsureScatter(Vector2I cell)`
-- L158: `private void ReleaseScatter(Vector2I cell)`
-- L168: `private bool HasFreeSlot()`
-- L175: `private ScatterSlot ClaimFreeSlot()`
-- L188: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
-- L215: `public partial class SkylineScatter : Node3D`
-- L217: `private struct ScatterSlot`
-- L224: `[Export] public int PoolSize { get; set; } = 24;`
-- L225: `[Export] public float SpawnRadius { get; set; } = 128f;`
-- L226: `[Export] public float RecycleRadius { get; set; } = 256f;`
-- L227: `[Export] public float ScatterCellSize { get; set; } = 32f;`
-- L230: `public Node3D Target { get; set; }`
-- L237: `public override void _Ready()`
-- L275: `public override void _PhysicsProcess(double delta)`
-- L301: `private void EnsureScatter(Vector2I cell)`
-- L342: `private void ReleaseScatter(Vector2I cell)`
-- L351: `private int GetFreeSlot()`
-- L366: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
+- L171: `private void ReleaseScatter(Vector2I cell)`
+- L181: `private bool HasFreeSlot()`
+- L188: `private ScatterSlot ClaimFreeSlot()`
+- L201: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
+- L228: `public partial class SkylineScatter : Node3D`
+- L230: `private struct ScatterSlot`
+- L237: `[Export] public int PoolSize { get; set; } = 24;`
+- L238: `[Export] public float SpawnRadius { get; set; } = 128f;`
+- L239: `[Export] public float RecycleRadius { get; set; } = 256f;`
+- L240: `[Export] public float ScatterCellSize { get; set; } = 32f;`
+- L243: `public Node3D Target { get; set; }`
+- L250: `public override void _Ready()`
+- L288: `public override void _PhysicsProcess(double delta)`
+- L314: `private void EnsureScatter(Vector2I cell)`
+- L355: `private void ReleaseScatter(Vector2I cell)`
+- L364: `private int GetFreeSlot()`
+- L379: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
 
 ## .\systems\SpitefulCartography\SpitefulCartographer.cs
 - L16: `public partial class SpitefulCartographer : Node3D`
 - L18: `[Export] public bool Enable3DPockets { get; set; } = true;`
 - L19: `[Export] public float ChunkCellSize { get; set; } = 16.0f;`
 - L20: `[Export] public float ChunkGridSize { get; set; } = 16.0f;`
-- L22: `public struct ChunkPair`
-- L27: `public MeshInstance3D? PocketMeshInstance;  // Child mesh for pocket/cave sites`
-- L28: `public CollisionShape3D? PocketColShape;  // Collision shape for pocket mesh`
-- L29: `public MultiMeshInstance3D? CrystalMultiMesh;  // Crystal anomaly spire cluster`
-- L30: `public Node? PocketMeshNode;  // Reference to spawned pocket mesh (for cleanup)`
-- L31: `public MultiMeshInstance3D? AnomalySpireNode;  // Reference to crystal anomaly spire (for cleanup)`
-- L32: `public ArrayMesh? HoleMesh;  // Mesh for pocket/cave sites`
-- L56: `public Node3D Target { get; set; }`
-- L63: `public override void _Ready()`
-- L85: `public override void _PhysicsProcess(double delta)`
-- L131: `private void EnsureChunk(Vector2I cell)`
-- L149: `public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)`
-- L259: `private void SpawnPocketMesh(WorldFeatureSite site, ArrayMesh holeMesh)`
-- L279: `private void SpawnCrystalAnomalies(WorldFeatureSite site, ArrayMesh holeMesh)`
-- L303: `private MultiMeshInstance3D? CreateAnomalySpireCluster(List<Vector3> anomalies, Vector3 origin)`
-- L319: `public void RecycleChunk(Vector2I cell)`
-- L364: `private ChunkPair GetOrCreatePair()`
+- L27: `public struct ChunkPair`
+- L32: `public MeshInstance3D? PocketMeshInstance;  // Child mesh for pocket/cave sites (local space)`
+- L33: `public CollisionShape3D? PocketColShape;  // Collision shape for pocket mesh`
+- L34: `public MultiMeshInstance3D? CrystalMultiMesh;  // Crystal anomaly spire cluster`
+- L35: `public Node? PocketMeshNode;  // Reference to spawned pocket mesh (for cleanup)`
+- L36: `public MultiMeshInstance3D? AnomalySpireNode;  // Reference to crystal anomaly spire (for cleanup)`
+- L37: `public ArrayMesh? HoleMesh;  // Mesh for pocket/cave sites`
+- L38: `public Node3D Root;  // Parent node that positions both Mesh and Body together`
+- L62: `public Node3D Target { get; set; }`
+- L69: `public override void _Ready()`
+- L87: `public override void _PhysicsProcess(double delta)`
+- L133: `private void EnsureChunk(Vector2I cell)`
+- L160: `public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)`
+- L295: `private void SpawnPocketMesh(WorldFeatureSite site, ArrayMesh holeMesh)`
+- L315: `private void SpawnCrystalAnomalies(WorldFeatureSite site, ArrayMesh holeMesh)`
+- L339: `private MultiMeshInstance3D? CreateAnomalySpireCluster(List<Vector3> anomalies, Vector3 origin)`
+- L355: `public void RecycleChunk(Vector2I cell)`
+- L438: `private ChunkPair GetOrCreatePair()`
 
 ## .\systems\SpitefulCartography\StarfieldSkybox.cs
 - L11: `public partial class StarfieldSkybox : MeshInstance3D`
@@ -704,10 +746,11 @@
 - L126: `public static float SampleDensity(`
 - L235: `private static float DistanceToSegment(Vector3 p, Vector3 a, Vector3 b)`
 - L248: `public static PocketMeshData? BuildPocketMeshData(`
-- L396: `public static ArrayMesh? CommitPocketMeshMainThread(PocketMeshData data)`
-- L415: `public static ConcavePolygonShape3D? BuildCollisionShapeMainThread(PocketMeshData data)`
-- L425: `private static void EmitSanitizedQuad(`
-- L444: `private static void TryEmitTriangle(`
+- L397: `public static PocketMeshData? BuildPocketMesh(`
+- L538: `public static ArrayMesh? CommitPocketMeshMainThread(PocketMeshData data)`
+- L557: `public static ConcavePolygonShape3D? BuildCollisionShapeMainThread(PocketMeshData data)`
+- L567: `private static void EmitSanitizedQuad(`
+- L586: `private static void TryEmitTriangle(`
 
 ## .\systems\SpitefulCartography\TerrainDeltaRegistry.cs
 - L6: `public enum EditOp { Carve, Fill, Flatten }`
@@ -769,19 +812,40 @@
 - L9: `public static class StarfallIntro`
 - L11: `public static void Run(Node parent, MeshInstance3D ship, Vector3 start, Vector3 end, float duration, System.Action onLanded)`
 
-## .\systems\WorldBoot\ZoneMarker.cs
+## .\systems\Zones\Zone.cs
+- L14: `public sealed class Zone`
+- L26: `public int Seed { get; set; }`
+- L29: `public string? ParentId { get; set; }`
+- L32: `public float X { get; set; }`
+- L33: `public float Y { get; set; }`
+- L34: `public float Z { get; set; }`
+- L37: `public NarrativeTag PrimaryTag { get; set; }`
+- L40: `public float Radius { get; set; }`
+- L52: `public int DerivedPaletteSeed { get; set; }`
+- L55: `public int DerivedTerrainSeed { get; set; }`
+- L66: `public Zone(string id, string name, int seed, float x = 0, float y = 0, float z = 0)`
+- L87: `public bool ContainsWithHysteresis(Vector3 worldPos, bool wasActive)`
+
+## .\systems\Zones\ZoneDefinition.cs
+- L7: `public enum ZoneSpaceMode`
+- L13: `public enum ZoneScaleTier`
+- L20: `public sealed record ZoneDefinition(`
+- L45: `public bool ContainsWithHysteresis(Vector3 point, bool isCurrentlyActive, float bufferMeters = 2.5f)`
+
+## .\systems\Zones\ZoneMarker.cs
 - L9: `public partial class ZoneMarker : Area3D`
 - L11: `[Export] public string MarkerKind { get; set; } = "zone_exit";`
 - L17: `public override void _Ready()`
 - L38: `private void OnBodyEntered(Node3D body)`
 
-## .\systems\Zones\Zone.cs
-- L16: `public sealed class Zone`
-- L28: `public int Seed { get; set; }`
-- L31: `public string? ParentId { get; set; }`
-- L34: `public float X { get; set; }`
-- L35: `public float Y { get; set; }`
-- L36: `public float Z { get; set; }`
-- L39: `public NarrativeTag PrimaryTag { get; set; }`
-- L42: `public float Radius { get; set; }`
-- L53: `public Zone(string id, string name, int seed, float x = 0, float y = 0, float z = 0)`
+## .\systems\Zones\ZoneTagResolver.cs
+- L5: `public static class ZoneTagResolver`
+- L8: `private static readonly HashSet<string> InheritableAmbientPrefixes = new()`
+- L16: `private static readonly HashSet<string> InheritableAmbientExact = new()`
+- L28: `public static HashSet<string> ResolveEffectiveTags(IReadOnlyList<ZoneDefinition>`
+- L51: `private static bool IsInheritableAmbientTag(string tag)`
+
+## .\systems\Zones\ZoneVisualContext.cs
+- L12: `public readonly record struct ZoneVisualContext(`
+- L19: `public static ZoneVisualContext FromSeed(int seed, string zoneId = "") =>`
+- L26: `public static ZoneVisualContext FromZone(ZoneDefinition zone) =>`

@@ -18,6 +18,280 @@ public enum CoarseNeighborFlags
 }
 
 /// <summary>
+/// Pure-data terrain forge. Safe to call from worker threads: zero scene tree access.
+/// Produces heightfield + mesh arrays + collision shape for one chunk.
+/// </summary>
+public static class LithoForgeBasalt
+{
+    public struct ChunkData
+    {
+        public float[] HeightData;
+        public Vector3[] Vertices;
+        public Vector3[] Normals;
+        public Vector2[] Uvs;
+        public int[] Indices;
+        public ArrayMesh Mesh;
+        public ConcavePolygonShape3D CollisionShape;
+        public ArrayMesh? EntranceHoleMesh;
+        public int GridSize;
+        public float CellSize;
+    }
+
+    public static ChunkData Forge(int seed, int gridSize, float cellSize, float padRadius = 0f)
+    {
+        return Forge(seed, Vector2.Zero, gridSize, cellSize, padRadius: padRadius);
+    }
+
+    public static ChunkData Forge(
+        int seed,
+        Vector2 worldOffset,
+        int gridSize,
+        float cellSize,
+        int lodStep = 1,
+        CoarseNeighborFlags coarseEdges = CoarseNeighborFlags.None,
+        IReadOnlyList<WorldFeatureSite>? activeSites = null,
+        bool buildCollision = true,
+        float padRadius = 0f)
+    {
+        int step = Mathf.Max(1, lodStep);
+        int cellsPerSide = Mathf.Max(1, gridSize / step);
+        int vertsPerSide = cellsPerSide + 1;
+        float stepSize = cellSize * step;
+
+        float[,] heights = new float[vertsPerSide, vertsPerSide];
+        float[] flatHeights = new float[vertsPerSide * vertsPerSide];
+
+        for (int z = 0; z < vertsPerSide; z++)
+        {
+            for (int x = 0; x < vertsPerSide; x++)
+            {
+                float wx = worldOffset.X + x * stepSize;
+                float wz = worldOffset.Y + z * stepSize;
+                float h = SampleWorldHeight(seed, wx, wz, padRadius);
+                heights[x, z] = h;
+                flatHeights[z * vertsPerSide + x] = h;
+            }
+        }
+
+        StitchBorders(heights, vertsPerSide, coarseEdges);
+
+        int capacity = vertsPerSide * vertsPerSide + vertsPerSide * 4;
+        var verts = new List<Vector3>(capacity);
+        var normals = new List<Vector3>(capacity);
+        var uvs = new List<Vector2>(capacity);
+
+        for (int z = 0; z < vertsPerSide; z++)
+        {
+            for (int x = 0; x < vertsPerSide; x++)
+            {
+                float localX = x * stepSize;
+                float localZ = z * stepSize;
+                verts.Add(new Vector3(localX, heights[x, z], localZ));
+                uvs.Add(new Vector2((float)x / cellsPerSide, (float)z / cellsPerSide));
+
+                float hL = heights[Mathf.Max(0, x - 1), z];
+                float hR = heights[Mathf.Min(vertsPerSide - 1, x + 1), z];
+                float hD = heights[x, Mathf.Max(0, z - 1)];
+                float hU = heights[x, Mathf.Min(vertsPerSide - 1, z + 1)];
+                normals.Add(new Vector3(hL - hR, 2f * stepSize, hD - hU).Normalized());
+            }
+        }
+
+        var indices = new List<int>(cellsPerSide * cellsPerSide * 6 + vertsPerSide * 24);
+        var colFaces = buildCollision ? new List<Vector3>(cellsPerSide * cellsPerSide * 6) : null;
+        var holeVerts = new List<Vector3>();
+        var holeNormals = new List<Vector3>();
+        var holeUvs = new List<Vector2>();
+        var holeIndices = new List<int>();
+
+        for (int z = 0; z < cellsPerSide; z++)
+        {
+            for (int x = 0; x < cellsPerSide; x++)
+            {
+                int a = z * vertsPerSide + x;
+                int b = a + 1;
+                int c = a + vertsPerSide;
+                int d = c + 1;
+
+                // Carve cave entrance opening when near-LOD quad falls inside EntranceRadius
+                if (step == 1 && activeSites != null && activeSites.Count > 0 &&
+                    IsInsideCaveEntrance(worldOffset, x, z, stepSize, activeSites))
+                {
+                    int baseIdx = holeVerts.Count;
+                    holeVerts.Add(verts[a]); holeVerts.Add(verts[b]); holeVerts.Add(verts[c]); holeVerts.Add(verts[d]);
+                    holeNormals.Add(normals[a]); holeNormals.Add(normals[b]); holeNormals.Add(normals[c]); holeNormals.Add(normals[d]);
+                    holeUvs.Add(uvs[a]); holeUvs.Add(uvs[b]); holeUvs.Add(uvs[c]); holeUvs.Add(uvs[d]);
+
+                    holeIndices.Add(baseIdx);     holeIndices.Add(baseIdx + 1); holeIndices.Add(baseIdx + 2);
+                    holeIndices.Add(baseIdx + 1); holeIndices.Add(baseIdx + 3); holeIndices.Add(baseIdx + 2);
+                    continue;
+                }
+
+                // Clockwise (+Y up) winding
+                indices.Add(a); indices.Add(b); indices.Add(c);
+                indices.Add(b); indices.Add(d); indices.Add(c);
+
+                if (colFaces != null)
+                {
+                    colFaces.Add(verts[a]); colFaces.Add(verts[b]); colFaces.Add(verts[c]);
+                    colFaces.Add(verts[b]); colFaces.Add(verts[d]); colFaces.Add(verts[c]);
+                }
+            }
+        }
+
+        // Attach perimeter skirts (adds matching entries to verts, normals, uvs, and indices)
+        AppendSkirts(verts, normals, uvs, indices, vertsPerSide, skirtDepth: 4.5f);
+
+        ArrayMesh? entranceMesh = null;
+        if (holeIndices.Count > 0)
+        {
+            var holeArrays = new Godot.Collections.Array();
+            holeArrays.Resize((int)Mesh.ArrayType.Max);
+            holeArrays[(int)Mesh.ArrayType.Vertex] = holeVerts.ToArray();
+            holeArrays[(int)Mesh.ArrayType.Normal] = holeNormals.ToArray();
+            holeArrays[(int)Mesh.ArrayType.TexUV] = holeUvs.ToArray();
+            holeArrays[(int)Mesh.ArrayType.Index] = holeIndices.ToArray();
+
+            entranceMesh = new ArrayMesh();
+            entranceMesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, holeArrays);
+        }
+
+        var vertArr = verts.ToArray();
+        var normArr = normals.ToArray();
+        var uvArr = uvs.ToArray();
+        var idxArr = indices.ToArray();
+
+        var meshArrays = new Godot.Collections.Array();
+        meshArrays.Resize((int)Mesh.ArrayType.Max);
+        meshArrays[(int)Mesh.ArrayType.Vertex] = vertArr;
+        meshArrays[(int)Mesh.ArrayType.Normal] = normArr;
+        meshArrays[(int)Mesh.ArrayType.TexUV] = uvArr;
+        meshArrays[(int)Mesh.ArrayType.Index] = idxArr;
+
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, meshArrays);
+
+        var colShape = new ConcavePolygonShape3D();
+        if (colFaces != null && colFaces.Count > 0)
+            colShape.SetFaces(colFaces.ToArray());
+
+        return new ChunkData
+        {
+            HeightData = flatHeights,
+            Vertices = vertArr,
+            Normals = normArr,
+            Uvs = uvArr,
+            Indices = idxArr,
+            Mesh = mesh,
+            CollisionShape = colShape,
+            EntranceHoleMesh = entranceMesh,
+            GridSize = gridSize,
+            CellSize = cellSize
+        };
+    }
+
+    public static float SampleWorldHeight(int seed, float x, float z, float padRadius = 0f)
+    {
+        float dist = Mathf.Sqrt(x * x + z * z);
+        float flatten = padRadius > 0f ? Mathf.Clamp((dist - padRadius) / 16f, 0f, 1f) : 1f;
+        return CartographerMath.Fbm2D(x * 0.015f, z * 0.015f, seed) * 18f * flatten;
+    }
+
+    public static void AppendSkirts(
+        List<Vector3> verts, List<Vector3> normals, List<Vector2> uvs,
+        List<int> indices, int n, float skirtDepth)
+    {
+        var ring = new List<int>(n * 4);
+        for (int x = 0; x < n; x++) ring.Add(x); // North (z = 0)
+        for (int z = 1; z < n; z++) ring.Add(z * n + (n - 1)); // East (x = n-1)
+        for (int x = n - 2; x >= 0; x--) ring.Add((n - 1) * n + x); // South (z = n-1)
+        for (int z = n - 2; z >= 1; z--) ring.Add(z * n); // West (x = 0)
+
+        int count = ring.Count;
+        int skirtStart = verts.Count;
+        for (int i = 0; i < count; i++)
+        {
+            Vector3 p = verts[ring[i]];
+            verts.Add(new Vector3(p.X, p.Y - skirtDepth, p.Z));
+            normals.Add(normals[ring[i]]);
+            uvs.Add(uvs[ring[i]]);
+        }
+
+        for (int i = 0; i < count; i++)
+        {
+            int next = (i + 1) % count;
+            int t0 = ring[i];
+            int t1 = ring[next];
+            int b0 = skirtStart + i;
+            int b1 = skirtStart + next;
+            indices.Add(t0); indices.Add(t1); indices.Add(b0);
+            indices.Add(t1); indices.Add(b1); indices.Add(b0);
+        }
+    }
+
+    /// <summary>Eliminates T-junction cracks by snapping odd border vertices to neighbor midpoints.</summary>
+    private static void StitchBorders(float[,] heights, int vertsPerSide, CoarseNeighborFlags coarseEdges)
+    {
+        int last = vertsPerSide - 1;
+
+        if ((coarseEdges & CoarseNeighborFlags.North) != 0)
+            for (int x = 1; x < last; x += 2)
+                heights[x, 0] = (heights[x - 1, 0] + heights[x + 1, 0]) * 0.5f;
+
+        if ((coarseEdges & CoarseNeighborFlags.South) != 0)
+            for (int x = 1; x < last; x += 2)
+                heights[x, last] = (heights[x - 1, last] + heights[x + 1, last]) * 0.5f;
+
+        if ((coarseEdges & CoarseNeighborFlags.West) != 0)
+            for (int z = 1; z < last; z += 2)
+                heights[0, z] = (heights[0, z - 1] + heights[0, z + 1]) * 0.5f;
+
+        if ((coarseEdges & CoarseNeighborFlags.East) != 0)
+            for (int z = 1; z < last; z += 2)
+                heights[last, z] = (heights[last, z - 1] + heights[last, z + 1]) * 0.5f;
+    }
+
+    public static bool IsInsideCaveEntrance(
+        Vector2 worldOffset, int cellX, int cellZ, float stepSize,
+        IReadOnlyList<WorldFeatureSite> sites)
+    {
+        float wx = worldOffset.X + (cellX + 0.5f) * stepSize;
+        float wz = worldOffset.Y + (cellZ + 0.5f) * stepSize;
+        foreach (var s in sites)
+        {
+            if (s.EntranceRadius <= 0f) continue;
+            float dx = wx - s.WorldOrigin.X;
+            float dz = wz - s.WorldOrigin.Z;
+            if ((dx * dx + dz * dz) < (s.EntranceRadius * s.EntranceRadius))
+                return true;
+        }
+        return false;
+    }
+}
+
+
+
+/* old version, groovy but had some weird issues.
+using Godot;
+using System;
+using System.Collections.Generic;
+using CelestialHearts2.Systems.AetherWeave;
+using CelestialHearts2.Systems.Tracery;
+using SpitefulCartography;
+
+namespace CelestialHearts2.Systems.SpitefulCartography;
+
+[System.Flags]
+public enum CoarseNeighborFlags
+{
+    None  = 0,
+    North = 1 << 0, // -Z edge
+    South = 1 << 1, // +Z edge
+    West  = 1 << 2, // -X edge
+    East  = 1 << 3  // +X edge
+}
+
+/// <summary>
 /// Pure-data terrain forge. Runs on worker threads: zero scene tree access.
 /// Produces heightfield + mesh arrays + collision shape for one chunk.
 /// </summary>
@@ -298,3 +572,4 @@ public static class LithoForgeBasalt
         return false;
     }
 }
+*/
