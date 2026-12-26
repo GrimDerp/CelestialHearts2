@@ -65,6 +65,79 @@
 - L155: `public Zone GetStartingPlanetZone()`
 - L170: `public Zone GenerateNextZone(string kind, float directionX, float directionY, float directionZ)`
 
+## .\heliotrope_enterprise\Program.cs
+- L6: `class Program`
+- L8: `static async Task Main(string[] args)`
+
+## .\heliotrope_enterprise\content_engine\ActionRequest.cs
+- L21: `public record ActionRequest(`
+- L37: `public interface IActionable`
+- L50: `public interface IActionable`
+
+## .\heliotrope_enterprise\content_engine\ContentEngine.cs
+- L13: `public class ContentEngine`
+- L18: `public ContentEngine(ResonanceKernel kernel)`
+- L28: `public async Task<bool> ProcessRequest(ActionRequest request)`
+- L55: `private async Task<bool> ExecuteAction(ActionRequest request)`
+- L74: `private async Task<bool> HandleStateUpdate(ActionRequest request)`
+- L84: `private async Task<bool> HandleLogExport(ActionRequest request)`
+
+## .\heliotrope_enterprise\content_engine\Entity.cs
+- L9: `public class Entity`
+- L11: `public Guid Id { get; init; }`
+- L12: `public string Name { get; init; }`
+- L15: `public Entity(string name)`
+
+## .\heliotrope_enterprise\ledger\KernelLogger.cs
+- L9: `public class KernelLogger`
+- L14: `public KernelLogger(string logPath)`
+- L24: `public void RecordPulse(SystemPulse pulse)`
+
+## .\heliotrope_enterprise\ledger\ManifestManager.cs
+- L9: `public class ManifestManager`
+- L13: `public ManifestManager(string manifestPath)`
+- L18: `public void UpdateManifest(string systemName, SystemStatus status, string version)`
+
+## .\heliotrope_enterprise\resonance\EnterpriseOrchestrator.cs
+- L15: `public class SystemMonitor`
+- L20: `public SystemMonitor(ResonanceKernel kernel)`
+- L29: `public async Task RunDiagnostic()`
+- L47: `public class EnterpriseOrchestrator`
+- L54: `public EnterpriseOrchestrator(string logPath)`
+- L78: `public async Task BootSequence()`
+
+## .\heliotrope_enterprise\resonance\Kernel.cs
+- L9: `public class ResonanceKernel`
+- L14: `public ResonanceKernel(string logPath)`
+- L28: `public async Task ExecutePulse(string componentId, string action, string data, SystemStatus status)`
+- L48: `public void RegisterSystem(string systemName, SystemStatus initialStatus)`
+- L62: `public void Shutdown()`
+
+## .\heliotrope_enterprise\resonance\StateStore.cs
+- L12: `public class StateStore`
+- L18: `public StateStore(ResonanceKernel kernel)`
+- L34: `public T Get<T>(string key, T defaultValue = default)`
+- L46: `public void Set(string key, object value)`
+- L58: `public IDictionary<string, object> GetAll()`
+
+## .\heliotrope_enterprise\resonance\WorldState.cs
+- L12: `public class Entity`
+- L14: `public string Id { get; set; }`
+- L15: `public string Name { get; set; }`
+- L16: `public float Resonance { get; set; }`
+- L17: `public float Energy { get; set; }`
+- L18: `public Dictionary<string, string> Metadata { get; set; }`
+- L20: `public Entity(string id, string name)`
+- L33: `public class WorldState`
+- L39: `public WorldState(ResonanceKernel kernel)`
+- L49: `public void RegisterEntity(Entity entity)`
+- L56: `public Entity GetEntity(string id)`
+- L62: `public void UpdateEntity(string id, Action<Entity> updateAction)`
+
+## .\heliotrope_enterprise\shared\CoreTypes.cs
+- L5: `public enum SystemStatus { Initializing, Active, Warning, Critical, Offline }`
+- L7: `public record SystemPulse(`
+
 ## .\scripts\Bootstrap.cs
 - L4: `public partial class Bootstrap : Node`
 - L7: `public override void _Ready()`
@@ -90,39 +163,39 @@
 - L118: `public static readonly string[] GmInteractFallbacks = {`
 - L131: `public static void BootWorld()`
 - L145: `public override void _Ready()`
-- L217: `public void Ready_StarfallSetup()`
-- L301: `public void PlaceMarker(string name, string kind, Vector3 position)`
-- L309: `public void OnShipLanded()`
-- L351: `public void StartHandoffTween()`
-- L369: `public void FinishHandoff()`
-- L402: `public void DeliverGmStatusMessage()`
-- L409: `public float SmoothStep(float t)`
-- L414: `public void OnGmSpoke(string line)`
-- L421: `public void SetStreamTarget(Node3D target)`
-- L429: `public void OnInteractPressed()`
-- L458: `public void OnKeyTabPressed()`
-- L504: `private List<ITargetable> GetTargetsInRange(float range)`
-- L520: `public void OnMarkerEntered(Node3D body)`
-- L529: `public override void _Process(double delta)`
-- L537: `public void UpdateStarfallSequence(float delta)`
-- L568: `public void UpdateOrbit(float delta)`
-- L597: `public void UpdateStarfallIntro(float delta)`
-- L649: `public void UpdateStarfallHandoff(float delta)`
-- L654: `public void UpdateGameplayCamera(float delta)`
-- L663: `public void OnResumePressed()`
-- L668: `public void OnSavePressed()`
-- L674: `public void OnSettingsPressed()`
-- L679: `public void OnMainMenuPressed()`
-- L684: `public void OnQuitPressed()`
-- L689: `public override void _UnhandledInput(InputEvent @event)`
-- L751: `private void TogglePause()`
-- L760: `private void SetPause(bool paused)`
-- L766: `public void LogCameraState()`
-- L785: `public void OnNewGame()`
-- L805: `private void SpawnInitialChunks()`
-- L855: `private void StartOrbitSequence()`
-- L862: `private void SpawnShip()`
-- L881: `private void LockCameraToShip()`
+- L226: `public void Ready_StarfallSetup()`
+- L310: `public void PlaceMarker(string name, string kind, Vector3 position)`
+- L318: `public void OnShipLanded()`
+- L360: `public void StartHandoffTween()`
+- L378: `public void FinishHandoff()`
+- L411: `public void DeliverGmStatusMessage()`
+- L418: `public float SmoothStep(float t)`
+- L423: `public void OnGmSpoke(string line)`
+- L430: `public void SetStreamTarget(Node3D target)`
+- L438: `public void OnInteractPressed()`
+- L467: `public void OnKeyTabPressed()`
+- L513: `private List<ITargetable> GetTargetsInRange(float range)`
+- L529: `public void OnMarkerEntered(Node3D body)`
+- L538: `public override void _Process(double delta)`
+- L546: `public void UpdateStarfallSequence(float delta)`
+- L577: `public void UpdateOrbit(float delta)`
+- L606: `public void UpdateStarfallIntro(float delta)`
+- L658: `public void UpdateStarfallHandoff(float delta)`
+- L663: `public void UpdateGameplayCamera(float delta)`
+- L672: `public void OnResumePressed()`
+- L677: `public void OnSavePressed()`
+- L683: `public void OnSettingsPressed()`
+- L688: `public void OnMainMenuPressed()`
+- L693: `public void OnQuitPressed()`
+- L698: `public override void _UnhandledInput(InputEvent @event)`
+- L760: `private void TogglePause()`
+- L769: `private void SetPause(bool paused)`
+- L775: `public void LogCameraState()`
+- L794: `public void OnNewGame()`
+- L814: `private void SpawnInitialChunks()`
+- L864: `private void StartOrbitSequence()`
+- L871: `private void SpawnShip()`
+- L890: `private void LockCameraToShip()`
 
 ## .\scripts\IntroCameraRig.cs
 - L3: `public partial class IntroCameraRig : Camera3D`
@@ -707,6 +780,7 @@
 - L18: `[Export] public bool Enable3DPockets { get; set; } = true;`
 - L19: `[Export] public float ChunkCellSize { get; set; } = 16.0f;`
 - L20: `[Export] public float ChunkGridSize { get; set; } = 16.0f;`
+- L23: `private const int MaxPocketsPerChunk = 8; // Allow multiple pockets/caves per chunk`
 - L27: `public struct ChunkPair`
 - L32: `public MeshInstance3D? PocketMeshInstance;  // Child mesh for pocket/cave sites (local space)`
 - L33: `public CollisionShape3D? PocketColShape;  // Collision shape for pocket mesh`
@@ -715,16 +789,16 @@
 - L36: `public MultiMeshInstance3D? AnomalySpireNode;  // Reference to crystal anomaly spire (for cleanup)`
 - L37: `public ArrayMesh? HoleMesh;  // Mesh for pocket/cave sites`
 - L38: `public Node3D Root;  // Parent node that positions both Mesh and Body together`
-- L62: `public Node3D Target { get; set; }`
-- L69: `public override void _Ready()`
-- L87: `public override void _PhysicsProcess(double delta)`
-- L133: `private void EnsureChunk(Vector2I cell)`
-- L160: `public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)`
-- L295: `private void SpawnPocketMesh(WorldFeatureSite site, ArrayMesh holeMesh)`
-- L315: `private void SpawnCrystalAnomalies(WorldFeatureSite site, ArrayMesh holeMesh)`
-- L339: `private MultiMeshInstance3D? CreateAnomalySpireCluster(List<Vector3> anomalies, Vector3 origin)`
-- L355: `public void RecycleChunk(Vector2I cell)`
-- L438: `private ChunkPair GetOrCreatePair()`
+- L65: `public Node3D Target { get; set; }`
+- L72: `public override void _Ready()`
+- L96: `public override void _PhysicsProcess(double delta)`
+- L152: `private void EnsureChunk(Vector2I cell)`
+- L179: `public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)`
+- L325: `private void SpawnPocketMesh(WorldFeatureSite site, ArrayMesh holeMesh)`
+- L345: `private void SpawnCrystalAnomalies(WorldFeatureSite site, ArrayMesh holeMesh)`
+- L369: `private MultiMeshInstance3D? CreateAnomalySpireCluster(List<Vector3> anomalies, Vector3 origin)`
+- L385: `public void RecycleChunk(Vector2I cell)`
+- L468: `private ChunkPair GetOrCreatePair()`
 
 ## .\systems\SpitefulCartography\StarfieldSkybox.cs
 - L11: `public partial class StarfieldSkybox : MeshInstance3D`

@@ -31,6 +31,19 @@ public partial class SceneManager : Node
 		};
 		AddChild(_overlayLayer);
 		_overlayLayer.AddChild(_overlay);
+		CallDeferred(nameof(RegisterCapabilities));
+	}
+
+	private void RegisterCapabilities()
+	{
+		var bus = Constellation.Instance;
+		if (bus == null) return;
+
+		bus.RegisterHandler<string>(
+			Constellation.TopicSceneCurrent,
+			() => GetTree().CurrentScene?.SceneFilePath ?? string.Empty,
+			"Returns the active scene resource path.",
+			nameof(SceneManager));
 	}
 
 	public void GoTo(string scenePath)

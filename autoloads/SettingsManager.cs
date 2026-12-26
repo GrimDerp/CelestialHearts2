@@ -24,6 +24,30 @@ public partial class SettingsManager : Node
 	{
 		_instance = this;
 		LoadSettings();
+		CallDeferred(nameof(RegisterCapabilities));
+	}
+
+	private void RegisterCapabilities()
+	{
+		var bus = Constellation.Instance;
+		if (bus == null) return;
+
+		bus.RegisterHandler<Godot.Collections.Dictionary>(
+			Constellation.TopicSettingsSnapshot,
+			() => new Godot.Collections.Dictionary
+			{
+				["master_volume"] = MasterVolume,
+				["music_volume"] = MusicVolume,
+				["sfx_volume"] = SfxVolume,
+				["ui_volume"] = UiVolume,
+				["window_mode"] = WindowMode,
+				["mouse_sensitivity"] = MouseSensitivity,
+				["invert_mouse_x"] = InvertMouseX,
+				["invert_mouse_y"] = InvertMouseY,
+				["camera_offset_x"] = CameraOffsetX
+			},
+			"Returns a snapshot of current user settings.",
+			nameof(SettingsManager));
 	}
 
 	public void SaveSettings()

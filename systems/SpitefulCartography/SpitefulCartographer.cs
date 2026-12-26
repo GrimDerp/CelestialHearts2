@@ -20,7 +20,7 @@ public partial class SpitefulCartographer : Node3D
 	[Export] public float ChunkGridSize { get; set; } = 16.0f;
 
     // Pocket guardrails: cap to nearest 3x3 chunks, 1 site per chunk, max 48^3 voxels
-    private const int MaxPocketsPerChunk = 1;
+    private const int MaxPocketsPerChunk = 8; // Allow multiple pockets/caves per chunk
     private const float MinPocketRadius = 4f;
     private const float MaxPocketRadius = 36f;
 
@@ -154,22 +154,17 @@ public partial class SpitefulCartographer : Node3D
         if (_activeChunks.ContainsKey(cell))
             return;
 
-        // Per-cell seed keeps each chunk deterministic, modulated by Tracery/AetherWeave/GM state.
-        string gmLine = WorldBlackboard.Instance != null ? WorldBlackboard.Instance.GetFlag("gm.last_line", "") : "";
-        string weaveTag = ZoneManager.AetherWeave != null ? ZoneManager.AetherWeave.GetHashCode().ToString() : "0";
-        int cellSeed = TracerySeedRegistry.Derive(_terrainBaseSeed, $"cell:{cell.X}:{cell.Y}:gm:{gmLine.GetHashCode()}:aw:{weaveTag}");
-        
-        var zone = ZoneManager.Instance.CurrentZone;
-        // Filter sites by chunk bounds instead of passing all zone sites
-        var chunkBounds = new Rect2(
-            cell.X * ChunkGridSize * ChunkCellSize,
-            cell.Y * ChunkGridSize * ChunkCellSize,
-            ChunkGridSize * ChunkCellSize,
-            ChunkGridSize * ChunkCellSize
-        );
+        // WHAT: Use chunk world-space origin and the shared _terrainBaseSeed when forging chunks.
+        // WHY: Passing raw cell indices (cell.X, cell.Y) sampled noise 256x too close, and using a
+        //      different seed per cell produced discontinuities (cliffs/tears) along every chunk border.
+        // HOW: Multiply cell coordinates by chunkWorldSize and pass _terrainBaseSeed so adjacent
+        //      chunks evaluate one continuous heightfield.
+        float chunkWorldSize = ChunkGridSize * ChunkCellSize;
+        var worldOffset = new Vector2(cell.X * chunkWorldSize, cell.Y * chunkWorldSize);
+        var chunkBounds = new Rect2(worldOffset.X, worldOffset.Y, chunkWorldSize, chunkWorldSize);
         var activeSites = Manifest.GetSitesInBounds(chunkBounds).ToList();
-        
-        var data = LithoForgeBasalt.Forge(cellSeed, new Vector2(cell.X, cell.Y), (int)ChunkGridSize, ChunkCellSize, activeSites: activeSites);
+
+        var data = LithoForgeBasalt.Forge(_terrainBaseSeed, worldOffset, (int)ChunkGridSize, ChunkCellSize, activeSites: activeSites);
         SpawnChunk(cell, data);
     }
 
@@ -186,24 +181,12 @@ public partial class SpitefulCartographer : Node3D
         ChunkPair pair = GetOrCreatePair();
         pair.Mesh.Visible = true; // Ensure recycled mesh is visible
 
-        // Use SubterraneanPocketForge.BuildPocketMesh for cave/dungeon meshes
-        ArrayMesh? pocketMesh = null;
         var _zone = ZoneManager.Instance.CurrentZone;
-        if (_zone != null && data.EntranceHoleMesh != null)
-        {
-            pocketMesh = data.EntranceHoleMesh;
-        }
-
-        if (pocketMesh != null)
-        {
-            pair.Mesh.Mesh = pocketMesh;
-            // Apply biome color to the pocket mesh
-            PainterAdeptRydia.ApplyBiomeColor(pair.Mesh, _zoneSeed);
-        }
-        else
-        {
-            pair.Mesh.Mesh = data.Mesh;
-        }
+        // WHAT: Always assign the main terrain mesh (data.Mesh) to the chunk's MeshInstance3D.
+        // WHY: Previously, if data.EntranceHoleMesh was non-null it replaced data.Mesh completely,
+        //      discarding all surrounding terrain geometry and rendering only the hole quads.
+        // HOW: Bind data.Mesh directly and apply the biome shader material.
+        pair.Mesh.Mesh = data.Mesh;
         pair.Mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(_zoneSeed);
         
         // Position the Root node (which holds both Mesh and Body)
@@ -211,16 +194,24 @@ public partial class SpitefulCartographer : Node3D
         pair.Root.Position = new Vector3(cell.X * chunkWorldSize, 0, cell.Y * chunkWorldSize);
         
         pair.Shape.Shape = data.CollisionShape;
-        // Forge pre-scales map heights by 1/cellSize; scale both body and mesh to match.
-        pair.Body.Scale = new Vector3(ChunkCellSize, ChunkCellSize, ChunkCellSize);
-        pair.Mesh.Scale = new Vector3(ChunkCellSize, ChunkCellSize, ChunkCellSize);
+        // WHAT: Keep mesh and collision body at unit scale (1, 1, 1).
+        // WHY: LithoForgeBasalt.Forge already outputs vertices and heights in world units
+        //      (localX = x * stepSize, localZ = z * stepSize, height = Fbm2D * 18).
+        //      Scaling by ChunkCellSize (16x) blew every chunk up 16x on X/Y/Z, causing massive
+        //      overlapping geometry and towering cliffs.
+        // HOW: Set both Body.Scale and Mesh.Scale to Vector3.One so visuals and physics match 1:1.
+        pair.Body.Scale = Vector3.One;
+        pair.Mesh.Scale = Vector3.One;
 
         GD.Print($"[SpitefulCartographer] Chunk {cell.X},{cell.Y} scaled: mesh={pair.Mesh.Scale}, body={pair.Body.Scale}");
 
         PainterAdeptRydia.ApplyBiomeColor(pair.Mesh, _zoneSeed);
 
-        // Chebyshev near-chunk gate for pocket spawning (spawn at most 2 chunks per tick)
-        int chebyshevDist = Mathf.Max(Mathf.Abs(cell.X - _lastCenterCell.X), Mathf.Abs(cell.Y - _lastCenterCell.X));
+        // WHAT: Compare cell.Y against _lastCenterCell.Y (not _lastCenterCell.X).
+        // WHY: Comparing Y to X gated pocket spawning along the wrong row whenever the player moved
+        //      off the diagonal (X != Z).
+        // HOW: Use _lastCenterCell.Y for the second axis of the Chebyshev distance check.
+        int chebyshevDist = Mathf.Max(Mathf.Abs(cell.X - _lastCenterCell.X), Mathf.Abs(cell.Y - _lastCenterCell.Y));
         
         if (chebyshevDist <= 1 && Manifest != null && _zone != null)
         {
@@ -248,7 +239,7 @@ public partial class SpitefulCartographer : Node3D
                 if (cellMinX <= siteMaxX && cellMaxX >= siteMinX &&
                     cellMinZ <= siteMaxZ && cellMaxZ >= siteMinZ)
                 {
-                    // Enforce "1 site per chunk" rule: stop after first pocket
+                    // Allow up to MaxPocketsPerChunk pockets per chunk
                     if (pocketsSpawnedThisChunk >= MaxPocketsPerChunk) break;
 
                     // Clamp radius to reasonable bounds
@@ -269,9 +260,12 @@ public partial class SpitefulCartographer : Node3D
                             pair.PocketMeshInstance = new MeshInstance3D();
                             pair.PocketMeshInstance.Mesh = committedMesh;
                             pair.PocketMeshInstance.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(_zoneSeed);
-                            // Align pocket mesh in local space (relative to Root) - subtract chunk world origin
+                            // WHAT: Subtract chunkWorldOrigin.Z (not .Y, which is always 0) on the Z axis.
+                            // WHY: Using -chunkWorldOrigin.Y left pocket meshes misaligned in Z for any
+                            //      chunk where cell.Y != 0.
+                            // HOW: Negate X and Z of chunkWorldOrigin to convert world coords to Root-local space.
                             Vector3 chunkWorldOrigin = new Vector3(cellMinX, 0f, cellMinZ);
-                            pair.PocketMeshInstance.Position = new Vector3(-chunkWorldOrigin.X, 0f, -chunkWorldOrigin.Y);
+                            pair.PocketMeshInstance.Position = new Vector3(-chunkWorldOrigin.X, 0f, -chunkWorldOrigin.Z);
                             pair.PocketMeshInstance.Name = $"Pocket_{site.SiteId}";
                             
                             // Apply collision shape
@@ -284,6 +278,9 @@ public partial class SpitefulCartographer : Node3D
                                 pair.PocketColShape.Transform = Transform3D.Identity;
                             }
 
+                            // Log pocket mesh dimensions for debugging
+                            GD.Print($"[Pocket] {site.SiteId}: vertices={meshData.Vertices.Length}, anomalies={meshData.CrystalAnomalies.Count}");
+                            
                             pair.Root.AddChild(pair.PocketMeshInstance);
                             _spawnedPocketSites.Add(site.SiteId);
                             pocketsSpawnedThisChunk++;
@@ -296,7 +293,12 @@ public partial class SpitefulCartographer : Node3D
                             var spireCluster = AetherCrystalSpawner.CreateAnomalySpireCluster(meshData.CrystalAnomalies, _terrainBaseSeed, accentColor);
                             if (spireCluster != null)
                             {
-                                spireCluster.Position = site.WorldOrigin;
+                                // Convert world origin to local chunk space
+                                Vector3 chunkWorldOrigin = new Vector3(cellMinX, 0f, cellMinZ);
+                                spireCluster.Position = site.WorldOrigin - chunkWorldOrigin;
+                                
+                                GD.Print($"[Crystals] {site.SiteId}: world={site.WorldOrigin}, local={spireCluster.Position}, anomalies={meshData.CrystalAnomalies.Count}");
+                                
                                 spireCluster.Name = $"Crystals_{site.SiteId}";
                                 pair.CrystalMultiMesh = spireCluster;
                                 AddChild(spireCluster);

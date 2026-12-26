@@ -58,6 +58,32 @@ public partial class ZoneManager : Node3D
 		// Define the starting planet zone
 		CurrentZone = GetStartingPlanetZone();
 		_allZones.Add(CurrentZone);
+
+		RegisterCapabilities();
+	}
+
+	private void RegisterCapabilities()
+	{
+		var bus = Constellation.Instance;
+		if (bus == null) return;
+
+		bus.RegisterHandler<Zone>(
+			Constellation.TopicZoneCurrent,
+			() => CurrentZone,
+			"Returns the currently active Zone.",
+			nameof(ZoneManager));
+
+		bus.RegisterHandler<string, Zone>(
+			Constellation.TopicZoneFind,
+			id => _allZones.FirstOrDefault(z => z.Id == id),
+			"Finds a realized Zone by id.",
+			nameof(ZoneManager));
+
+		bus.RegisterHandler<IReadOnlyList<Zone>>(
+			Constellation.TopicZoneList,
+			() => _allZones,
+			"Returns all realized Zones.",
+			nameof(ZoneManager));
 	}
 
 	/// <summary>Updates player position and recalculates active zone overlaps.</summary>

@@ -51,7 +51,7 @@ All generators feed off **Tracery** — the home-brewed branching-storyline simu
 | Bus | Pattern | Status |
 |-----|---------|--------|
 | `StarLight` | Fire-and-forget event bus. Typed channels via C# delegates (`Subscribe<T>` / `Publish<T>`), no Godot signal marshaling. Predefined topics: `scene.changed`, `game.state`, `save.loaded`, `save.saved`, `music.changed`, `entity.spawned`, `entity.despawned`, `zone.generated`, `zone.landed`. | **Implemented** (autoload) |
-| `Constellation` | Request-response command bus ("ask a system, wait for an answer"). Capability registry + timeouts. | Stub — M2 implementation |
+| `Constellation` | Request-response command bus ("ask a system, wait for an answer"). Typed sync/async handlers with timeouts, Variant/GDScript interop, and capability registry. Wired to `ZoneManager` (`zone.*`), `WorldBlackboard` (`flag.*`), `CharacterSheetManager` (`sheet.*`), `SaveManager` (`save.exists`), `SettingsManager` (`settings.snapshot`), `SceneManager` (`scene.current`). | **Implemented** (autoload) |
 | `PigeonPost` | In-game story mechanic that reuses the StarLight/Constellation pub/sub patterns at the narrative layer (in-world mail/communication). | Planned — rides on the two buses above |
 
 ### Generators & Managers
@@ -249,4 +249,74 @@ Zones are a type of entity so that NarrativeTags, CreativeSeed descriptors, and 
 
 ---
 
-*Last updated: 2026-12-14 — pocket forge integration added (§13), performance audit added (§14).*
+## 15. Build & Terrain Geometry Fixes (2026-12-25)
+
+### Compile Fixes (`heliotrope_enterprise`)
+Cleared blocking `dotnet build` errors so the project builds green (`0 Error(s)`):
+- **`ActionRequest.cs`** — Removed duplicated header and tail left by a bad edit (was causing `CS1022`).
+- **`ContentEngine.cs`** — Added `using HeliotropeEnterprise.Resonance;` so `ResonanceKernel` resolves (`CS0246`).
+- **`EnterpriseOrchestrator.cs`** — Qualified `HeliotropeEnterprise.ContentEngine.ContentEngine` (`CS0118`), passed `null` for `WorldState` into `ResonanceKernel` (`CS7036`), dropped invalid `await` on `void RegisterSystem` (`CS4008`), and added the missing empty `MutationPayload` dictionary argument to `ActionRequest` (`CS1503`).
+- **`Journal.cs`** — Added `using System;` and `using System.Threading.Tasks;` (`CS0246`).
+- **`Program.cs`** — Added `using HeliotropeEnterprise.Resonance;` (`CS0246`).
+
+### Terrain Geometry Fixes (`SpitefulCartography` & `Game`)
+Five root causes behind broken/overlapping/torn terrain geometry (all commented inline with `WHAT / WHY / HOW`):
+
+| File | Change | Why |
+|------|--------|-----|
+| `SpitefulCartographer.cs` (`SpawnChunk`) | Set `pair.Body.Scale` and `pair.Mesh.Scale` to `Vector3.One` | `LithoForgeBasalt.Forge` already outputs vertices and heights in world units. Scaling by `ChunkCellSize` (16×) blew every chunk up 16× on X/Y/Z, creating overlapping chunks and towering cliffs. |
+| `SpitefulCartographer.cs` (`EnsureChunk`), `Game.cs` (`SpawnInitialChunks`) | Pass world-space offset (`cell * chunkWorldSize`) and shared `_terrainBaseSeed` | `EnsureChunk` passed raw cell indices `(cell.X, cell.Y)` instead of world coords, and both paths derived a unique seed per cell — sampling discontinuous noise fields and creating vertical cliff seams along chunk borders. |
+| `SpitefulCartographer.cs` (`SpawnChunk`) | Always assign `pair.Mesh.Mesh = data.Mesh` | Previously replaced `data.Mesh` with `data.EntranceHoleMesh` whenever a cave entrance existed, discarding all surrounding terrain geometry. |
+| `SpitefulCartographer.cs` (`SpawnChunk`) | Change pocket Z offset from `-chunkWorldOrigin.Y` to `-chunkWorldOrigin.Z` | `chunkWorldOrigin.Y` is always `0f`, misaligning pocket meshes in Z on any chunk with `cell.Y != 0`. |
+| `SpitefulCartographer.cs` (`SpawnChunk`) | Compare `cell.Y` to `_lastCenterCell.Y` in Chebyshev gate | Previously compared `cell.Y` to `_lastCenterCell.X`, gating pocket spawns on the wrong row whenever `X != Z`. |
+
+---
+
+## 16. Constellation Bus Implementation & Warnings Gist (2026-12-25)
+
+### Constellation Bus (`autoloads/Constellation.cs`)
+Implemented and wired across all core autoloads; `dotnet build` green (`0 Error(s)`):
+- **Sync routing:** `RegisterHandler` / `UnregisterHandler` / `TryRequest` / `Request` (with fallback).
+- **Async routing + timeouts:** `RegisterAsyncHandler` / `RequestAsync` returning `ConstellationResult<T>` (`Ok`, `Value`, `TimedOut`, `Error`); transparent fallback to sync handlers.
+- **GDScript / `Variant` interop:** `RegisterVariantHandler` / `RequestVariant`.
+- **Capability registry:** `ConstellationCapability` records via `HasCapability`, `GetCapability`, `ListCapabilities`.
+- **Wired topics:**
+  - `ZoneManager` (`_Ready`): `zone.current`, `zone.find`, `zone.list`
+  - `WorldBlackboard` (`_Ready`): `flag.get`, `flag.has`, `flag.set`, `flag.context`
+  - `CharacterSheetManager` (`_Ready`): `sheet.stat`, `sheet.tags`, `sheet.abilities`
+  - `SaveManager` (`CallDeferred`): `save.exists`
+  - `SettingsManager` (`CallDeferred`): `settings.snapshot`
+  - `SceneManager` (`CallDeferred`): `scene.current`
+
+> `CallDeferred` is used for `SaveManager`, `SettingsManager`, and `SceneManager` because they precede `Constellation` in `project.godot`'s autoload order.
+
+### Build Warnings Gist (282 total, 0 errors — all non-blocking)
+Mostly analyzer/style noise rather than logic bugs:
+- **`CA1051` (~118)** — Visible instance fields (common in Godot `[Export]` scripts/structs).
+- **`CS8632` (~54)** — Nullable `?` annotations used outside a `#nullable enable` context.
+- **`CA1805` (~22)** — Redundant default field initializers (`= false`, `= 0`).
+- **`CA1822` (~20)** — Methods that don't access instance data and could be `static`.
+- **`CA1050` (~19)** — Types declared outside a namespace (autoloads/scripts at global scope).
+- **`CA1861` (~16)** — Inline constant array args that could be `static readonly`.
+- **Long tail (~33):** `CA1305` (7), `CA1852`/`CA1000`/`CA1869`/`CS4014` (3 each), plus a handful of minor naming/async/culture hints (`CS1998`, `CA1859`, `CA1720`, `CS0067`, etc.).
+
+---
+
+## 17. Buster / `PlayerShoot` System MVP (2026-12-25)
+
+Reusable MegaMan-style shooting foundation designed for the upcoming mining system MVP; `dotnet build` green (`0 Error(s)`):
+- **`systems/Combat/BusterShot.cs`**
+  - `ShotKind`: `Buster`, `ChargedBuster`, `MiningBeam`, `Custom`.
+  - `ShotConfig`: data-driven speed, damage, `MiningPower`, lifetime, cooldown, radius, color, `MaxActiveShots`, `Pierce`. Preset: `ShotConfig.BasicBuster` (yellow-gold orb, 28u/s, 0.16s cooldown, 3-shot active cap, 1.5s lifetime).
+  - `IBusterTarget` (`OnBusterHit(BusterHitContext hit)`) — hook for ore veins, crystals, destructibles, and enemies.
+  - `BusterProjectile` (`Area3D`) — glowing unshaded/emissive sphere; calls `IBusterTarget.OnBusterHit`, publishes `StarLight.TopicShotHit`, respects `Pierce`, tracks active shot count.
+- **`systems/Combat/BusterEmitter.cs`** — shared component attached to player bodies; handles cooldown, active shot cap, muzzle offset, camera/facing aim resolution, `SetConfig(...)`, `TryShoot(configOverride, directionOverride)`, and publishes `StarLight.TopicShotFired`.
+- **StarLight topics added:** `combat.shot.fired` (`TopicShotFired`), `combat.shot.hit` (`TopicShotHit`).
+- **Controller wiring:** `PlayerAvatar.cs` and `MmoPlayerController.cs` both attach `BusterEmitter`, expose `Buster`, `ShotFired`, and `PlayerShoot(directionOverride, configOverride)`, and trigger on `shoot` (respecting `InputLocked` on `PlayerAvatar`).
+- **Input map (`project.godot`):** `shoot` bound to `F` and `J` (avoids mouse camera steering conflicts).
+
+**Next hook (Mining MVP):** implement `IBusterTarget` on ore/crystal nodes or subscribe to `StarLight.TopicShotHit` and consume `hit.Config.MiningPower` / `hit.Point`.
+
+---
+
+*Last updated: 2026-12-25 — Buster / PlayerShoot MVP documented (§17).*

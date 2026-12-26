@@ -11,6 +11,19 @@ public partial class SaveManager : Node
 	public override void _Ready()
 	{
 		_instance = this;
+		CallDeferred(nameof(RegisterCapabilities));
+	}
+
+	private void RegisterCapabilities()
+	{
+		var bus = Constellation.Instance;
+		if (bus == null) return;
+
+		bus.RegisterHandler<bool>(
+			Constellation.TopicSaveExists,
+			HasSave,
+			"Returns whether a save file exists.",
+			nameof(SaveManager));
 	}
 
 	public bool HasSave()

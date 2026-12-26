@@ -401,7 +401,7 @@ public partial class Game : Node3D
 
 		if (_statusLabel != null)
 		{
-			_statusLabel.Text = "[LMB/RMB drag: look / WASD move / Space jump / E interact]";
+			_statusLabel.Text = "[LMB shoot / F alt-fire / G grenade / RMB drag: look+move / WASD / Space / E]";
 		}
 
 		GD.Print("[Handoff] Cinematic.Current=false, Gameplay.Current=true");
@@ -732,10 +732,10 @@ public partial class Game : Node3D
 
 		}
 
-		// Look modes are hold-driven: left/middle = look only, right = look + move.
+		// Look modes are hold-driven: middle = look only, right = look + move. LMB fires buster.
 		if (@event is InputEventMouseButton mb)
 		{
-			if (mb.ButtonIndex == MouseButton.Middle || mb.ButtonIndex == MouseButton.Left)
+			if (mb.ButtonIndex == MouseButton.Middle)
 				_lookOnly = mb.Pressed;
 			else if (mb.ButtonIndex == MouseButton.Right)
 				_lookMove = mb.Pressed;
@@ -844,13 +844,16 @@ public partial class Game : Node3D
 		string gmLine = WorldBlackboard.Instance != null ? WorldBlackboard.Instance.GetFlag("gm_last_line", "") : "";
 		string weaveTag = ZoneManager.AetherWeave != null ? ZoneManager.AetherWeave.GetHashCode().ToString() : "0";
 
-		// Forge and spawn each chunk with Tracery + AetherWeave + GM-modulated seed
+		// WHAT: Forge initial chunks using the shared _terrainBaseSeed instead of a per-cell seed.
+		// WHY: Deriving a unique seed per cell caused each chunk to sample a completely different
+		//      noise field, producing vertical cliff seams/tears between neighboring chunks.
+		// HOW: Pass _cartographer._terrainBaseSeed with each chunk's worldOffset so all 9 chunks
+		//      form one continuous heightfield.
 		float chunkWorldSize = _cartographer.ChunkGridSize * _cartographer.ChunkCellSize;
 		foreach (var cell in initialCells)
 		{
-			int cellSeed = TracerySeedRegistry.Derive(_cartographer._terrainBaseSeed, $"cell:{cell.X}:{cell.Y}:gm:{gmLine.GetHashCode()}:aw:{weaveTag}");
 			Vector2 worldOffset = new Vector2(cell.X * chunkWorldSize, cell.Y * chunkWorldSize);
-			var data = LithoForgeBasalt.Forge(cellSeed, worldOffset, (int)_cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f);
+			var data = LithoForgeBasalt.Forge(_cartographer._terrainBaseSeed, worldOffset, (int)_cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f);
 			_cartographer.SpawnChunk(cell, data);
 		}
 

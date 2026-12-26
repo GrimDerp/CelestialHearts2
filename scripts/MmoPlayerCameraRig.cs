@@ -118,21 +118,18 @@ public partial class MmoPlayerCameraRig : SpringArm3D
 
         if (@event is InputEventMouseButton mb)
         {
-            if (mb.ButtonIndex == MouseButton.Left)
-                _leftMouseHeld = mb.Pressed;
-            else if (mb.ButtonIndex == MouseButton.Right)
+            if (mb.ButtonIndex == MouseButton.Right)
                 _rightMouseHeld = mb.Pressed;
             else if (mb.ButtonIndex == MouseButton.WheelUp && mb.Pressed)
                 _targetZoom = Mathf.Clamp(_targetZoom - ZoomStep, MinZoom, MaxZoom);
             else if (mb.ButtonIndex == MouseButton.WheelDown && mb.Pressed)
                 _targetZoom = Mathf.Clamp(_targetZoom + ZoomStep, MinZoom, MaxZoom);
 
-            // Capture and hide cursor while dragging either mouse button (classic WoW/FFXIV)
-            bool anyMouseOrbit = _leftMouseHeld || _rightMouseHeld;
-            Input.MouseMode = anyMouseOrbit ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
+            // Capture and hide cursor while dragging RMB (LMB is reserved for shooting)
+            Input.MouseMode = _rightMouseHeld ? Input.MouseModeEnum.Captured : Input.MouseModeEnum.Visible;
         }
 
-        if (@event is InputEventMouseMotion motion && (_leftMouseHeld || _rightMouseHeld))
+        if (@event is InputEventMouseMotion motion && _rightMouseHeld)
         {
             // Only process look when avatar is visible (not locked during intro or with sheet open).
             if (InputLocked == false)
