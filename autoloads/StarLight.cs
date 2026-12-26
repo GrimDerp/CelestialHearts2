@@ -18,6 +18,7 @@ public partial class StarLight : Node
 	public const string TopicMusicChanged = "music.changed";
 	public const string TopicEntitySpawned = "entity.spawned";
 	public const string TopicEntityDespawned = "entity.despawned";
+	public const string TopicEntityEvolved = "entity.evolved";
 	public const string TopicShotFired = "combat.shot.fired";
 	public const string TopicShotHit = "combat.shot.hit";
 

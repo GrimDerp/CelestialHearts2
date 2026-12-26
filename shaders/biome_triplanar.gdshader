@@ -19,6 +19,11 @@ uniform float emissive_boost = 0.18;// Base glow; bump up for Aether/Ignis zones
 uniform bool accent_glows = false;  // Makes row-2 accents pop like runes/lava
 uniform vec2 seed_offset = vec2(0.0);
 
+// Optional StarShipAI dual-evolution sync uniforms (defaults leave terrain unchanged)
+uniform float evolution_t : hint_range(0.0, 2.0) = 0.0;
+uniform vec4 flux_accent : source_color = vec4(0.31, 0.82, 0.91, 1.0);
+uniform float rim_emission_strength : hint_range(0.0, 3.0) = 1.25;
+
 const float TEXELS_PER_METER = 32.0;
 
 varying vec3 wp;
@@ -154,6 +159,14 @@ void fragment() {
 		glow = max(glow * 3.5, 0.85);
 	}
 	EMISSION = albedo * glow;
+
+	// Evolution rim-emission pulse synced with StarShipEvolutionDriver (e.g., VoidFlux vs LunarFlux)
+	if (evolution_t > 0.001) {
+		float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
+		float evo_factor = clamp(evolution_t * 0.5, 0.0, 1.0);
+		float pulse = 0.75 + 0.25 * sin(TIME * (2.0 + evolution_t * 1.5));
+		EMISSION += flux_accent.rgb * fresnel * evo_factor * rim_emission_strength * pulse;
+	}
 
 	// Debug: fallback emissive floor if no directional light (terrain won't render in dark)
 	ALBEDO += albedo * 0.25;

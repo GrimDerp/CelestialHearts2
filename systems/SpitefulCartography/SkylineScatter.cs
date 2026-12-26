@@ -160,12 +160,14 @@ public partial class SkylineScatter : Node3D
         float worldZ = (cell.Y + 0.5f) * ScatterCellSize + rng.RandfRange(-halfCell + depth * 0.5f, halfCell - depth * 0.5f);
         float groundY = SampleTerrainHeight?.Invoke(worldX, worldZ) ?? 4.0f;
 
+		slot.Box.Scale = new Vector3(width, height, depth);
 		slot.Box.Position = new Vector3(worldX, groundY + height * 0.5f - sink, worldZ);
-        slot.Box.Rotation = new Vector3(0f, rng.RandfRange(0f, Mathf.Tau), 0f);
-        slot.Beacon.Position = new Vector3(0f, height * 0.5f + 1f, 0f);
+		slot.Box.Rotation = new Vector3(0f, rng.RandfRange(0f, Mathf.Tau), 0f);
+		// Beacon is a child of the scaled Box, so local Y=0.5 is the top face.
+		slot.Beacon.Position = new Vector3(0f, 0.5f + (1f / Mathf.Max(height, 0.1f)), 0f);
 
-        slot.Box.Visible = true;
-        _active[cell] = slot;
+		slot.Box.Visible = true;
+		_active[cell] = slot;
     }
 
     private void ReleaseScatter(Vector2I cell)

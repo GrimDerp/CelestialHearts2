@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using CelestialHearts2.Systems.SpitefulCartography;
 
 namespace CelestialHearts.Combat
 {
@@ -121,6 +122,41 @@ namespace CelestialHearts.Combat
             RoomId = roomId;
             PersistentSpawnKey = persistentSpawnKey;
             _spawnOrigin = GlobalPosition;
+        }
+
+        /// <summary>
+        /// Applies dual-evolution visuals synced with the PainterAdeptRydia biome shader.
+        /// Maps dangerTier (0..2+) to evolution_t (0.0..2.0) and sets flux_accent rim emission.
+        /// </summary>
+        public void ApplyEvolutionVisuals(
+            ZoneVisualContext zoneCtx,
+            int dangerTier,
+            MeshInstance3D? bodyMesh = null,
+            string fluxTag = "VoidFlux",
+            ShaderMaterial? sharedMaterial = null)
+        {
+            MeshInstance3D? mesh = bodyMesh ?? FindFirstMesh(this);
+            if (mesh == null) return;
+
+            ShaderMaterial mat = sharedMaterial
+                ?? (ShaderMaterial)PainterAdeptRydia.CreateBiomeMaterial(zoneCtx).Duplicate();
+
+            float evolutionT = Mathf.Clamp((float)dangerTier, 0.0f, 2.0f);
+            mat.SetShaderParameter("evolution_t", evolutionT);
+            mat.SetShaderParameter("flux_accent", StarShipEvolutionDriver.ResolveFluxAccent(fluxTag));
+
+            mesh.MaterialOverride = mat;
+        }
+
+        private static MeshInstance3D? FindFirstMesh(Node root)
+        {
+            foreach (Node child in root.GetChildren())
+            {
+                if (child is MeshInstance3D mi) return mi;
+                MeshInstance3D? nested = FindFirstMesh(child);
+                if (nested != null) return nested;
+            }
+            return null;
         }
 
         /// <summary>

@@ -155,6 +155,11 @@ public partial class Game : Node3D
 		_pausePanel = GetNode<PanelContainer>("PauseLayer/VBox/PausePanel");
 		_pausePanel.Visible = false;
 		_pauseLayer.ProcessMode = Node.ProcessModeEnum.Always;
+		_pauseLayer.AddChild(new PauseInputRelay
+		{
+			Name = "PauseInputRelay",
+			EscapeWhenPaused = OnResumePressed
+		});
 		TerminalUi.ApplyTheme(_pausePanel);
 
 		Button resumeButton = GetNode<Button>("PauseLayer/VBox/PausePanel/VBox/ResumeButton");
@@ -682,11 +687,13 @@ public partial class Game : Node3D
 
 	public void OnSettingsPressed()
 	{
+		SetPause(false);
 		SceneManager.Instance.GoTo(SceneManager.SettingsMenuPath);
 	}
 
 	public void OnMainMenuPressed()
 	{
+		SetPause(false);
 		SceneManager.Instance.GoTo(SceneManager.MainMenuPath);
 	}
 
@@ -761,7 +768,6 @@ public partial class Game : Node3D
 	{
 		bool paused = !_pausePanel.Visible;
 		SetPause(paused);
-		_pausePanel.Visible = paused;
 		if (paused)
 			GetNode<Button>("PauseLayer/VBox/PausePanel/VBox/ResumeButton").GrabFocus();
 	}
@@ -769,6 +775,17 @@ public partial class Game : Node3D
 	private void SetPause(bool paused)
 	{
 		GetTree().Paused = paused;
+		if (_pausePanel != null)
+			_pausePanel.Visible = paused;
+
+		if (paused)
+		{
+			_lookOnly = false;
+			_lookMove = false;
+			if (_avatar != null)
+				_avatar.MouseWish = Vector3.Zero;
+			Input.MouseMode = Input.MouseModeEnum.Visible;
+		}
 	}
 
 	// Log camera state for MCP inspection
@@ -814,9 +831,10 @@ public partial class Game : Node3D
 	private void SpawnInitialChunks()
 	{
 		if (_cartographer == null || _scatter == null) return;
-		{
-			_cartographer.Target = _avatar; // Or _ship during re-entry, then swapped to _avatar at line 425!
-		}
+
+		_cartographer.Target = _avatar;
+		_scatter.Target = _avatar;
+		_scatter.SampleTerrainHeight = GetTerrainHeightAt;
 
 		GD.Print("[Game] Spawning initial terrain chunks");
 

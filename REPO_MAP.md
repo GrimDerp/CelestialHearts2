@@ -10,46 +10,74 @@
 - L48: `private void EnsureBuses()`
 
 ## .\autoloads\Constellation.cs
-- L9: `public partial class Constellation : Node`
-- L17: `public override void _Ready()`
+- L10: `public readonly struct ConstellationResult<T>`
+- L12: `public bool Ok { get; }`
+- L13: `public T Value { get; }`
+- L14: `public bool TimedOut { get; }`
+- L15: `public string Error { get; }`
+- L17: `private ConstellationResult(bool ok, T value, bool timedOut, string error)`
+- L26: `public static ConstellationResult<T> Timeout(string topic, int timeoutMs) =>`
+- L34: `public sealed record ConstellationCapability(`
+- L50: `public partial class Constellation : Node`
+- L76: `public static Constellation Instance =>`
+- L79: `public override void _Ready()`
+- L84: `public override void _ExitTree()`
+- L100: `public void RegisterHandler<TRequest, TResponse>(`
+- L115: `public void RegisterHandler<TResponse>(`
+- L127: `public void RegisterAsyncHandler<TRequest, TResponse>(`
+- L147: `public void RegisterAsyncHandler<TResponse>(`
+- L159: `public void RegisterVariantHandler(`
+- L173: `public bool UnregisterHandler(string topic)`
+- L189: `public bool TryRequest<TRequest, TResponse>(string topic, TRequest request, out TResponse response)`
+- L224: `public bool TryRequest<TResponse>(string topic, out TResponse response) =>`
+- L227: `public TResponse Request<TRequest, TResponse>(string topic, TRequest request, TResponse fallback = default) =>`
+- L230: `public TResponse Request<TResponse>(string topic, TResponse fallback = default) =>`
+- L237: `public async Task<ConstellationResult<TResponse>> RequestAsync<TRequest, TResponse>(`
+- L288: `public Task<ConstellationResult<TResponse>> RequestAsync<TResponse>(`
+- L298: `public Variant RequestVariant(string topic, Variant request = default)`
+- L329: `public ConstellationCapability GetCapability(string topic) =>`
 
 ## .\autoloads\SaveManager.cs
 - L3: `public partial class SaveManager : Node`
 - L11: `public override void _Ready()`
-- L16: `public bool HasSave()`
-- L21: `public void NewGame()`
-- L44: `public void SaveProgress(float playtimeSeconds)`
-- L52: `private Godot.Collections.Dictionary LoadRaw()`
-- L74: `private void WriteSave(Godot.Collections.Dictionary save)`
+- L17: `private void RegisterCapabilities()`
+- L29: `public bool HasSave()`
+- L34: `public void NewGame()`
+- L57: `public void SaveProgress(float playtimeSeconds)`
+- L65: `private Godot.Collections.Dictionary LoadRaw()`
+- L87: `private void WriteSave(Godot.Collections.Dictionary save)`
 
 ## .\autoloads\SceneManager.cs
 - L5: `public partial class SceneManager : Node`
 - L20: `public override void _Ready()`
-- L36: `public void GoTo(string scenePath)`
-- L41: `public void GoTo(string scenePath, float fadeSeconds)`
-- L61: `public void GoBack()`
-- L71: `private void FadeOut(float seconds, System.Action onDone)`
-- L79: `private void FadeIn(float seconds)`
+- L37: `private void RegisterCapabilities()`
+- L49: `public void GoTo(string scenePath)`
+- L54: `public void GoTo(string scenePath, float fadeSeconds)`
+- L74: `public void GoBack()`
+- L84: `private void FadeOut(float seconds, System.Action onDone)`
+- L92: `private void FadeIn(float seconds)`
 
 ## .\autoloads\SettingsManager.cs
 - L3: `public partial class SettingsManager : Node`
 - L23: `public override void _Ready()`
-- L29: `public void SaveSettings()`
-- L54: `private void LoadSettings()`
+- L30: `private void RegisterCapabilities()`
+- L53: `public void SaveSettings()`
+- L78: `private void LoadSettings()`
 
 ## .\autoloads\StarLight.cs
 - L12: `public partial class StarLight : Node`
-- L27: `public override void _Ready()`
-- L32: `public void Subscribe<T>(string topic, Action<T> handler)`
-- L43: `public void Unsubscribe<T>(string topic, Action<T> handler)`
-- L49: `public void Publish<T>(string topic, T payload)`
+- L30: `public override void _Ready()`
+- L35: `public void Subscribe<T>(string topic, Action<T> handler)`
+- L46: `public void Unsubscribe<T>(string topic, Action<T> handler)`
+- L52: `public void Publish<T>(string topic, T payload)`
 
 ## .\autoloads\WorldBlackboard.cs
 - L12: `public partial class WorldBlackboard : Node`
 - L16: `public static WorldBlackboard Instance =>`
 - L22: `public override void _Ready()`
-- L27: `public void SetFlag(string key, string value)`
-- L34: `public string GetFlag(string key, string fallback = "") =>`
+- L28: `private void RegisterCapabilities()`
+- L58: `public void SetFlag(string key, string value)`
+- L65: `public string GetFlag(string key, string fallback = "") =>`
 
 ## .\autoloads\ZoneManager.cs
 - L15: `public partial class ZoneManager : Node3D`
@@ -59,34 +87,36 @@
 - L35: `[Export] public NodePath DungeonRoomManagerPath { get; set; } = "/root/Main/DungeonRoomManager";`
 - L44: `public static AetherWeaveRegistry AetherWeave { get; set; }`
 - L52: `public override void _Ready()`
-- L64: `public void UpdatePlayerPosition(Vector3 worldPos)`
-- L100: `public void OnActiveZoneChanged(Zone? newZone)`
-- L120: `// 1. Emit Godot [Signal] for direct node subscribers`
-- L155: `public Zone GetStartingPlanetZone()`
-- L170: `public Zone GenerateNextZone(string kind, float directionX, float directionY, float directionZ)`
+- L65: `private void RegisterCapabilities()`
+- L90: `public void UpdatePlayerPosition(Vector3 worldPos)`
+- L126: `public void OnActiveZoneChanged(Zone? newZone)`
+- L146: `// 1. Emit Godot [Signal] for direct node subscribers`
+- L181: `public Zone GetStartingPlanetZone()`
+- L196: `public Zone GenerateNextZone(string kind, float directionX, float directionY, float directionZ)`
 
 ## .\heliotrope_enterprise\Program.cs
-- L6: `class Program`
-- L8: `static async Task Main(string[] args)`
+- L7: `class Program`
+- L9: `static async Task Main(string[] args)`
 
 ## .\heliotrope_enterprise\content_engine\ActionRequest.cs
-- L21: `public record ActionRequest(`
-- L37: `public interface IActionable`
-- L50: `public interface IActionable`
+- L11: `public record ActionRequest(`
+- L27: `public interface IActionable`
 
 ## .\heliotrope_enterprise\content_engine\ContentEngine.cs
-- L13: `public class ContentEngine`
-- L18: `public ContentEngine(ResonanceKernel kernel)`
-- L28: `public async Task<bool> ProcessRequest(ActionRequest request)`
-- L55: `private async Task<bool> ExecuteAction(ActionRequest request)`
-- L74: `private async Task<bool> HandleStateUpdate(ActionRequest request)`
-- L84: `private async Task<bool> HandleLogExport(ActionRequest request)`
+- L14: `public class ContentEngine`
+- L19: `public ContentEngine(ResonanceKernel kernel)`
+- L29: `public async Task<bool> ProcessRequest(ActionRequest request)`
+- L59: `public async Task<List<string>> GetActiveDesiresAsync(Guid entityId)`
+- L66: `private async Task<bool> ExecuteAction(ActionRequest request)`
+- L85: `private async Task<bool> HandleStateUpdate(ActionRequest request)`
+- L95: `private async Task<bool> HandleLogExport(ActionRequest request)`
 
 ## .\heliotrope_enterprise\content_engine\Entity.cs
-- L9: `public class Entity`
-- L11: `public Guid Id { get; init; }`
-- L12: `public string Name { get; init; }`
-- L15: `public Entity(string name)`
+- L10: `public class Entity`
+- L12: `public Guid Id { get; init; }`
+- L13: `public string Name { get; init; }`
+- L16: `public Entity(string name)`
+- L25: `public async Task<string> PulseAsync(ContentEngine engine)`
 
 ## .\heliotrope_enterprise\ledger\KernelLogger.cs
 - L9: `public class KernelLogger`
@@ -107,11 +137,12 @@
 - L78: `public async Task BootSequence()`
 
 ## .\heliotrope_enterprise\resonance\Kernel.cs
-- L9: `public class ResonanceKernel`
-- L14: `public ResonanceKernel(string logPath)`
-- L28: `public async Task ExecutePulse(string componentId, string action, string data, SystemStatus status)`
-- L48: `public void RegisterSystem(string systemName, SystemStatus initialStatus)`
-- L62: `public void Shutdown()`
+- L10: `public class ResonanceKernel`
+- L16: `public ResonanceKernel(string logPath, WorldState worldState)`
+- L32: `public async Task ExecutePulse(string componentId, string action, string data, SystemStatus status, string intent = null)`
+- L71: `private async Task<bool> ValidateIntentAsync(string intent)`
+- L80: `public void RegisterSystem(string systemName, SystemStatus initialStatus)`
+- L94: `public void Shutdown()`
 
 ## .\heliotrope_enterprise\resonance\StateStore.cs
 - L12: `public class StateStore`
@@ -137,6 +168,12 @@
 ## .\heliotrope_enterprise\shared\CoreTypes.cs
 - L5: `public enum SystemStatus { Initializing, Active, Warning, Critical, Offline }`
 - L7: `public record SystemPulse(`
+
+## .\heliotrope_enterprise\shared\Journal.cs
+- L8: `public class Journal`
+- L12: `public Journal(string journalPath)`
+- L17: `public async Task LogActionAsync(string agentId, string action, string status, string notes = "")`
+- L25: `public async Task UpdateSystemStatusAsync(string status, string notes = "")`
 
 ## .\scripts\Bootstrap.cs
 - L4: `public partial class Bootstrap : Node`
@@ -193,9 +230,9 @@
 - L775: `public void LogCameraState()`
 - L794: `public void OnNewGame()`
 - L814: `private void SpawnInitialChunks()`
-- L864: `private void StartOrbitSequence()`
-- L871: `private void SpawnShip()`
-- L890: `private void LockCameraToShip()`
+- L867: `private void StartOrbitSequence()`
+- L874: `private void SpawnShip()`
+- L893: `private void LockCameraToShip()`
 
 ## .\scripts\IntroCameraRig.cs
 - L3: `public partial class IntroCameraRig : Camera3D`
@@ -266,28 +303,41 @@
 - L99: `private void ApplySettingsFromManager()`
 - L110: `public void ApplyCameraOffset()`
 - L115: `public override void _UnhandledInput(InputEvent @event)`
-- L152: `public override void _Process(double delta)`
-- L168: `public void AddYaw(float deltaYaw)`
+- L149: `public override void _Process(double delta)`
+- L165: `public void AddYaw(float deltaYaw)`
 
 ## .\scripts\MmoPlayerController.cs
-- L3: `public partial class MmoPlayerController : CharacterBody3D`
-- L5: `[Export] public MmoPlayerCameraRig CameraRig;`
-- L8: `[Export] public float RunSpeed = 7.5f;`
-- L9: `[Export] public float BackpedalMultiplier = 0.69f;`
-- L10: `[Export] public float KeyboardTurnSpeed = 2.6f; // Radians/sec when turning with A/D`
-- L11: `[Export] public float JumpVelocity = 12.5f;`
-- L15: `public override void _PhysicsProcess(double delta)`
+- L5: `public partial class MmoPlayerController : CharacterBody3D`
+- L7: `[Export] public MmoPlayerCameraRig CameraRig;`
+- L10: `[Export] public float RunSpeed = 15.0f;`
+- L11: `[Export] public float BackpedalMultiplier = 0.69f;`
+- L12: `[Export] public float KeyboardTurnSpeed = 2.6f; // Radians/sec when turning with A/D`
+- L13: `[Export] public float JumpVelocity = 25.0f;`
+- L23: `public override void _Ready()`
+- L38: `public override void _ExitTree()`
+- L47: `public void SyncStatsFromSheet()`
+- L59: `public override void _PhysicsProcess(double delta)`
+- L130: `public override void _UnhandledInput(InputEvent @event)`
+- L145: `public bool PlayerShoot(Vector3? directionOverride = null, ShotConfig configOverride = null) =>`
+- L149: `public bool PlayerAltFire()`
+- L156: `public bool PlayerGrenade()`
 
 ## .\scripts\PlayerAvatar.cs
-- L4: `public partial class PlayerAvatar : CharacterBody3D`
-- L6: `[Export] public float MoveSpeed { get; set; } = 6.9f;`
-- L7: `[Export] public float JumpVelocity { get; set; } = 8.5f;`
-- L12: `public bool InputLocked { get; set; }`
-- L21: `public Vector3 MouseWish { get; set; }`
-- L23: `public override void _Ready()`
-- L51: `public override void _PhysicsProcess(double delta)`
-- L86: `private Vector3 CameraForward()`
-- L92: `private Vector3 CameraRight()`
+- L6: `public partial class PlayerAvatar : CharacterBody3D`
+- L8: `[Export] public float MoveSpeed { get; set; } = 13.8f;`
+- L9: `[Export] public float JumpVelocity { get; set; } = 17.0f;`
+- L17: `public bool InputLocked { get; set; }`
+- L28: `public Vector3 MouseWish { get; set; }`
+- L30: `public override void _Ready()`
+- L72: `public override void _ExitTree()`
+- L81: `public void SyncStatsFromSheet()`
+- L93: `public override void _PhysicsProcess(double delta)`
+- L128: `public override void _UnhandledInput(InputEvent @event)`
+- L143: `public bool PlayerShoot(Vector3? directionOverride = null, ShotConfig configOverride = null) =>`
+- L147: `public bool PlayerAltFire()`
+- L154: `public bool PlayerGrenade()`
+- L160: `private Vector3 CameraForward()`
+- L166: `private Vector3 CameraRight()`
 
 ## .\scripts\SettingsMenu.cs
 - L3: `public partial class SettingsMenu : Control`
@@ -324,6 +374,15 @@
 - L100: `private void StartRetroBurn()`
 - L112: `private void CompleteLanding()`
 
+## .\systems\AetherExtraction\AetherExtractor.cs
+- L9: `public partial class AetherExtractor : Node3D`
+- L11: `[Export] public AetherCrystalSpawner CrystalSpawner;`
+- L12: `[Export] public Node ExtractionToolReference; // Use a Node for the export to avoid GD0102`
+- L18: `public override void _Ready()`
+- L25: `public void StartExtraction()`
+- L35: `public override void _Process(double delta)`
+- L47: `private void CompleteExtraction()`
+
 ## .\systems\AetherWeave\AetherCrystalSpawner.cs
 - L11: `public partial class AetherCrystalSpawner : Node3D`
 - L16: `public MultiMeshInstance3D? CreateAnomalySpireCluster(`
@@ -356,6 +415,9 @@
 ## .\systems\AetherWeave\TerrestrialElement.cs
 - L6: `public enum TerrestrialElement`
 
+## .\systems\Bridge\IResonanceBridge.cs
+- L6: `public interface IResonanceBridge`
+
 ## .\systems\CharacterSheet\CharItem.cs
 - L11: `public sealed class CharItem`
 - L13: `public enum ItemKind { Consumable, Module, Aetheric }`
@@ -375,14 +437,15 @@
 - L15: `public partial class CharacterSheetManager : Node`
 - L19: `public static CharacterSheetManager Instance =>`
 - L41: `public override void _Ready()`
-- L48: `private void SeedSheet()`
-- L99: `public void SyncZone()`
-- L109: `public void AddStoryTag(string tag)`
-- L117: `private void Rebuild()`
-- L149: `public void AddItem(CharItem item)`
-- L155: `public bool RemoveItem(string id)`
-- L169: `public void EquipToSlot(int slot, CharItem item)`
-- L179: `public void UnequipFromSlot(int slot)`
+- L49: `private void RegisterCapabilities()`
+- L73: `private void SeedSheet()`
+- L127: `public void SyncZone()`
+- L137: `public void AddStoryTag(string tag)`
+- L145: `private void Rebuild()`
+- L177: `public void AddItem(CharItem item)`
+- L183: `public bool RemoveItem(string id)`
+- L197: `public void EquipToSlot(int slot, CharItem item)`
+- L207: `public void UnequipFromSlot(int slot)`
 
 ## .\systems\CharacterSheet\CharacterSheetPanel.cs
 - L15: `public partial class CharacterSheetPanel : Control`
@@ -452,6 +515,34 @@
 - L246: `public Vector3 GetScaleVector() =>`
 - L249: `public Color GetGodotColor() =>`
 - L257: `public sealed class BiomeSpawnEntry`
+
+## .\systems\Combat\BusterEmitter.cs
+- L11: `public partial class BusterEmitter : Node`
+- L13: `[Export] public float MuzzleForwardOffset { get; set; } = 0.85f;`
+- L14: `[Export] public float MuzzleHeightOffset { get; set; } = 1.1f;`
+- L17: `[Export] public float CooldownOverride { get; set; } = -1f;`
+- L27: `public override void _Ready()`
+- L32: `public override void _PhysicsProcess(double delta)`
+- L38: `public void SetConfig(ShotConfig config)`
+- L44: `public bool CanShoot(ShotConfig config = null)`
+- L53: `public bool TryShoot(Vector3? directionOverride = null) =>`
+- L59: `public bool TryShoot(ShotConfig config, Vector3? directionOverride = null)`
+- L91: `private Vector3 ResolveAimDirection(Node3D owner, Vector3? directionOverride)`
+
+## .\systems\Combat\BusterShot.cs
+- L9: `public enum ShotKind`
+- L21: `public interface IBusterTarget`
+- L29: `public readonly record struct BusterHitContext(`
+- L40: `public readonly record struct ShotFiredEvent(`
+- L51: `public sealed class ShotConfig`
+- L74: `public partial class BusterProjectile : Area3D`
+- L85: `public void Initialize(`
+- L104: `private void BuildVisualAndCollider()`
+- L133: `public override void _PhysicsProcess(double delta)`
+- L145: `private void OnBodyEntered(Node3D body)`
+- L151: `private void OnAreaEntered(Area3D area)`
+- L157: `private void HandleHit(Node3D target)`
+- L178: `private void Finish()`
 
 ## .\systems\Combat\CombatNarrativeBridge.cs
 - L7: `public partial class CombatNarrativeBridge : Node`
@@ -565,52 +656,60 @@
 - L207: `private void RegisterBuiltInFallbacks()`
 
 ## .\systems\Combat\MonsterNpcPool.cs
-- L11: `public partial class MonsterNpcPool : Node`
-- L13: `[Export] public PackedScene? MonsterNpcScene { get; set; }`
-- L14: `[Export] public int InitialPoolSize { get; set; } = 16;`
-- L19: `public override void _Ready()`
-- L27: `public void Prewarm(int count)`
-- L40: `public OverworldMonsterNpc Acquire(`
-- L69: `public void Release(OverworldMonsterNpc npc)`
-- L84: `public void ReleaseAllForDungeon(string dungeonInstanceId)`
-- L99: `private void ParkNode(OverworldMonsterNpc npc)`
-- L107: `private OverworldMonsterNpc CreateNewInstance()`
+- L12: `public partial class MonsterNpcPool : Node`
+- L14: `[Export] public PackedScene? MonsterNpcScene { get; set; }`
+- L15: `[Export] public int InitialPoolSize { get; set; } = 16;`
+- L25: `public ShaderMaterial GetOrCreateEvolutionMaterial(string archetypeId, ZoneVisualContext zoneCtx)`
+- L37: `public override void _Ready()`
+- L45: `public void Prewarm(int count)`
+- L58: `public OverworldMonsterNpc Acquire(`
+- L87: `public void Release(OverworldMonsterNpc npc)`
+- L102: `public void ReleaseAllForDungeon(string dungeonInstanceId)`
+- L117: `private void ParkNode(OverworldMonsterNpc npc)`
+- L125: `private OverworldMonsterNpc CreateNewInstance()`
 
 ## .\systems\Combat\OverworldMonsterNpc.cs
-- L11: `public partial class OverworldMonsterNpc : CharacterBody3D`
-- L13: `public enum AiBehaviorMode`
-- L27: `[Export] public string ArchetypeId { get; set; } = "iron_sentinel";`
-- L30: `[Export] public string EncounterGroupOverride { get; set; } = string.Empty;`
-- L34: `[Export] public string DungeonInstanceId { get; set; } = string.Empty;`
-- L37: `[Export] public string RoomId { get; set; } = string.Empty;`
-- L40: `[Export] public bool PersistDefeat { get; set; } = true;`
-- L43: `[Export] public string PersistentSpawnKey { get; set; } = string.Empty;`
-- L46: `[Export] public AiBehaviorMode BehaviorMode { get; set; } = AiBehaviorMode.Wander;`
-- L47: `[Export] public float PatrolSpeed { get; set; } = 2.4f;`
-- L48: `[Export] public float ChaseSpeed { get; set; } = 4.6f;`
-- L49: `[Export] public float AggroRadius { get; set; } = 8.5f;`
-- L50: `[Export] public float LeashRadius { get; set; } = 18.0f;`
-- L51: `[Export] public float WanderRadius { get; set; } = 5.0f;`
-- L52: `[Export] public float ContactTriggerRadius { get; set; } = 1.35f;`
-- L53: `[Export] public Vector3[] PatrolOffsets { get; set; } = Array.Empty<Vector3>();`
-- L56: `[Export] public NodePath EncounterBridgePath { get; set; } = new();`
-- L57: `[Export] public string PlayerGroupName { get; set; } = "player";`
-- L79: `private bool _isRoomActive = true; // Toggled by dungeon room managers to sleep off-screen rooms`
-- L85: `public override void _Ready()`
-- L111: `public void InitializeSpawn(`
-- L129: `public void SetRoomActive(bool active)`
-- L143: `public override void _PhysicsProcess(double delta)`
-- L209: `private Vector3 ComputeChaseVelocity(Vector3 playerPos)`
-- L216: `private Vector3 ComputeIdleOrPatrolVelocity(float dt)`
-- L249: `private void PickNextWanderPoint()`
-- L264: `private void BeginEncounterWithPlayer(Node3D player)`
-- L305: `public async void ResetAfterRetreat(float graceSeconds = 2.5f)`
+- L12: `public partial class OverworldMonsterNpc : CharacterBody3D`
+- L14: `public enum AiBehaviorMode`
+- L28: `[Export] public string ArchetypeId { get; set; } = "iron_sentinel";`
+- L31: `[Export] public string EncounterGroupOverride { get; set; } = string.Empty;`
+- L35: `[Export] public string DungeonInstanceId { get; set; } = string.Empty;`
+- L38: `[Export] public string RoomId { get; set; } = string.Empty;`
+- L41: `[Export] public bool PersistDefeat { get; set; } = true;`
+- L44: `[Export] public string PersistentSpawnKey { get; set; } = string.Empty;`
+- L47: `[Export] public AiBehaviorMode BehaviorMode { get; set; } = AiBehaviorMode.Wander;`
+- L48: `[Export] public float PatrolSpeed { get; set; } = 2.4f;`
+- L49: `[Export] public float ChaseSpeed { get; set; } = 4.6f;`
+- L50: `[Export] public float AggroRadius { get; set; } = 8.5f;`
+- L51: `[Export] public float LeashRadius { get; set; } = 18.0f;`
+- L52: `[Export] public float WanderRadius { get; set; } = 5.0f;`
+- L53: `[Export] public float ContactTriggerRadius { get; set; } = 1.35f;`
+- L54: `[Export] public Vector3[] PatrolOffsets { get; set; } = Array.Empty<Vector3>();`
+- L57: `[Export] public NodePath EncounterBridgePath { get; set; } = new();`
+- L58: `[Export] public string PlayerGroupName { get; set; } = "player";`
+- L80: `private bool _isRoomActive = true; // Toggled by dungeon room managers to sleep off-screen rooms`
+- L86: `public override void _Ready()`
+- L112: `public void InitializeSpawn(`
+- L131: `public void ApplyEvolutionVisuals(`
+- L151: `private static MeshInstance3D? FindFirstMesh(Node root)`
+- L165: `public void SetRoomActive(bool active)`
+- L179: `public override void _PhysicsProcess(double delta)`
+- L245: `private Vector3 ComputeChaseVelocity(Vector3 playerPos)`
+- L252: `private Vector3 ComputeIdleOrPatrolVelocity(float dt)`
+- L285: `private void PickNextWanderPoint()`
+- L300: `private void BeginEncounterWithPlayer(Node3D player)`
+- L341: `public async void ResetAfterRetreat(float graceSeconds = 2.5f)`
 
 ## .\systems\Combat\SkillData.cs
 - L6: `public class SkillData`
 - L34: `public MagicSignature Signature`
 - L46: `public SkillData() { }`
 - L48: `public SkillData(`
+
+## .\systems\CreativeSeed\ICreativeSeed.cs
+- L4: `public enum VisualFidelityTier`
+- L13: `public sealed record CreativeSeedDescriptor(`
+- L23: `public interface ICreativeSeedGenerator`
 
 ## .\systems\Entities\CraftingBench.cs
 - L10: `public sealed class CraftRecipe`
@@ -793,12 +892,12 @@
 - L72: `public override void _Ready()`
 - L96: `public override void _PhysicsProcess(double delta)`
 - L152: `private void EnsureChunk(Vector2I cell)`
-- L179: `public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)`
-- L325: `private void SpawnPocketMesh(WorldFeatureSite site, ArrayMesh holeMesh)`
-- L345: `private void SpawnCrystalAnomalies(WorldFeatureSite site, ArrayMesh holeMesh)`
-- L369: `private MultiMeshInstance3D? CreateAnomalySpireCluster(List<Vector3> anomalies, Vector3 origin)`
-- L385: `public void RecycleChunk(Vector2I cell)`
-- L468: `private ChunkPair GetOrCreatePair()`
+- L174: `public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)`
+- L319: `private void SpawnPocketMesh(WorldFeatureSite site, ArrayMesh holeMesh)`
+- L339: `private void SpawnCrystalAnomalies(WorldFeatureSite site, ArrayMesh holeMesh)`
+- L363: `private MultiMeshInstance3D? CreateAnomalySpireCluster(List<Vector3> anomalies, Vector3 origin)`
+- L379: `public void RecycleChunk(Vector2I cell)`
+- L462: `private ChunkPair GetOrCreatePair()`
 
 ## .\systems\SpitefulCartography\StarfieldSkybox.cs
 - L11: `public partial class StarfieldSkybox : MeshInstance3D`
@@ -876,6 +975,19 @@
 - L99: `private static float SumWeights(StoryNode parent, List<StoryNode> open)`
 - L107: `private static float WeightFor(StoryNode parent, StoryNode child)`
 - L116: `private static string Substitute(string text, IReadOnlyDictionary<string, string> context)`
+
+## .\systems\Visuals\StarShipEvolutionDriver.cs
+- L13: `public sealed record EvolutionAssetSet(`
+- L26: `public partial class StarShipEvolutionDriver : Node`
+- L28: `[Export] public string ShaderPath { get; set; } = "res://shaders/starship_evolution.gdshader";`
+- L29: `[Export] public TextureRect? TargetRect { get; set; }`
+- L30: `[Export] public float StageDurationSeconds { get; set; } = 3.5f;`
+- L43: `public float EvolutionT { get; private set; }`
+- L45: `public static Color ResolveFluxAccent(string? fluxTag) => fluxTag switch`
+- L59: `public void BindAssetSet(`
+- L114: `public void TweenToStage(float targetStage, float? durationOverride = null, StarLight? starLight = null)`
+- L144: `public async Task<ImageTexture?> BakeFinalImageAsync(Vector2I size, int stage)`
+- L184: `public void SyncSpitefulCartographyMaterial(ShaderMaterial biomeMaterial)`
 
 ## .\systems\WorldBoot\LandingNarrative.cs
 - L11: `public static class LandingNarrative`

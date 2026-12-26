@@ -20,6 +20,7 @@ public partial class SceneManager : Node
 	public override void _Ready()
 	{
 		_instance = this;
+		ProcessMode = Node.ProcessModeEnum.Always;
 
 		_overlayLayer = new CanvasLayer { Name = "SceneTransitionOverlay" };
 		_overlay = new ColorRect
@@ -53,6 +54,9 @@ public partial class SceneManager : Node
 
 	public void GoTo(string scenePath, float fadeSeconds)
 	{
+		GetTree().Paused = false;
+		Input.MouseMode = Input.MouseModeEnum.Visible;
+
 		string current = GetTree().CurrentScene?.SceneFilePath ?? "";
 		if (!string.IsNullOrEmpty(current))
 			_history.Add(current);

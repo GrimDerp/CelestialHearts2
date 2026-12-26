@@ -268,14 +268,16 @@ public partial class SpitefulCartographer : Node3D
                             pair.PocketMeshInstance.Position = new Vector3(-chunkWorldOrigin.X, 0f, -chunkWorldOrigin.Z);
                             pair.PocketMeshInstance.Name = $"Pocket_{site.SiteId}";
                             
-                            // Apply collision shape
+                            // Apply collision shape directly onto the chunk's StaticBody3D (local space)
                             var colShape = SubterraneanPocketForge.BuildCollisionShapeMainThread(meshData);
-                            if (colShape != null)
+                            if (colShape != null && pair.Body != null)
                             {
-                                pair.PocketColShape = new CollisionShape3D();
-                                pair.PocketColShape.Shape = colShape;
-                                // Position in local space (same as mesh)
-                                pair.PocketColShape.Transform = Transform3D.Identity;
+                                pair.PocketColShape = new CollisionShape3D
+                                {
+                                    Shape = colShape,
+                                    Position = pair.PocketMeshInstance.Position
+                                };
+                                pair.Body.AddChild(pair.PocketColShape);
                             }
 
                             // Log pocket mesh dimensions for debugging
@@ -301,7 +303,8 @@ public partial class SpitefulCartographer : Node3D
                                 
                                 spireCluster.Name = $"Crystals_{site.SiteId}";
                                 pair.CrystalMultiMesh = spireCluster;
-                                AddChild(spireCluster);
+                                // Parent under pair.Root so the local offset (site.WorldOrigin - chunkWorldOrigin) lands in world space
+                                pair.Root.AddChild(spireCluster);
                                 _spawnedAnomalies.Add(site.SiteId);
                             }
                         }
@@ -388,40 +391,6 @@ public partial class SpitefulCartographer : Node3D
         // Clean up spawned pocket mesh nodes and crystal anomalies
         if (pair.PocketMeshInstance != null && pair.PocketMeshInstance.IsInsideTree())
         {
-            pair.PocketMeshInstance.QueueFree();
-            pair.PocketMeshInstance = null;
-        }
-
-        if (pair.PocketColShape != null && pair.PocketColShape.IsInsideTree())
-        {
-            pair.PocketColShape.QueueFree();
-            pair.PocketColShape = null;
-        }
-
-        if (pair.CrystalMultiMesh != null && pair.CrystalMultiMesh.IsInsideTree())
-        {
-            pair.CrystalMultiMesh.QueueFree();
-            pair.CrystalMultiMesh = null;
-        }
-
-        if (pair.PocketMeshNode != null && pair.PocketMeshNode.IsInsideTree())
-        {
-            pair.PocketMeshNode.QueueFree();
-            pair.PocketMeshNode = null;
-        }
-
-        if (pair.AnomalySpireNode != null && pair.AnomalySpireNode.IsInsideTree())
-        {
-            pair.AnomalySpireNode.QueueFree();
-            pair.AnomalySpireNode = null;
-        }
-
-        pair.Mesh.Visible = false;
-        pair.HoleMesh = null;
-        
-        // Clear pocket mesh references (don't free, just reset)
-        if (pair.PocketMeshInstance != null && pair.PocketMeshInstance.IsInsideTree())
-        {
             pair.PocketMeshInstance.Mesh = null;
             pair.PocketMeshInstance.Position = Vector3.Zero;
             pair.PocketMeshInstance.QueueFree();
@@ -456,6 +425,13 @@ public partial class SpitefulCartographer : Node3D
             pair.AnomalySpireNode = null;
         }
 
+        pair.Mesh.Visible = false;
+        pair.HoleMesh = null;
+        if (pair.Root != null && IsInstanceValid(pair.Root))
+            pair.Root.Visible = false;
+        if (pair.Shape != null && IsInstanceValid(pair.Shape))
+            pair.Shape.Disabled = true;
+
         _pool.Add(pair);
     }
 
@@ -470,7 +446,11 @@ public partial class SpitefulCartographer : Node3D
             }
 
             _pool.RemoveAt(i);
+            if (candidate.Root != null && IsInstanceValid(candidate.Root))
+                candidate.Root.Visible = true;
             candidate.Mesh.Visible = true;
+            if (candidate.Shape != null && IsInstanceValid(candidate.Shape))
+                candidate.Shape.Disabled = false;
             return candidate;
         }
 
