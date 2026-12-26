@@ -144,9 +144,6 @@ public partial class Game : Node3D
 
 	public override void _Ready()
 	{
-		_cartographer = new SpitefulCartographer();
-		AddChild(_cartographer);
-
 		TerminalUi.AddCrtOverlay(this);
 
 		BootWorld();
@@ -200,10 +197,30 @@ public partial class Game : Node3D
 
 		Ready_StarfallSetup();
 
+		// Instantiate cartographer and skyline BEFORE spawning chunks (they need to exist)
+		_cartographer = new SpitefulCartographer { Name = "SpitefulCartographer" };
+		AddChild(_cartographer);
+		
+		var scatter = new SkylineScatter { Name = "SkylineScatter" };
+		AddChild(scatter);
+		_scatter = scatter;
+
 		SpawnInitialChunks();
 		StartOrbitSequence();
 
 		LogCameraState();
+		
+		// Diagnostic: log cartographer state for troubleshooting terrain issues
+		GD.Print($"[Game] SpitefulCartographer instantiated: {_cartographer != null}");
+		if (_cartographer != null)
+		{
+			GD.Print($"[Game] Cartographer children count: {_cartographer.GetChildCount()}");
+			for (int i = 0; i < _cartographer.GetChildCount(); i++)
+			{
+				var child = _cartographer.GetChild(i);
+				GD.Print($"[Game] Child {i}: {child.Name} ({child.GetType().Name})");
+			}
+		}
 	}
 
 	public void Ready_StarfallSetup()
@@ -243,15 +260,6 @@ public partial class Game : Node3D
 		_youEntity.InitializeBeaconHeight(gmY);
 		AddChild(_youEntity);
 		_youEntity.Spoke += OnGmSpoke;
-
-		// Sky and skyline: the starfield dome renders full of stars, the scatter pool
-		// seeds beacons per grid cell around whoever is streaming.
-		var skybox = StarfieldSkybox.Create(ZoneManager.Instance.WorldSeed, ZoneManager.Instance.CurrentZone.Id);
-		AddChild(skybox);
-
-		var scatter = new SkylineScatter { Name = "SkylineScatter" };
-		AddChild(scatter);
-		_scatter = scatter;
 
 		// Setup camera anchors with terrain-aware heights after world boot
 		SetupCameraAnchors();
@@ -393,7 +401,7 @@ public partial class Game : Node3D
 
 		if (_statusLabel != null)
 		{
-			_statusLabel.Text = "[LMB/RMB drag: look / WASD move / Space jump / E interact]";
+			_statusLabel.Text = "[LMB shoot / F alt-fire / G grenade / RMB drag: look+move / WASD / Space / E]";
 		}
 
 		GD.Print("[Handoff] Cinematic.Current=false, Gameplay.Current=true");
@@ -724,10 +732,10 @@ public partial class Game : Node3D
 
 		}
 
-		// Look modes are hold-driven: left/middle = look only, right = look + move.
+		// Look modes are hold-driven: middle = look only, right = look + move. LMB fires buster.
 		if (@event is InputEventMouseButton mb)
 		{
-			if (mb.ButtonIndex == MouseButton.Middle || mb.ButtonIndex == MouseButton.Left)
+			if (mb.ButtonIndex == MouseButton.Middle)
 				_lookOnly = mb.Pressed;
 			else if (mb.ButtonIndex == MouseButton.Right)
 				_lookMove = mb.Pressed;
@@ -806,6 +814,9 @@ public partial class Game : Node3D
 	private void SpawnInitialChunks()
 	{
 		if (_cartographer == null || _scatter == null) return;
+		{
+			_cartographer.Target = _avatar; // Or _ship during re-entry, then swapped to _avatar at line 425!
+		}
 
 		GD.Print("[Game] Spawning initial terrain chunks");
 
@@ -833,11 +844,16 @@ public partial class Game : Node3D
 		string gmLine = WorldBlackboard.Instance != null ? WorldBlackboard.Instance.GetFlag("gm_last_line", "") : "";
 		string weaveTag = ZoneManager.AetherWeave != null ? ZoneManager.AetherWeave.GetHashCode().ToString() : "0";
 
-		// Forge and spawn each chunk with Tracery + AetherWeave + GM-modulated seed
+		// WHAT: Forge initial chunks using the shared _terrainBaseSeed instead of a per-cell seed.
+		// WHY: Deriving a unique seed per cell caused each chunk to sample a completely different
+		//      noise field, producing vertical cliff seams/tears between neighboring chunks.
+		// HOW: Pass _cartographer._terrainBaseSeed with each chunk's worldOffset so all 9 chunks
+		//      form one continuous heightfield.
+		float chunkWorldSize = _cartographer.ChunkGridSize * _cartographer.ChunkCellSize;
 		foreach (var cell in initialCells)
 		{
-			int cellSeed = TracerySeedRegistry.Derive(_cartographer._terrainBaseSeed, $"cell:{cell.X}:{cell.Y}:gm:{gmLine.GetHashCode()}:aw:{weaveTag}");
-			var data = LithoForgeBasalt.Forge(cellSeed, _cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f);
+			Vector2 worldOffset = new Vector2(cell.X * chunkWorldSize, cell.Y * chunkWorldSize);
+			var data = LithoForgeBasalt.Forge(_cartographer._terrainBaseSeed, worldOffset, (int)_cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f);
 			_cartographer.SpawnChunk(cell, data);
 		}
 

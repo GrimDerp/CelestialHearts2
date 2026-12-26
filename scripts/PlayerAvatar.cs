@@ -1,20 +1,27 @@
 using Godot;
+using CelestialHearts2.Systems.CharacterSheet;
+using CelestialHearts2.Systems.Combat;
 using CelestialHearts2.Systems.Entities;
 
 public partial class PlayerAvatar : CharacterBody3D
 {
-	[Export] public float MoveSpeed { get; set; } = 6.9f;
-	[Export] public float JumpVelocity { get; set; } = 8.5f;
+	[Export] public float MoveSpeed { get; set; } = 13.8f;
+	[Export] public float JumpVelocity { get; set; } = 17.0f;
 
 	public System.Action InteractPressed;
+	public System.Action<ShotFiredEvent> ShotFired;
+	public System.Action AltFirePressed;
+	public System.Action GrenadePressed;
 
 	// Modal UI (sheet panel) owns the pilot while it's open.
 	public bool InputLocked { get; set; }
 
 	// MmoPlayerCameraRig attached to this body for WoW/FFXIV-style over-the-shoulder framing.
 	private MmoPlayerCameraRig _cameraRig;
+	private BusterEmitter _buster;
 
 	public MmoPlayerCameraRig CameraRig => _cameraRig;
+	public BusterEmitter Buster => _buster;
 
 	// Mouselook-to-move: Game pushes a wish direction (camera-forward + strafe bias)
 	// while right-mouse is held. Blended with WASD, so both schemes coexist.
@@ -46,6 +53,41 @@ public partial class PlayerAvatar : CharacterBody3D
 		_cameraRig.CameraOffsetX = 0.0f;
 		_cameraRig.Position = new Vector3(0f, 1.5f, 4.0f); // Upper-chest/shoulder height, pulled back
 		_cameraRig.Pitch = -12f * (Mathf.Pi / 180f); // Initial downward angle (~-12°)
+
+		// Attach reusable buster emitter (basic MegaMan-style shot; swap ShotConfig for mining/upgrades).
+		_buster = GetNodeOrNull<BusterEmitter>("BusterEmitter");
+		if (_buster == null)
+		{
+			_buster = new BusterEmitter { Name = "BusterEmitter" };
+			AddChild(_buster);
+		}
+		_buster.ShotFired += evt => ShotFired?.Invoke(evt);
+
+		// Pull mobility stats from CharacterSheet/Constellation so paper-doll gear & XP scale movement.
+		SyncStatsFromSheet();
+		if (CharacterSheetManager.Instance != null)
+			CharacterSheetManager.Instance.Changed += SyncStatsFromSheet;
+	}
+
+	public override void _ExitTree()
+	{
+		if (CharacterSheetManager.Instance != null)
+			CharacterSheetManager.Instance.Changed -= SyncStatsFromSheet;
+	}
+
+	/// <summary>
+	/// Pulls effective Move Speed and Jump Velocity from Constellation / CharacterSheet stats.
+	/// </summary>
+	public void SyncStatsFromSheet()
+	{
+		var bus = Constellation.Instance;
+		if (bus == null) return;
+
+		float sheetSpeed = bus.Request<string, float>(Constellation.TopicSheetStat, "Move Speed", 0f);
+		if (sheetSpeed > 0f) MoveSpeed = sheetSpeed;
+
+		float sheetJump = bus.Request<string, float>(Constellation.TopicSheetStat, "Jump Velocity", 0f);
+		if (sheetJump > 0f) JumpVelocity = sheetJump;
 	}
 
 	public override void _PhysicsProcess(double delta)
@@ -81,6 +123,38 @@ public partial class PlayerAvatar : CharacterBody3D
 
 		if (Input.IsActionJustPressed("interact"))
 			InteractPressed?.Invoke();
+	}
+
+	public override void _UnhandledInput(InputEvent @event)
+	{
+		if (InputLocked) return;
+
+		if (@event.IsActionPressed("shoot"))
+			PlayerShoot();
+		else if (@event.IsActionPressed("alt_fire"))
+			PlayerAltFire();
+		else if (@event.IsActionPressed("grenade"))
+			PlayerGrenade();
+	}
+
+	/// <summary>
+	/// Extensible shoot entry point (basic buster MVP; swap Buster.ActiveConfig or pass an override).
+	/// </summary>
+	public bool PlayerShoot(Vector3? directionOverride = null, ShotConfig configOverride = null) =>
+		_buster != null && _buster.TryShoot(configOverride ?? _buster.ActiveConfig, directionOverride);
+
+	/// <summary>Stub hook for alternate fire mode (F).</summary>
+	public bool PlayerAltFire()
+	{
+		AltFirePressed?.Invoke();
+		return false;
+	}
+
+	/// <summary>Stub hook for grenade (G).</summary>
+	public bool PlayerGrenade()
+	{
+		GrenadePressed?.Invoke();
+		return false;
 	}
 
 	private Vector3 CameraForward()

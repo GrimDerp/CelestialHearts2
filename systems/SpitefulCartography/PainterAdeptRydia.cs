@@ -1,6 +1,14 @@
 using Godot;
+using System;
+using System.Collections.Generic;
 
 namespace CelestialHearts2.Systems.SpitefulCartography;
+
+public readonly record struct RydiaBiomePrompt(
+    int Seed,
+    IReadOnlyCollection<string> AetherTags,
+    IReadOnlyCollection<string> TraceryTokens
+);
 
 /// <summary>
 /// GPU/shader material layer. Applies the triplanar biome shader to a chunk mesh
@@ -27,11 +35,121 @@ public static class PainterAdeptRydia
     /// </summary>
     public static ShaderMaterial CreateBiomeMaterial(int seed)
     {
+        return CreateBiomeMaterial(new RydiaBiomePrompt(seed, Array.Empty<string>(), Array.Empty<string>()));
+    }
+
+    /// <summary>
+    /// Build a fresh triplanar ShaderMaterial for a chunk mesh, bound to the zone's palette.
+    /// Add this to PainterAdeptRydia so Starlight/Constellation bus events can repaint live zones in-place:
+    /// </summary>
+    public static ShaderMaterial CreateBiomeMaterial(ZoneVisualContext ctx)
+    {
         var material = new ShaderMaterial();
         material.Shader = GetBiomeShader();
-        // The 4x4 image IS the palette; nearest filtering keeps the pixels honest.
-        var palette = PixelPaletteForge.ForSeed(seed);
+        UpdateBiomeMaterial(material, ctx);
+        return material;
+    }
+
+    public static void UpdateBiomeMaterial(ShaderMaterial material, ZoneVisualContext ctx)
+    {
+        var palette = PixelPaletteForge.ForContext(ctx);
         material.SetShaderParameter("palette_tex", palette.Texture);
+
+        var rng = new RandomNumberGenerator();
+        rng.Seed = (uint)(ctx.Seed & 0x7FFFFFFF);
+
+        int patternStyle = palette.ThemeTag switch
+        {
+            "ruin"     => 2, // 16x8 flagstones + Row-3 mortar
+            "volcanic" => 1, // Cracked earth / magma fissures
+            "arid"     => 3, // Wind-swept sand ripples
+            "frost"    => 3, // Snow drifts
+            _          => rng.RandiRange(0, 1) // Organic tufts or cracked clearings
+        };
+
+        int cliffStyle = palette.ThemeTag switch
+        {
+            "volcanic" => 2, // Basalt columns
+            "aether"   => 2, // Crystalline spires
+            "arid"     => 0, // Sedimentary mesa strata
+            _          => rng.RandiRange(0, 1)
+        };
+
+        bool glows = palette.ThemeTag is "aether" or "volcanic";
+
+        material.SetShaderParameter("pattern_style", patternStyle);
+        material.SetShaderParameter("cliff_style", cliffStyle);
+        material.SetShaderParameter("macro_scale", rng.RandfRange(0.05f, 0.14f));
+        material.SetShaderParameter("accent_density", glows ? 0.84f : rng.RandfRange(0.87f, 0.94f));
+        material.SetShaderParameter("emissive_boost", glows ? 0.24f : 0.18f);
+        material.SetShaderParameter("accent_glows", glows);
+        material.SetShaderParameter("seed_offset", new Vector2(rng.RandfRange(-512f, 512f), rng.RandfRange(-512f, 512f)));
+    }
+
+    public static ShaderMaterial CreateBiomeMaterial(RydiaBiomePrompt prompt)
+    {
+        var material = new ShaderMaterial();
+        material.Shader = GetBiomeShader();
+
+        var palette = PixelPaletteForge.ForSeed(prompt.Seed);
+        material.SetShaderParameter("palette_tex", palette.Texture);
+
+        var rng = new RandomNumberGenerator();
+        rng.Seed = (ulong)prompt.Seed;
+
+        // Baseline deterministic rolls from seed
+        int patternStyle = rng.RandiRange(0, 3);
+        int cliffStyle = rng.RandiRange(0, 2);
+        float macroScale = rng.RandfRange(0.05f, 0.14f);
+        float accentDensity = rng.RandfRange(0.86f, 0.94f);
+        float emissiveBoost = 0.18f;
+        bool accentGlows = false;
+
+        // Let AetherWeave tags & Tracery words steer the brushwork
+        void ApplyToken(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return;
+            string t = raw.ToLowerInvariant();
+
+            // Surface motif
+            if (t.Contains("ruin") || t.Contains("temple") || t.Contains("citadel") || t.Contains("cobble"))
+                patternStyle = 2; // 16x8 flagstones with Row-3 mortar
+            else if (t.Contains("cracked") || t.Contains("scorched") || t.Contains("wasteland") || t.Contains("arid"))
+                patternStyle = 1; // Cracked dry earth
+            else if (t.Contains("dune") || t.Contains("frost") || t.Contains("tide") || t.Contains("wind"))
+                patternStyle = 3; // Wind-swept ripples
+            else if (t.Contains("meadow") || t.Contains("grove") || t.Contains("moss") || t.Contains("overgrown"))
+                patternStyle = 0; // Grass tufts
+
+            // Cliff motif
+            if (t.Contains("basalt") || t.Contains("crystal") || t.Contains("spire"))
+                cliffStyle = 2; // Columnar ribs
+            else if (t.Contains("crag") || t.Contains("jagged") || t.Contains("abyss"))
+                cliffStyle = 1; // Diagonal facets
+            else if (t.Contains("strata") || t.Contains("canyon") || t.Contains("cliff"))
+                cliffStyle = 0; // Horizontal strata
+
+            // Scatter density & magic glow
+            if (t.Contains("bloom") || t.Contains("lush") || t.Contains("infested"))
+                accentDensity = 0.78f; // Rich Row-2 flower/crystal scatter
+            if (t.Contains("aether") || t.Contains("ignis") || t.Contains("rune") || t.Contains("magma") || t.Contains("leyline"))
+            {
+                accentGlows = true;
+                emissiveBoost = 0.24f;
+            }
+        }
+
+        foreach (var tag in prompt.AetherTags) ApplyToken(tag);
+        foreach (var token in prompt.TraceryTokens) ApplyToken(token);
+
+        material.SetShaderParameter("pattern_style", patternStyle);
+        material.SetShaderParameter("cliff_style", cliffStyle);
+        material.SetShaderParameter("macro_scale", macroScale);
+        material.SetShaderParameter("accent_density", accentDensity);
+        material.SetShaderParameter("emissive_boost", emissiveBoost);
+        material.SetShaderParameter("accent_glows", accentGlows);
+        material.SetShaderParameter("seed_offset", new Vector2(rng.RandfRange(-512f, 512f), rng.RandfRange(-512f, 512f)));
+
         return material;
     }
 
@@ -41,7 +159,7 @@ public static class PainterAdeptRydia
     /// </summary>
     public static void ApplyBiomeColor(GeometryInstance3D geometry, int seed)
     {
-        float shift = (float)(seed % 4);
+        float shift = (float)(((seed % 4) + 4) % 4);
         geometry.SetInstanceShaderParameter("palette_shift", shift);
     }
 }

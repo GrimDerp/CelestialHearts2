@@ -17,7 +17,9 @@ public sealed record WorldFeatureSite(
     Vector3 WorldOrigin,
     float Radius,
     string NarrativeTagId,
-    FeatureLineGenerator? LineGenerator = null  // Tracery/DialogueFactory hook for GM lines
+    int LocalSeed = 0,  // Per-site seed for deterministic flavor
+    FeatureLineGenerator? LineGenerator = null,  // Tracery/DialogueFactory hook for GM lines
+    float EntranceRadius = 0f  // Cave/Dungeon entrance radius (default 0 for surface features)
 );
 
 public sealed class WorldFeatureManifest

@@ -15,6 +15,7 @@ These are non-negotiable development rules:
 1. **Standalone** — single-player, no online dependency.
 2. **C# on Godot 4.7** — existing project skeleton (`New Game Project.csproj`, autoloads, scene flow). Never invent `.csproj` files; build from the Godot-generated one.
 3. **Build stays green** — every commit compiles: `dotnet build` must pass before moving on.
+4. **Pocket Forge Integration** — SubterraneanPocketForge (room-graph mesher) + AetherCrystalSpawner wired into SpitefulCartographer for cave/dungeon pocket meshes with crystal anomaly clusters; Chebyshev distance gate limits spawns to 2 chunks per tick.
 4. **Playable at all times** — the game runs and is playable throughout development, not just "works in editor." Verify with `run_godot.py smoke`.
 5. **Stub-first systems** — planned systems are stubbed into code (or commented) until fully implemented. A stub means: exists in the scene graph / call chain, does nothing harmful, has a clear TODO boundary.
 6. **One feature at a time** — each feature lands behind a green build + smoke test before the next starts.
@@ -40,12 +41,17 @@ Central info generator: produces core data consumed by multiple other systems (m
 
 All generators feed off **Tracery** — the home-brewed branching-storyline simulation used by every narrative/zone system.
 
+### Subterranean Pocket Forge (new)
+- **SubterraneanPocketForge** — Room-graph procedural generation for cave/dungeon sites; outputs structured mesh data with crystal anomaly points
+- **AetherCrystalSpawner** — Spawns MultiMesh clusters of glowing crystal shards at anomaly locations, using zone accent color
+- **SpitefulCartographer** — Extended with pocket mesh spawning: Chebyshev distance gate (≤2 chunks/tick), site-bound queries, active stamp support for user edits, and explicit cleanup in RecycleChunk()
+
 ### Buses (live, M0+)
 
 | Bus | Pattern | Status |
 |-----|---------|--------|
 | `StarLight` | Fire-and-forget event bus. Typed channels via C# delegates (`Subscribe<T>` / `Publish<T>`), no Godot signal marshaling. Predefined topics: `scene.changed`, `game.state`, `save.loaded`, `save.saved`, `music.changed`, `entity.spawned`, `entity.despawned`, `zone.generated`, `zone.landed`. | **Implemented** (autoload) |
-| `Constellation` | Request-response command bus ("ask a system, wait for an answer"). Capability registry + timeouts. | Stub — M2 implementation |
+| `Constellation` | Request-response command bus ("ask a system, wait for an answer"). Typed sync/async handlers with timeouts, Variant/GDScript interop, and capability registry. Wired to `ZoneManager` (`zone.*`), `WorldBlackboard` (`flag.*`), `CharacterSheetManager` (`sheet.*`), `SaveManager` (`save.exists`), `SettingsManager` (`settings.snapshot`), `SceneManager` (`scene.current`). | **Implemented** (autoload) |
 | `PigeonPost` | In-game story mechanic that reuses the StarLight/Constellation pub/sub patterns at the narrative layer (in-world mail/communication). | Planned — rides on the two buses above |
 
 ### Generators & Managers
@@ -169,7 +175,148 @@ Zones are a type of entity so that NarrativeTags, CreativeSeed descriptors, and 
 - `systems/NarrativeTags/`: `NarrativeTag` (id, name, description, effects list) + `NarrativeTagRegistry` (apply-to-entity, query-tags-by-entity, resolve-abilities-by-tag).
 - Applies to any entity — including zones. Stub-level semantics for now: data descriptors + query API until concrete gameplay lands.
 - Initial Flux ability set: **LunarFlux, SolarFlux, VoidFlux, AstralFlux, TerraNova** (ability/system identifiers; exact effect semantics defined as implemented).
+## 13. Pocket Forge Integration (new)
+
+### SubterraneanPocketForge
+- **Room-graph generation**: `BuildRoomGraph()` creates connected chambers with parent-child links for caves/dungeons
+- **Density sampling**: `SampleDensity()` considers room clearance + active stamps; fallback to mask-based for compatibility
+- **Mesh data output**: `BuildPocketMeshData()` returns vertices, crystal anomalies, and world origin (local space)
+- **Main-thread commits**: `CommitPocketMeshMainThread()` and `BuildCollisionShapeMainThread()` for safe mesh/shape creation
+
+### AetherCrystalSpawner
+- **Static class** with `CreateAnomalySpireCluster(anomalies, seed, accentColor)` returning `MultiMeshInstance3D`
+- Uses prism shard mesh with emission glow; random rotations/scales per instance
+- Pulls accent color from `PixelPaletteForge.ForSeed(seed).Colors[2]`
+
+### SpitefulCartographer Integration
+- **ChunkPair extension**: Added `PocketMeshInstance`, `PocketColShape`, `CrystalMultiMesh` fields for pooling
+- **Chebyshev gate**: Limits spawns to 2 chunks per tick via `_lastCenterCell` tracking
+- **Site queries**: Builds world XZ Rect2, calls `Manifest.GetSitesInBounds()`, filters by chunk overlap
+- **Active stamps**: Passes `TerrainDeltaRegistry.GetActiveStampsForCell(cell)` to affect pocket generation
+- **Cleanup**: Explicitly clears all pocket/crystal fields in `RecycleChunk()` (no memory leaks)
+
+### Key Design Decisions
+1. **Chebyshev Distance Gate**: At most 2 chunks per tick → smooth frame times
+2. **Active Stamps Support**: User terrain edits modify pocket generation in real-time
+3. **Main Thread Safety**: All mesh/shape commits happen on main thread via dedicated helpers
+4. **Explicit Cleanup**: Clears all new fields when recycling chunks
 
 ---
 
-*Last updated: 2026-12-10 — intro flight sequence + zone system plan (§12): zones-as-entities decision, ZoneManager deterministic seeds, NarrativeTags/Flux abilities, cyan/orange CRT terminal UI canonicalized in §7, feature list filled.*
+## 14. Performance Audit & Refactors (SpitefulCartography)
+
+### 1. Zero-Allocation Buffer Pooling
+**Priority: High** — Pre-allocate scratch buffers to eliminate megabytes of heap churn per second.
+
+| File | Lines | Issue | Fix |
+|------|-------|-------|-----|
+| `LithoForgeBasalt.cs` | ~50-120 | `new List<Vector3>()`, `new float[,]` in `Forge()` | Add static scratch buffers: `DensityScratch[65*65]`, `VertsScratch[8192]`, `NormalsScratch[8192]`, `IndicesScratch[16384]`. Use `.Clear()` per chunk. |
+| `SubterraneanPocketForge.cs` | ~248-390 | `new float[,,] grid[dim+1, dim+1, dim+1]`, `new List<Vector3>()` in `BuildPocketMeshData()` | Add static scratch: `DensityScratch[65*65*65]`, `CellVertScratch[64*64*64]`, `VertScratch[8192]`, `AnomalyScratch[128]`. Use flat indexing helper. |
+| `SpitefulCartographer.cs` | ~170-235 | No chunk spawn cap — could spawn unlimited chunks per tick if Manifest query returns many sites | Add `_chunksSpawnedThisTick` counter, cap at 2-4 per `_PhysicsProcess` call. |
+
+### 2. Early-Out / Fast-Reject Guards
+**Priority: Medium** — Bounding-box + coarse probe before full voxel grid allocation.
+
+| File | Lines | Issue | Fix |
+|------|-------|-------|-----|
+| `SubterraneanPocketForge.cs` | ~248-263 | No bounding-box check before allocating 64³ grid | Add: if `site.Radius < 4f` or `activeStamps == null && rooms == null`, return early with empty data. |
+| `SpitefulCartographer.cs` | ~170-235 | Spawns pocket mesh for every matching site without limit | Add `_chunksSpawnedThisTick` counter, break outer loop when ≥4 chunks spawned. |
+
+### 3. Node, Mesh & Material Recycling
+**Priority: Medium-High** — Reuse pooled nodes instead of `QueueFree()` + new allocations.
+
+| File | Lines | Issue | Fix |
+|------|-------|-------|-----|
+| `SpitefulCartographer.cs` | ~35-310 | Creates new `MeshInstance3D`, `CollisionShape3D`, `MultiMeshInstance3D` per spawn; only clears fields in `RecycleChunk()` | Extend `_pool` to include pocket/crystal nodes. In `GetOrCreatePair()`, also grab pooled pocket mesh instance and collision shape. In `SpawnChunk()`, reuse existing instances instead of `new`. |
+| `SkylineScatter.cs` | ~30-65 | Already has `_pool` for boxes/beacons — good pattern, but no LOD culling | Add `_lodStep` check: hide/enable pooled slots based on chunk distance (`lodStep >= 2`). |
+| `PainterAdeptRydia.cs` | ~14-30 | `CreateBiomeMaterial()` allocates new `ShaderMaterial` per mesh | Cache materials in `static readonly Dictionary<int, ShaderMaterial> _materialsBySeed`. Return cached or create new. |
+
+### 4. RenderingServer & PhysicsServer3D Offload
+**Priority: Low-Medium** — Direct RIDs eliminate scene-tree overhead for distant LOD chunks.
+
+| File | Lines | Issue | Fix |
+|------|-------|-------|-----|
+| `SpitefulCartographer.cs` | ~170-235 | Uses Godot nodes (`MeshInstance3D`, `MultiMeshInstance3D`) for all pocket meshes/crystals | For distant chunks (`lodStep >= 2`), replace node children with `RenderingServer.InstanceCreate()` + `InstanceSetVisible(false)` and `PhysicsServer3D.BodySetShapeDisabled()`. Track RIDs in `_activeChunks[cell].PocketMeshRid`, etc. Clean up via `FreeRid()` in `_ExitTree()`. |
+| `SkylineScatter.cs` | ~80-140 | Uses pooled `MeshInstance3D` nodes for all skyline boxes | Same as above: switch to RIDs for distant slots (`dist > 200f`). Only use nodes for LOD=0/1. |
+
+### Summary
+**Top 5 wins** (quick wins, high impact):
+1. Pre-allocate `DensityScratch[65*65*65]` + `VertScratch[8192]` in `SubterraneanPocketForge.cs` → ~2MB heap churn eliminated per chunk spawn.
+2. Cache `ShaderMaterial` by seed in `PainterAdeptRystdia.cs` → 3-5 allocations per frame eliminated.
+3. Add `_chunksSpawnedThisTick` cap in `SpitefulCartographer.cs` → prevents frame spikes when many sites match.
+4. Pool pocket mesh/collision nodes alongside main chunk pair in `SpitefulCartographer.cs` → explicit cleanup, no leaks.
+5. Add early-out for small sites (`Radius < 4f`) in `SubterraneanPocketForge.cs` → skips full grid allocation for trivial features.
+
+---
+
+## 15. Build & Terrain Geometry Fixes (2026-12-25)
+
+### Compile Fixes (`heliotrope_enterprise`)
+Cleared blocking `dotnet build` errors so the project builds green (`0 Error(s)`):
+- **`ActionRequest.cs`** — Removed duplicated header and tail left by a bad edit (was causing `CS1022`).
+- **`ContentEngine.cs`** — Added `using HeliotropeEnterprise.Resonance;` so `ResonanceKernel` resolves (`CS0246`).
+- **`EnterpriseOrchestrator.cs`** — Qualified `HeliotropeEnterprise.ContentEngine.ContentEngine` (`CS0118`), passed `null` for `WorldState` into `ResonanceKernel` (`CS7036`), dropped invalid `await` on `void RegisterSystem` (`CS4008`), and added the missing empty `MutationPayload` dictionary argument to `ActionRequest` (`CS1503`).
+- **`Journal.cs`** — Added `using System;` and `using System.Threading.Tasks;` (`CS0246`).
+- **`Program.cs`** — Added `using HeliotropeEnterprise.Resonance;` (`CS0246`).
+
+### Terrain Geometry Fixes (`SpitefulCartography` & `Game`)
+Five root causes behind broken/overlapping/torn terrain geometry (all commented inline with `WHAT / WHY / HOW`):
+
+| File | Change | Why |
+|------|--------|-----|
+| `SpitefulCartographer.cs` (`SpawnChunk`) | Set `pair.Body.Scale` and `pair.Mesh.Scale` to `Vector3.One` | `LithoForgeBasalt.Forge` already outputs vertices and heights in world units. Scaling by `ChunkCellSize` (16×) blew every chunk up 16× on X/Y/Z, creating overlapping chunks and towering cliffs. |
+| `SpitefulCartographer.cs` (`EnsureChunk`), `Game.cs` (`SpawnInitialChunks`) | Pass world-space offset (`cell * chunkWorldSize`) and shared `_terrainBaseSeed` | `EnsureChunk` passed raw cell indices `(cell.X, cell.Y)` instead of world coords, and both paths derived a unique seed per cell — sampling discontinuous noise fields and creating vertical cliff seams along chunk borders. |
+| `SpitefulCartographer.cs` (`SpawnChunk`) | Always assign `pair.Mesh.Mesh = data.Mesh` | Previously replaced `data.Mesh` with `data.EntranceHoleMesh` whenever a cave entrance existed, discarding all surrounding terrain geometry. |
+| `SpitefulCartographer.cs` (`SpawnChunk`) | Change pocket Z offset from `-chunkWorldOrigin.Y` to `-chunkWorldOrigin.Z` | `chunkWorldOrigin.Y` is always `0f`, misaligning pocket meshes in Z on any chunk with `cell.Y != 0`. |
+| `SpitefulCartographer.cs` (`SpawnChunk`) | Compare `cell.Y` to `_lastCenterCell.Y` in Chebyshev gate | Previously compared `cell.Y` to `_lastCenterCell.X`, gating pocket spawns on the wrong row whenever `X != Z`. |
+
+---
+
+## 16. Constellation Bus Implementation & Warnings Gist (2026-12-25)
+
+### Constellation Bus (`autoloads/Constellation.cs`)
+Implemented and wired across all core autoloads; `dotnet build` green (`0 Error(s)`):
+- **Sync routing:** `RegisterHandler` / `UnregisterHandler` / `TryRequest` / `Request` (with fallback).
+- **Async routing + timeouts:** `RegisterAsyncHandler` / `RequestAsync` returning `ConstellationResult<T>` (`Ok`, `Value`, `TimedOut`, `Error`); transparent fallback to sync handlers.
+- **GDScript / `Variant` interop:** `RegisterVariantHandler` / `RequestVariant`.
+- **Capability registry:** `ConstellationCapability` records via `HasCapability`, `GetCapability`, `ListCapabilities`.
+- **Wired topics:**
+  - `ZoneManager` (`_Ready`): `zone.current`, `zone.find`, `zone.list`
+  - `WorldBlackboard` (`_Ready`): `flag.get`, `flag.has`, `flag.set`, `flag.context`
+  - `CharacterSheetManager` (`_Ready`): `sheet.stat`, `sheet.tags`, `sheet.abilities`
+  - `SaveManager` (`CallDeferred`): `save.exists`
+  - `SettingsManager` (`CallDeferred`): `settings.snapshot`
+  - `SceneManager` (`CallDeferred`): `scene.current`
+
+> `CallDeferred` is used for `SaveManager`, `SettingsManager`, and `SceneManager` because they precede `Constellation` in `project.godot`'s autoload order.
+
+### Build Warnings Gist (282 total, 0 errors — all non-blocking)
+Mostly analyzer/style noise rather than logic bugs:
+- **`CA1051` (~118)** — Visible instance fields (common in Godot `[Export]` scripts/structs).
+- **`CS8632` (~54)** — Nullable `?` annotations used outside a `#nullable enable` context.
+- **`CA1805` (~22)** — Redundant default field initializers (`= false`, `= 0`).
+- **`CA1822` (~20)** — Methods that don't access instance data and could be `static`.
+- **`CA1050` (~19)** — Types declared outside a namespace (autoloads/scripts at global scope).
+- **`CA1861` (~16)** — Inline constant array args that could be `static readonly`.
+- **Long tail (~33):** `CA1305` (7), `CA1852`/`CA1000`/`CA1869`/`CS4014` (3 each), plus a handful of minor naming/async/culture hints (`CS1998`, `CA1859`, `CA1720`, `CS0067`, etc.).
+
+---
+
+## 17. Buster / `PlayerShoot` System MVP (2026-12-25)
+
+Reusable MegaMan-style shooting foundation designed for the upcoming mining system MVP; `dotnet build` green (`0 Error(s)`):
+- **`systems/Combat/BusterShot.cs`**
+  - `ShotKind`: `Buster`, `ChargedBuster`, `MiningBeam`, `Custom`.
+  - `ShotConfig`: data-driven speed, damage, `MiningPower`, lifetime, cooldown, radius, color, `MaxActiveShots`, `Pierce`. Preset: `ShotConfig.BasicBuster` (yellow-gold orb, 28u/s, 0.16s cooldown, 3-shot active cap, 1.5s lifetime).
+  - `IBusterTarget` (`OnBusterHit(BusterHitContext hit)`) — hook for ore veins, crystals, destructibles, and enemies.
+  - `BusterProjectile` (`Area3D`) — glowing unshaded/emissive sphere; calls `IBusterTarget.OnBusterHit`, publishes `StarLight.TopicShotHit`, respects `Pierce`, tracks active shot count.
+- **`systems/Combat/BusterEmitter.cs`** — shared component attached to player bodies; handles cooldown, active shot cap, muzzle offset, camera/facing aim resolution, `SetConfig(...)`, `TryShoot(configOverride, directionOverride)`, and publishes `StarLight.TopicShotFired`.
+- **StarLight topics added:** `combat.shot.fired` (`TopicShotFired`), `combat.shot.hit` (`TopicShotHit`).
+- **Controller wiring:** `PlayerAvatar.cs` and `MmoPlayerController.cs` both attach `BusterEmitter`, expose `Buster`, `ShotFired`, and `PlayerShoot(directionOverride, configOverride)`, and trigger on `shoot` (respecting `InputLocked` on `PlayerAvatar`).
+- **Input map (`project.godot`):** `shoot` bound to `F` and `J` (avoids mouse camera steering conflicts).
+
+**Next hook (Mining MVP):** implement `IBusterTarget` on ore/crystal nodes or subscribe to `StarLight.TopicShotHit` and consume `hit.Config.MiningPower` / `hit.Point`.
+
+---
+
+*Last updated: 2026-12-25 — Buster / PlayerShoot MVP documented (§17).*

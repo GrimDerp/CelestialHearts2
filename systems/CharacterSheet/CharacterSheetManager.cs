@@ -43,6 +43,31 @@ public partial class CharacterSheetManager : Node
         _instance = this;
         SeedSheet();
         SyncZone();
+        RegisterCapabilities();
+    }
+
+    private void RegisterCapabilities()
+    {
+        var bus = Constellation.Instance;
+        if (bus == null) return;
+
+        bus.RegisterHandler<string, float>(
+            Constellation.TopicSheetStat,
+            GetStat,
+            "Queries a computed character/ship stat by name.",
+            nameof(CharacterSheetManager));
+
+        bus.RegisterHandler<IReadOnlyList<string>>(
+            Constellation.TopicSheetTags,
+            () => StoryTags,
+            "Lists story tags earned by the player.",
+            nameof(CharacterSheetManager));
+
+        bus.RegisterHandler<IReadOnlyList<string>>(
+            Constellation.TopicSheetAbilities,
+            () => ActiveAbilities,
+            "Lists currently active Flux abilities.",
+            nameof(CharacterSheetManager));
     }
 
     private void SeedSheet()
@@ -56,6 +81,9 @@ public partial class CharacterSheetManager : Node
         _baseStats["Hull Integrity"] = rng.RandfRange(85f, 100f);
         _baseStats["Flux Reserve"] = rng.RandfRange(60f, 95f);
         _baseStats["Reactor Output"] = rng.RandfRange(70f, 100f);
+        // Mobility stats: paper-doll modules, XP/level-up, and synthesis rules can modify these via the pipeline.
+        _baseStats["Move Speed"] = 13.8f;
+        _baseStats["Jump Velocity"] = 17.0f;
 
         // Flavor pool from the prototype: pick 3-4 by rng index instead of hardcoding.
         // A few carry template modifiers so equipping them actually moves the math.

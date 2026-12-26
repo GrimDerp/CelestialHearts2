@@ -1,4 +1,5 @@
 using Godot;
+using System;
 using System.Collections.Generic;
 
 public partial class SceneManager : Node
@@ -30,6 +31,19 @@ public partial class SceneManager : Node
 		};
 		AddChild(_overlayLayer);
 		_overlayLayer.AddChild(_overlay);
+		CallDeferred(nameof(RegisterCapabilities));
+	}
+
+	private void RegisterCapabilities()
+	{
+		var bus = Constellation.Instance;
+		if (bus == null) return;
+
+		bus.RegisterHandler<string>(
+			Constellation.TopicSceneCurrent,
+			() => GetTree().CurrentScene?.SceneFilePath ?? string.Empty,
+			"Returns the active scene resource path.",
+			nameof(SceneManager));
 	}
 
 	public void GoTo(string scenePath)
@@ -45,8 +59,15 @@ public partial class SceneManager : Node
 
 		FadeOut(fadeSeconds, () =>
 		{
-			GetTree().ChangeSceneToFile(scenePath);
-			FadeIn(fadeSeconds);
+			try
+			{
+				GetTree().ChangeSceneToFile(scenePath);
+				FadeIn(fadeSeconds);
+			}
+			catch (Exception e)
+			{
+				GD.PushError($"SceneManager: Failed to load {scenePath}: {e.Message}");
+			}
 		});
 	}
 

@@ -22,6 +22,37 @@ public partial class WorldBlackboard : Node
 	public override void _Ready()
 	{
 		_instance = this;
+		RegisterCapabilities();
+	}
+
+	private void RegisterCapabilities()
+	{
+		var bus = Constellation.Instance;
+		if (bus == null) return;
+
+		bus.RegisterHandler<string, string>(
+			Constellation.TopicFlagGet,
+			key => GetFlag(key),
+			"Reads a story flag value from WorldBlackboard.",
+			nameof(WorldBlackboard));
+
+		bus.RegisterHandler<string, bool>(
+			Constellation.TopicFlagHas,
+			HasFlag,
+			"Checks whether a story flag exists.",
+			nameof(WorldBlackboard));
+
+		bus.RegisterHandler<(string Key, string Value), bool>(
+			Constellation.TopicFlagSet,
+			req => { SetFlag(req.Key, req.Value); return true; },
+			"Writes a story flag into WorldBlackboard.",
+			nameof(WorldBlackboard));
+
+		bus.RegisterHandler<Dictionary<string, string>>(
+			Constellation.TopicFlagContext,
+			AsContext,
+			"Returns the full flag dictionary for Tracery context.",
+			nameof(WorldBlackboard));
 	}
 
 	public void SetFlag(string key, string value)

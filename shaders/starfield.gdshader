@@ -11,7 +11,7 @@ uniform float seed_offset = 0.0;
 
 // Live settings-menu uniforms
 uniform float star_density : hint_range(0.0, 2.0) = 1.0;
-uniform float nebula_intensity : hint_range(0.0, 1.5) = 0.75;
+uniform float nebula_intensity : hint_range(0.0, 1.5) = 0.55;
 uniform float planet_scale : hint_range(0.0, 2.0) = 1.0;
 uniform float dither_strength : hint_range(0.0, 1.0) = 0.35;
 
@@ -120,7 +120,7 @@ void fragment() {
 	vec3 dir = normalize(v_local_dir);
 
 	// 1. Deep space backdrop tinted by the zone's darkest palette row
-	vec3 deep_space = sample_palette(0, 0.15) * 0.02;
+	vec3 deep_space = sample_palette(0, 0.15) * 0.005;
 
 	// 2. Tilted galactic nebula cloud band + cosmic dust
 	vec3 galactic_normal = normalize(vec3(0.35, 0.82, -0.45));
@@ -129,7 +129,7 @@ void fragment() {
 	float n_detail = fbm(dir * 7.5 - vec3(0.0, time * 0.006, time * 0.003));
 	float dust_lane = smoothstep(0.42, 0.68, n_detail);
 
-	float cloud_mask = clamp((n_main * 0.75 + n_detail * 0.45 - 0.32) * (0.35 + band * 1.15), 0.0, 1.0);
+	float cloud_mask = clamp((n_main * 0.75 + n_detail * 0.45 - 0.37) * (0.35 + band * 1.15), 0.0, 1.0);
 	vec3 neb_col_a = sample_palette(1, 0.35);
 	vec3 neb_col_b = sample_palette(2, 0.65);
 	vec3 nebula = mix(neb_col_a, neb_col_b, smoothstep(0.3, 0.8, n_detail));

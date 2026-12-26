@@ -1,16 +1,60 @@
 using Godot;
+using CelestialHearts2.Systems.CharacterSheet;
+using CelestialHearts2.Systems.Combat;
 
 public partial class MmoPlayerController : CharacterBody3D
 {
     [Export] public MmoPlayerCameraRig CameraRig;
 
     [ExportGroup("Movement")]
-    [Export] public float RunSpeed = 7.5f;
+    [Export] public float RunSpeed = 15.0f;
     [Export] public float BackpedalMultiplier = 0.69f;
     [Export] public float KeyboardTurnSpeed = 2.6f; // Radians/sec when turning with A/D
-    [Export] public float JumpVelocity = 12.5f;
+    [Export] public float JumpVelocity = 25.0f;
 
     private float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
+    private BusterEmitter _buster;
+
+    public BusterEmitter Buster => _buster;
+    public System.Action<ShotFiredEvent> ShotFired;
+    public System.Action AltFirePressed;
+    public System.Action GrenadePressed;
+
+    public override void _Ready()
+    {
+        _buster = GetNodeOrNull<BusterEmitter>("BusterEmitter");
+        if (_buster == null)
+        {
+            _buster = new BusterEmitter { Name = "BusterEmitter" };
+            AddChild(_buster);
+        }
+        _buster.ShotFired += evt => ShotFired?.Invoke(evt);
+
+        SyncStatsFromSheet();
+        if (CharacterSheetManager.Instance != null)
+            CharacterSheetManager.Instance.Changed += SyncStatsFromSheet;
+    }
+
+    public override void _ExitTree()
+    {
+        if (CharacterSheetManager.Instance != null)
+            CharacterSheetManager.Instance.Changed -= SyncStatsFromSheet;
+    }
+
+    /// <summary>
+    /// Pulls effective Move Speed and Jump Velocity from Constellation / CharacterSheet stats.
+    /// </summary>
+    public void SyncStatsFromSheet()
+    {
+        var bus = Constellation.Instance;
+        if (bus == null) return;
+
+        float sheetSpeed = bus.Request<string, float>(Constellation.TopicSheetStat, "Move Speed", 0f);
+        if (sheetSpeed > 0f) RunSpeed = sheetSpeed;
+
+        float sheetJump = bus.Request<string, float>(Constellation.TopicSheetStat, "Jump Velocity", 0f);
+        if (sheetJump > 0f) JumpVelocity = sheetJump;
+    }
 
     public override void _PhysicsProcess(double delta)
     {
@@ -81,5 +125,37 @@ public partial class MmoPlayerController : CharacterBody3D
 
         Velocity = velocity;
         MoveAndSlide();
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (CameraRig == null || !CameraRig.IsGameplayActive) return;
+
+        if (@event.IsActionPressed("shoot"))
+            PlayerShoot();
+        else if (@event.IsActionPressed("alt_fire"))
+            PlayerAltFire();
+        else if (@event.IsActionPressed("grenade"))
+            PlayerGrenade();
+    }
+
+    /// <summary>
+    /// Extensible shoot entry point (basic buster MVP; swap Buster.ActiveConfig or pass an override).
+    /// </summary>
+    public bool PlayerShoot(Vector3? directionOverride = null, ShotConfig configOverride = null) =>
+        _buster != null && _buster.TryShoot(configOverride ?? _buster.ActiveConfig, directionOverride);
+
+    /// <summary>Stub hook for alternate fire mode (F).</summary>
+    public bool PlayerAltFire()
+    {
+        AltFirePressed?.Invoke();
+        return false;
+    }
+
+    /// <summary>Stub hook for grenade (G).</summary>
+    public bool PlayerGrenade()
+    {
+        GrenadePressed?.Invoke();
+        return false;
     }
 }

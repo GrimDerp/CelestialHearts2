@@ -11,6 +11,19 @@ public partial class SaveManager : Node
 	public override void _Ready()
 	{
 		_instance = this;
+		CallDeferred(nameof(RegisterCapabilities));
+	}
+
+	private void RegisterCapabilities()
+	{
+		var bus = Constellation.Instance;
+		if (bus == null) return;
+
+		bus.RegisterHandler<bool>(
+			Constellation.TopicSaveExists,
+			HasSave,
+			"Returns whether a save file exists.",
+			nameof(SaveManager));
 	}
 
 	public bool HasSave()
@@ -20,7 +33,7 @@ public partial class SaveManager : Node
 
 	public void NewGame()
 	{
-		Godot.Collections.Dictionary save = new()
+		var save = new Godot.Collections.Dictionary
 		{
 			["version"] = 1,
 			["playtime_seconds"] = 0f,
@@ -28,11 +41,16 @@ public partial class SaveManager : Node
 		};
 		WriteSave(save);
 
+		// Wait for Game node to be instantiated before triggering OnNewGame
 		var tree = (Engine.GetMainLoop() as SceneTree);
 		if (tree != null)
 		{
-			var game = tree.Root.GetNodeOrNull<Game>("Game");
-			game?.OnNewGame();
+			var gameNode = tree.Root;
+			if (gameNode is Node root)
+			{
+				var game = root.GetNodeOrNull<Game>("Game");
+				game?.OnNewGame();
+			}
 		}
 	}
 
