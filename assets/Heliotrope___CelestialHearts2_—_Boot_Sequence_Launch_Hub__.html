@@ -1,0 +1,2863 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="artifact-type" content="narrative">
+  <meta name="design-style" content="neon_noir">
+  <title>Heliotrope &amp; CelestialHearts2 — Boot Sequence Launch Hub &amp; Operations Console</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Sora:wght@400;500;600;700;800&family=Inter:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@1.43.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+
+      /* 1. Neon Noir base tuned with Heliotrope Concept 1 Midnight Indigo / Coral / Cyan / Amber */
+      --background: #091322;
+      --surface-container-low: #0d1b30;
+      --surface-container: #10223b;
+      --surface-container-high: #172e50;
+
+      --on-surface: #eef2f8;
+      --on-surface-variant: #9fb4cc;
+
+      --outline: #4b6587;
+      --outline-variant: #213756;
+
+      --primary: #e86f74;
+      --on-primary: #1a0608;
+      --primary-container: #4e1f29;
+      --on-primary-container: #ffd9db;
+      --secondary: #4fd1e8;
+      --on-secondary: #051821;
+      --tertiary: #f5b971;
+      --on-tertiary: #1f1303;
+      --error: #ff5c63;
+      --on-error: #1a0304;
+
+      --data-1: #e86f74;
+      --data-2: #4fd1e8;
+      --data-3: #f5b971;
+      --data-4: #b388ff;
+      --data-context: #627899;
+
+      --font-headline: 'Sora', sans-serif;
+      --font-body: 'Inter', sans-serif;
+      --font-label: 'Space Mono', monospace;
+
+      --rounded: 0.125rem;
+      --rounded-lg: 0.25rem;
+      --rounded-full: 0.5rem;
+
+      --glow-text: 0 0 8px currentColor;
+      --glow-primary: 0 0 16px color-mix(in srgb, var(--primary) 38%, transparent);
+      --glow-secondary: 0 0 16px color-mix(in srgb, var(--secondary) 35%, transparent);
+      --neon-border: 1px solid color-mix(in srgb, var(--primary) 32%, transparent);
+      --neon-border-lit: 1px solid color-mix(in srgb, var(--primary) 55%, transparent);
+      --cyan-border: 1px solid color-mix(in srgb, var(--secondary) 32%, transparent);
+      --cyan-border-lit: 1px solid color-mix(in srgb, var(--secondary) 55%, transparent);
+      --amber-border: 1px solid color-mix(in srgb, var(--tertiary) 35%, transparent);
+      --neon-inset: inset 0 0 12px color-mix(in srgb, var(--primary) 10%, transparent);
+      --cyan-inset: inset 0 0 12px color-mix(in srgb, var(--secondary) 10%, transparent);
+      --scanlines: repeating-linear-gradient(to bottom, transparent 0 3px, color-mix(in srgb, var(--on-surface) 2.5%, transparent) 3px 4px);
+
+      /* 3. Shared tokens */
+      --positive: #52d19c;
+      --warning: #f5b971;
+      --focus: var(--secondary);
+
+      /* Narrative type scale */
+      --display-size: clamp(2.15rem, 1.35rem + 3.2vw, 3.85rem);
+      --headline-size: clamp(1.5rem, 1.15rem + 1.5vw, 2.25rem);
+      --subhead-size: clamp(1.125rem, 1rem + 0.5vw, 1.375rem);
+      --body-size: clamp(1rem, 0.96rem + 0.2vw, 1.1rem);
+      --label-size: clamp(0.75rem, 0.72rem + 0.12vw, 0.8125rem);
+
+      /* Spacing scale (4pt base) */
+      --space-xs: 0.25rem;
+      --space-sm: 0.5rem;
+      --space-md: 1rem;
+      --space-lg: 1.5rem;
+      --space-xl: 2.5rem;
+      --space-2xl: 4rem;
+      --space-3xl: 5.5rem;
+
+      /* Motion */
+      --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+      --ease-in-out: cubic-bezier(0.65, 0, 0.35, 1);
+      --dur-micro: 120ms;
+      --dur-short: 220ms;
+      --dur-long: 420ms;
+    }
+
+    /* Base reset */
+    *, *::before, *::after { box-sizing: border-box; }
+    html { scroll-behavior: smooth; }
+    html, body { overflow-x: clip; margin: 0; padding: 0; }
+    header { position: static !important; }
+
+    body {
+      background-color: var(--background);
+      background-image: var(--scanlines);
+      color: var(--on-surface);
+      font-family: var(--font-body);
+      font-size: var(--body-size);
+      line-height: 1.62;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .page-grid {
+      display: grid;
+      gap: var(--space-2xl);
+      padding: var(--space-lg);
+      max-width: 1200px;
+      margin: 0 auto;
+      overflow: hidden;
+    }
+    .page-grid * { min-width: 0; }
+
+    /* Focus rings */
+    :focus-visible {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+    }
+
+    /* Typography */
+    h1, h2, h3, h4 {
+      font-family: var(--font-headline);
+      color: var(--on-surface);
+      margin: 0;
+    }
+    h1 {
+      font-size: var(--display-size);
+      font-weight: 800;
+      letter-spacing: -0.025em;
+      line-height: 1.08;
+    }
+    h2 {
+      font-size: var(--headline-size);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      line-height: 1.15;
+    }
+    h3 {
+      font-size: var(--subhead-size);
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      line-height: 1.25;
+    }
+    p {
+      margin: 0;
+      max-width: 66ch;
+      color: var(--on-surface-variant);
+    }
+    p strong { color: var(--on-surface); font-weight: 600; }
+
+    .kicker {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.1em;
+      color: var(--secondary);
+      text-shadow: var(--glow-text);
+      display: inline-block;
+    }
+    .kicker-coral {
+      color: var(--primary);
+    }
+    .kicker-amber {
+      color: var(--tertiary);
+    }
+
+    .mono-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+    }
+
+    /* Jump Navigation Strip */
+    .jump-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+      padding-bottom: var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+      align-items: center;
+      justify-content: space-between;
+    }
+    .jump-links {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+    .jump-link {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--on-surface-variant);
+      text-decoration: none;
+      padding: var(--space-sm) var(--space-md);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      min-height: 44px;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      transition: border-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-short) var(--ease-out);
+    }
+    .jump-link:hover {
+      color: var(--secondary);
+      border-color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+    }
+
+    /* Panels */
+    .neon-panel {
+      background: var(--surface-container);
+      border: var(--neon-border);
+      box-shadow: var(--neon-inset);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-lg);
+    }
+    .neon-panel.is-cyan {
+      border: var(--cyan-border);
+      box-shadow: var(--cyan-inset);
+    }
+    .neon-panel.is-neutral {
+      border: 1px solid var(--outline-variant);
+      box-shadow: none;
+    }
+    .recessed-well {
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+    }
+
+    /* Buttons */
+    .btn-neon {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      background: var(--surface-container);
+      color: var(--primary);
+      border: var(--neon-border-lit);
+      border-radius: var(--rounded);
+      padding: var(--space-sm) var(--space-lg);
+      min-height: 44px;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: var(--space-sm);
+      transition: box-shadow var(--dur-short) var(--ease-out),
+                  border-color var(--dur-short) var(--ease-out),
+                  background-color var(--dur-micro) var(--ease-out),
+                  color var(--dur-micro) var(--ease-out);
+    }
+    .btn-neon:hover:not(:disabled) {
+      border-color: var(--primary);
+      box-shadow: var(--glow-primary);
+      text-shadow: var(--glow-text);
+    }
+    .btn-neon:active:not(:disabled) {
+      background: var(--primary-container);
+    }
+    .btn-neon.is-cyan {
+      color: var(--secondary);
+      border: var(--cyan-border-lit);
+    }
+    .btn-neon.is-cyan:hover:not(:disabled) {
+      border-color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+      text-shadow: var(--glow-text);
+    }
+    .btn-neon.is-amber {
+      color: var(--tertiary);
+      border: var(--amber-border);
+    }
+    .btn-neon.is-amber:hover:not(:disabled) {
+      border-color: var(--tertiary);
+    }
+    .btn-neon.is-active {
+      background: var(--surface-container-high);
+      border-color: var(--secondary);
+      color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+    }
+    .btn-neon:disabled {
+      opacity: 0.45;
+      cursor: not-allowed;
+    }
+
+    /* Badges */
+    .badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-xs);
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      padding: var(--space-xs) var(--space-sm);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline);
+      color: var(--on-surface-variant);
+      background: var(--surface-container-low);
+    }
+    .badge-coral {
+      border-color: var(--primary);
+      color: var(--primary);
+      background: color-mix(in srgb, var(--primary) 12%, transparent);
+    }
+    .badge-cyan {
+      border-color: var(--secondary);
+      color: var(--secondary);
+      background: color-mix(in srgb, var(--secondary) 12%, transparent);
+    }
+    .badge-amber {
+      border-color: var(--tertiary);
+      color: var(--tertiary);
+      background: color-mix(in srgb, var(--tertiary) 12%, transparent);
+    }
+    .badge-positive {
+      border-color: var(--positive);
+      color: var(--positive);
+      background: color-mix(in srgb, var(--positive) 12%, transparent);
+    }
+
+    /* Forms & Inputs */
+    .field-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-xs);
+    }
+    .field-label {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.07em;
+      color: var(--on-surface-variant);
+    }
+    .field-input, .field-select, .field-textarea {
+      width: 100%;
+      font-family: var(--font-body);
+      font-size: 0.95rem;
+      color: var(--on-surface);
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline);
+      border-bottom: 2px solid var(--secondary);
+      border-radius: var(--rounded);
+      padding: 0.65rem 0.85rem;
+      min-height: 44px;
+      transition: border-color var(--dur-micro) var(--ease-out),
+                  box-shadow var(--dur-short) var(--ease-out);
+    }
+    .field-select {
+      padding-right: 2.2rem;
+    }
+    .field-input:focus, .field-select:focus, .field-textarea:focus {
+      outline: 2px solid var(--focus);
+      outline-offset: 2px;
+      border-color: var(--secondary);
+      box-shadow: var(--glow-secondary);
+    }
+    .field-textarea {
+      min-height: 84px;
+      resize: vertical;
+    }
+
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--secondary);
+      min-height: 36px;
+      cursor: pointer;
+    }
+
+    /* Layout Grids */
+    .section-block {
+      display: grid;
+      gap: var(--space-lg);
+      padding-top: var(--space-lg);
+      border-top: 1px solid var(--outline-variant);
+    }
+    .section-header {
+      display: grid;
+      gap: var(--space-sm);
+    }
+
+    .hero-split {
+      display: grid;
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 0.95fr);
+      gap: var(--space-xl);
+      align-items: start;
+    }
+
+    .studio-split {
+      display: grid;
+      grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+      gap: var(--space-lg);
+      align-items: start;
+    }
+
+    .card-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(min(260px, 100%), 1fr));
+      gap: var(--space-md);
+    }
+
+    .two-col {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+
+    .three-col {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+    }
+
+    .card-wrapper { container-type: inline-size; }
+    @container (min-width: 440px) {
+      .card-inner-split { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+    }
+    @container (max-width: 439px) {
+      .card-inner-split { grid-template-columns: minmax(0, 1fr); }
+    }
+
+    /* Hero & Boot Stage */
+    .hero-metrics {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: var(--space-md);
+      margin-top: var(--space-md);
+    }
+    .kpi-tile {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+    }
+    .kpi-value {
+      font-family: var(--font-headline);
+      font-size: clamp(1.35rem, 1.1rem + 0.8vw, 1.85rem);
+      font-weight: 700;
+      color: var(--secondary);
+      line-height: 1.15;
+      margin: var(--space-xs) 0;
+    }
+    .kpi-value.is-coral { color: var(--primary); }
+    .kpi-value.is-amber { color: var(--tertiary); }
+    .kpi-value.is-positive { color: var(--positive); }
+
+    .canvas-stage {
+      width: 100%;
+      aspect-ratio: 4 / 3;
+      min-height: 280px;
+      display: block;
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+    }
+
+    .roster-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-sm);
+    }
+
+    /* Tables */
+    .data-table-wrap {
+      overflow-x: auto;
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      text-align: left;
+      color: var(--on-surface-variant);
+      background: var(--surface-container-low);
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: 1px solid var(--outline);
+    }
+    td {
+      padding: var(--space-sm) var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+      color: var(--on-surface);
+      vertical-align: top;
+    }
+    tr:nth-child(even) td {
+      background: color-mix(in srgb, var(--surface-container-low) 55%, transparent);
+    }
+    tr.is-selected td {
+      background: var(--surface-container-high);
+      border-left: 2px solid var(--primary);
+    }
+    .num-cell {
+      font-family: var(--font-label);
+      text-align: right;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Code readout */
+    .code-well {
+      font-family: var(--font-label);
+      font-size: 0.8rem;
+      line-height: 1.5;
+      color: var(--on-surface);
+      background: var(--background);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded);
+      padding: var(--space-md);
+      overflow-x: auto;
+      white-space: pre-wrap;
+      word-break: break-word;
+      max-height: 320px;
+      overflow-y: auto;
+    }
+
+    /* Status & Feedback messages */
+    .inline-status {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      padding: var(--space-sm) var(--space-md);
+      border-radius: var(--rounded);
+      border: 1px solid var(--outline-variant);
+      background: var(--surface-container-low);
+      color: var(--on-surface);
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    .inline-status.is-success {
+      border-color: var(--positive);
+      color: var(--positive);
+    }
+    .inline-status.is-error {
+      border-color: var(--error);
+      color: var(--error);
+    }
+    .inline-status.is-warning {
+      border-color: var(--tertiary);
+      color: var(--tertiary);
+    }
+
+    /* QR Matrix */
+    .qr-box {
+      display: grid;
+      grid-template-columns: auto minmax(0, 1fr);
+      gap: var(--space-md);
+      align-items: center;
+    }
+    .qr-svg {
+      width: 128px;
+      height: 128px;
+      background: var(--on-surface);
+      padding: 8px;
+      border-radius: var(--rounded);
+      flex-shrink: 0;
+    }
+
+    /* Chart Container */
+    .chart-box {
+      position: relative;
+      min-height: 340px;
+      width: 100%;
+    }
+
+    /* Details / Collapsible */
+    details.spec-drawer {
+      background: var(--surface-container-low);
+      border: 1px solid var(--outline-variant);
+      border-radius: var(--rounded-lg);
+      padding: var(--space-md);
+    }
+    details.spec-drawer summary {
+      font-family: var(--font-label);
+      font-size: var(--label-size);
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: var(--secondary);
+      cursor: pointer;
+      min-height: 36px;
+      display: flex;
+      align-items: center;
+      gap: var(--space-sm);
+    }
+    details.spec-drawer[open] summary {
+      margin-bottom: var(--space-md);
+      border-bottom: 1px solid var(--outline-variant);
+      padding-bottom: var(--space-sm);
+    }
+
+    /* Scroll reveal */
+    .reveal-item {
+      opacity: 0;
+      transform: translateY(10px);
+      transition: opacity var(--dur-long) var(--ease-out),
+                  transform var(--dur-long) var(--ease-out);
+    }
+    .reveal-item.is-visible {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    @media (max-width: 900px) {
+      .hero-split, .studio-split {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .three-col {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (max-width: 640px) {
+      .page-grid {
+        padding: var(--space-md);
+        gap: var(--space-xl);
+      }
+      .hero-metrics, .two-col {
+        grid-template-columns: minmax(0, 1fr);
+      }
+      .qr-box {
+        grid-template-columns: minmax(0, 1fr);
+      }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, *::before, *::after {
+        animation-duration: 0.01ms !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+      .reveal-item {
+        opacity: 1;
+        transform: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="page-grid">
+
+    <!-- Navigation Header -->
+    <header class="jump-nav">
+      <div>
+        <span class="kicker">Heliotrope Enterprise // Godot 4.7 Launch Console</span>
+      </div>
+      <nav class="jump-links" aria-label="Section index">
+        <a class="jump-link" href="#boot-showcase">01 Boot Sequence</a>
+        <a class="jump-link" href="#ship-designer">02 Design ShipAI</a>
+        <a class="jump-link" href="#mail-capture">03 Day 0 Mail Flow</a>
+        <a class="jump-link" href="#boot-key">04 QR Boot Key</a>
+        <a class="jump-link" href="#financial-model">05 Runway &amp; Fees</a>
+      </nav>
+    </header>
+
+    <!-- SECTION 1: INTRO / SPLASH / PRODUCT EXCITEMENT & 3-STAGE EVOLUTION SHOWCASE -->
+    <section id="boot-showcase" class="hero-split">
+      <div style="display:grid; gap: var(--space-md);">
+        <span class="kicker kicker-coral">CelestialHearts2 &middot; Transmedia Bootstrapping Flywheel</span>
+        <h1>Sentient StarShipAIs That Boot From Geometry Into Legend</h1>
+        <p>
+          <strong>Heliotrope</strong> turns early indie development constraints into the core diegetic hook of
+          <strong>CelestialHearts2</strong> (Godot 4.7, C#). Every player-designed and AI GM-generated StarShipAI
+          awakens as a wireframe primitive cube or capsule, compiles into a 16-bit pixel sprite, and resolves into
+          high-resolution anime rigging as its consciousness stabilizes.
+        </p>
+        <p>
+          Rather than burning two years of runway in silence, four zero-inventory media layers—a coloring book, a
+          retro 90s arcade duel deck, a serialized light novel, and a capped Founding Agent tier—fund core engine
+          engineering while feeding canon ships straight into the playable build.
+        </p>
+
+        <div class="hero-metrics">
+          <div class="kpi-tile">
+            <div class="mono-label">Visual Hook</div>
+            <div class="kpi-value is-coral">3 Stages</div>
+            <div class="mono-label">Cube &rarr; 16-Bit &rarr; HD</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="mono-label">Sprint Window</div>
+            <div class="kpi-value">14 Days</div>
+            <div class="mono-label">Dec 26 &rarr; Jan 9</div>
+          </div>
+          <div class="kpi-tile">
+            <div class="mono-label">Founding Cap</div>
+            <div class="kpi-value is-amber">25–50</div>
+            <div class="mono-label">$250–$500 Canon Slots</div>
+          </div>
+        </div>
+
+        <!-- 4-Layer Flywheel Summary -->
+        <div class="card-grid" style="margin-top: var(--space-sm);">
+          <div class="neon-panel is-neutral" style="padding: var(--space-md);">
+            <span class="badge badge-coral">Layer 1 &middot; Weeks 1–4</span>
+            <h3 style="margin-top: var(--space-xs);">Boot Sequence Coloring &amp; Pixel Book</h3>
+            <p style="font-size: 0.92rem; margin-top: var(--space-xs);">
+              Amazon KDP &amp; PDF (Itch.io / Etsy). 36–48 pages of geometric-to-anime progression with a back-cover QR Boot Key.
+            </p>
+          </div>
+          <div class="neon-panel is-neutral" style="padding: var(--space-md);">
+            <span class="badge badge-cyan">Layer 2 &middot; Weeks 4–10</span>
+            <h3 style="margin-top: var(--space-xs);">Agent Duel Zine &amp; Evolution Deck</h3>
+            <p style="font-size: 0.92rem; margin-top: var(--space-xs);">
+              18-card DriveThruCards deck with blank templates fueling the monthly <strong>#BootMyShipAI</strong> contest.
+            </p>
+          </div>
+          <div class="neon-panel is-neutral" style="padding: var(--space-md);">
+            <span class="badge badge-amber">Layer 3 &middot; Months 2–4</span>
+            <h3 style="margin-top: var(--space-xs);">First Boot Serialized Light Novel</h3>
+            <p style="font-size: 0.92rem; margin-top: var(--space-xs);">
+              25,000 words across 5 episodes; Ch. 1–2 free on Royal Road / Substack, Ch. 3–5 gated at $5/mo.
+            </p>
+          </div>
+          <div class="neon-panel is-neutral" style="padding: var(--space-md);">
+            <span class="badge badge-positive">Layer 4 &middot; Months 3–6+</span>
+            <h3 style="margin-top: var(--space-xs);">Founding Agent &amp; Godot 4.7 Core</h3>
+            <p style="font-size: 0.92rem; margin-top: var(--space-xs);">
+              25–50 custom canon NPCs ingested via <code style="font-family:var(--font-label);">ShipAiFactory</code> JSON (~$8,750+ runway).
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Interactive 3-Stage Evolution Shader Simulator -->
+      <div class="neon-panel is-cyan" style="display:grid; gap: var(--space-md);">
+        <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-sm);">
+          <div>
+            <span class="kicker">StarShipEvolutionDriver.cs &middot; Live Preview</span>
+            <h3 id="showcase-ship-title">KEEL-0 — Heavy Carrier / Tank</h3>
+          </div>
+          <span class="badge badge-cyan" id="showcase-flux-badge">SolarFlux</span>
+        </div>
+
+        <canvas id="evolution-canvas" class="canvas-stage" width="640" height="480" aria-label="Interactive 3-stage StarShipAI evolution shader preview"></canvas>
+
+        <div class="field-group">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <label class="field-label" for="evolution-slider">Shader Parameter: evolution_t (0.00 &rarr; 2.00)</label>
+            <span class="mono-label" id="evolution-readout" style="color:var(--secondary);">t = 1.00 (16-Bit Sprite)</span>
+          </div>
+          <input type="range" id="evolution-slider" min="0" max="2" step="0.01" value="1.0" oninput="onEvolutionSliderChange(this.value)">
+        </div>
+
+        <div style="display:flex; flex-wrap:wrap; gap: var(--space-sm);">
+          <button type="button" class="btn-neon is-cyan" onclick="tweenEvolutionTo(0)">1: Primitive</button>
+          <button type="button" class="btn-neon is-cyan" onclick="tweenEvolutionTo(1)">2: 16-Bit Pixel</button>
+          <button type="button" class="btn-neon is-cyan" onclick="tweenEvolutionTo(2)">3: HD Anime</button>
+          <button type="button" class="btn-neon" id="btn-play-sequence" onclick="toggleBootSequencePlay()">
+            <i data-lucide="play" style="width:15px;height:15px;"></i> Run Boot Sequence
+          </button>
+        </div>
+
+        <div>
+          <div class="field-label" style="margin-bottom: var(--space-xs);">Hero Roster Showcase (Tab Cycle)</div>
+          <div class="roster-pills" id="hero-roster-pills"></div>
+        </div>
+
+        <div class="recessed-well" style="display:grid; gap: var(--space-xs);">
+          <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:var(--space-xs);">
+            <span class="mono-label">CreativeSeed DNA</span>
+            <span class="mono-label" id="showcase-seed-tag" style="color:var(--tertiary);">seed:ship:keel_0</span>
+          </div>
+          <p id="showcase-lore-line" style="font-size:0.92rem; color:var(--on-surface);">
+            Oversized beveled monolith cube &rarr; armored tugboat sprite &rarr; stoic navigator in prow-plate greatcoat.
+          </p>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: DESIGN YOUR OWN STARSHIPAI + SHIP_AI_FACTORY INTAKE SPEC & SCOPE CAP -->
+    <section id="ship-designer" class="section-block reveal-item">
+      <div class="section-header">
+        <span class="kicker">Layer 2 #BootMyShipAI Contest &amp; Layer 4 Founding Agent Spec</span>
+        <h2>Design Your Own StarShipAI &amp; Validate the ShipAiFactory Schema</h2>
+        <p>
+          Every custom StarShipAI—whether sketched on a blank Concept 2 Duel Card or commissioned at the Founding Agent
+          tier—compiles into one deterministic <code style="font-family:var(--font-label);">ShipAiFactory</code> JSON
+          contract mirroring <code style="font-family:var(--font-label);">MonsterFactory.cs</code>. Configure a ship
+          below to render its three evolution stages and enforce the <strong>1 Sketch + 1 Revision</strong> engineering cap.
+        </p>
+      </div>
+
+      <div class="studio-split">
+        <!-- Designer Controls -->
+        <div class="neon-panel" style="display:grid; gap: var(--space-md);">
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="custom-callsign">Agent Callsign</label>
+              <input class="field-input" id="custom-callsign" type="text" value="VESPER-04" maxlength="20" oninput="updateCustomShip()">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="custom-role">Fleet Role / Archetype</label>
+              <select class="field-select" id="custom-role" onchange="updateCustomShip()">
+                <option value="carrier">Heavy Carrier / Tank</option>
+                <option value="interceptor">Scout / Interceptor</option>
+                <option value="collector">Solar Collector / Support</option>
+                <option value="artillery">Point-Defense / Artillery</option>
+                <option value="recon">Sensor / Recon Array</option>
+                <option value="relay" selected>Comms / Lattice Relay</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="custom-primitive">Stage 1 Primitive Geometry</label>
+              <select class="field-select" id="custom-primitive" onchange="updateCustomShip()">
+                <option value="cube">Beveled Monolith Cube</option>
+                <option value="capsule">Segmented Capsule</option>
+                <option value="tetra">Sleek Tetrahedron</option>
+                <option value="octa" selected>Floating Octahedron</option>
+                <option value="icosa">Orbital Icosahedron</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="custom-flux">AetherWeave Flux Tag</label>
+              <select class="field-select" id="custom-flux" onchange="updateCustomShip()">
+                <option value="LunarFlux">LunarFlux (Twilight Violet)</option>
+                <option value="SolarFlux">SolarFlux (Lantern Amber)</option>
+                <option value="VoidFlux">VoidFlux (Crimson Eye)</option>
+                <option value="AstralFlux" selected>AstralFlux (Electric Cyan)</option>
+                <option value="TerraNova">TerraNova (Boreal Mint)</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="custom-directive">Primary Directive</label>
+              <select class="field-select" id="custom-directive" onchange="updateCustomShip()">
+                <option value="THERMAL_OPTIMIZATION">Thermal Optimization (+15% Dissipation)</option>
+                <option value="ASTRO_NAVIGATION" selected>Astro-Navigation (+10% Delta-V)</option>
+                <option value="BIOME_STABILIZATION">Biome Stabilization (-10% O2 Burn)</option>
+                <option value="RESOURCE_EXTRACTION">Resource Extraction (+15% Mining)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="custom-core">Cognitive Core Type</label>
+              <select class="field-select" id="custom-core" onchange="updateCustomShip()">
+                <option value="QUANTUM_HEURISTIC" selected>Quantum Heuristic</option>
+                <option value="NEURAL_SYNAPSE">Neural Synapse</option>
+                <option value="SYNTHETIC_LOGIC">Synthetic Logic</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="three-col">
+            <div class="field-group">
+              <label class="field-label" for="stat-hull">Hull Integrity (<span id="val-hull">78</span>)</label>
+              <input type="range" id="stat-hull" min="30" max="100" value="78" oninput="updateCustomShip()">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="stat-thrust">Ion Thrust (<span id="val-thrust">84</span>)</label>
+              <input type="range" id="stat-thrust" min="30" max="100" value="84" oninput="updateCustomShip()">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="stat-faith">Resonance Faith (<span id="val-faith">92</span>)</label>
+              <input type="range" id="stat-faith" min="30" max="100" value="92" oninput="updateCustomShip()">
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="custom-motto">Tracery Quirk &amp; Awakening Motto</label>
+            <input class="field-input" id="custom-motto" type="text" maxlength="90"
+                   value="Aligns star-lattice relays before the orbital dawn." oninput="updateCustomShip()">
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap: var(--space-sm);">
+            <button type="button" class="btn-neon is-cyan" onclick="randomizeCustomShip()">
+              <i data-lucide="shuffle" style="width:15px;height:15px;"></i> Roll CreativeSeed
+            </button>
+            <button type="button" class="btn-neon" onclick="saveCustomShipToRoster()">
+              <i data-lucide="bookmark-plus" style="width:15px;height:15px;"></i> Save to Hangar Roster
+            </button>
+            <button type="button" class="btn-neon is-amber" onclick="downloadCustomShipJson()">
+              <i data-lucide="download" style="width:15px;height:15px;"></i> Export ShipAiFactory JSON
+            </button>
+          </div>
+
+          <div id="custom-ship-status" class="inline-status" style="display:none;"></div>
+        </div>
+
+        <!-- Live Card & 3-Stage Preview + ShipAiFactory JSON -->
+        <div style="display:grid; gap: var(--space-md);">
+          <div class="neon-panel is-cyan card-wrapper" style="display:grid; gap: var(--space-md);">
+            <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-sm);">
+              <div>
+                <span class="kicker">Agent Duel Card &amp; 3-Stage Evolution Strip</span>
+                <h3 id="card-preview-title">VESPER-04 // Comms / Lattice Relay</h3>
+              </div>
+              <span class="badge badge-cyan" id="card-preview-hash">HASH: 0x4F2A</span>
+            </div>
+
+            <div class="three-col" id="custom-stage-strip">
+              <div class="recessed-well" style="text-align:center; padding:var(--space-sm);">
+                <div class="mono-label" style="margin-bottom:var(--space-xs);">0.0 Primitive</div>
+                <canvas id="custom-canvas-0" width="180" height="140" style="width:100%; height:auto; display:block; border-radius:var(--rounded);"></canvas>
+              </div>
+              <div class="recessed-well" style="text-align:center; padding:var(--space-sm);">
+                <div class="mono-label" style="margin-bottom:var(--space-xs);">1.0 16-Bit Sprite</div>
+                <canvas id="custom-canvas-1" width="180" height="140" style="width:100%; height:auto; display:block; border-radius:var(--rounded);"></canvas>
+              </div>
+              <div class="recessed-well" style="text-align:center; padding:var(--space-sm);">
+                <div class="mono-label" style="margin-bottom:var(--space-xs);">2.0 HD Anime</div>
+                <canvas id="custom-canvas-2" width="180" height="140" style="width:100%; height:auto; display:block; border-radius:var(--rounded);"></canvas>
+              </div>
+            </div>
+
+            <div class="recessed-well" style="display:grid; gap:var(--space-xs);">
+              <div style="display:flex; flex-wrap:wrap; gap:var(--space-sm); align-items:center;">
+                <span class="badge badge-coral" id="card-badge-directive">ASTRO_NAVIGATION</span>
+                <span class="badge badge-amber" id="card-badge-core">QUANTUM_HEURISTIC</span>
+                <span class="mono-label" id="card-stats-line">HULL 78 &middot; THRUST 84 &middot; FAITH 92</span>
+              </div>
+              <p id="card-motto-line" style="font-size:0.92rem; color:var(--on-surface);">
+                &ldquo;Aligns star-lattice relays before the orbital dawn.&rdquo;
+              </p>
+            </div>
+          </div>
+
+          <!-- Saved Hangar Roster -->
+          <div class="neon-panel is-neutral" style="display:grid; gap: var(--space-sm);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="mono-label">Saved Hangar Roster (Persisted Locally)</span>
+              <span class="mono-label" id="roster-count-label">0 custom ships saved</span>
+            </div>
+            <div id="saved-roster-list" style="display:grid; gap: var(--space-xs);">
+              <p style="font-size:0.9rem;">No custom ships saved yet. Customize a callsign above and click <strong>Save to Hangar Roster</strong>.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Founding Agent Intake Spec & Scope Cap -->
+      <div class="neon-panel" style="display:grid; gap: var(--space-md);">
+        <div style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:var(--space-md);">
+          <div>
+            <span class="kicker kicker-amber">Founding Agent SLA &amp; Engineering Guardrails (Layer 4)</span>
+            <h3 style="margin-top:var(--space-xs);">Why ShipAiFactory Caps Revisions at 1 Sketch + 1 Revision</h3>
+          </div>
+          <span class="badge badge-amber">Target: 25–50 Backers @ $250–$500</span>
+        </div>
+
+        <div class="three-col">
+          <div class="recessed-well">
+            <div class="mono-label" style="color:var(--primary);">01 &middot; Scope Cap &amp; Revision Gate</div>
+            <p style="font-size:0.92rem; margin-top:var(--space-xs);">
+              Each backer receives <strong>1 conceptual silhouette sketch</strong> + <strong>1 consolidated revision pass</strong>.
+              No mid-pipeline archetype swaps, protecting Godot 4.7 core gameplay hours.
+            </p>
+          </div>
+          <div class="recessed-well">
+            <div class="mono-label" style="color:var(--secondary);">02 &middot; Delivery Window SLA</div>
+            <p style="font-size:0.92rem; margin-top:var(--space-xs);">
+              Batched <strong>14-day delivery window</strong> per 5-agent cohort. Backer signs off on Stage 1–3 sheet before
+              JSON ingestion into <code style="font-family:var(--font-label);">res://data/ship_ai_roster.json</code>.
+            </p>
+          </div>
+          <div class="recessed-well">
+            <div class="mono-label" style="color:var(--tertiary);">03 &middot; Zero Bespoke C# Rule</div>
+            <p style="font-size:0.92rem; margin-top:var(--space-xs);">
+              <code style="font-family:var(--font-label);">ShipAiFactory</code> mirrors <code style="font-family:var(--font-label);">MonsterFactory.cs</code>:
+              100% data-driven stats, <code style="font-family:var(--font-label);">AetherWeave</code> Flux tag, and Tracery dialogue hooks.
+            </p>
+          </div>
+        </div>
+
+        <!-- Engineering Hours Stress Calculator -->
+        <div class="two-col" style="align-items:end;">
+          <div class="field-group">
+            <label class="field-label" for="fa-slots-slider">Founding Agent Slots Sold: <strong id="fa-slots-val" style="color:var(--tertiary);">25</strong> slots</label>
+            <input type="range" id="fa-slots-slider" min="10" max="50" step="5" value="25" oninput="updateFoundingCapCalc()">
+          </div>
+          <div class="field-group">
+            <label class="field-label" for="fa-rev-mode">Revision Policy</label>
+            <select class="field-select" id="fa-rev-mode" onchange="updateFoundingCapCalc()">
+              <option value="capped" selected>Capped SLA (1 Sketch + 1 Revision &rarr; 3.5 hrs/ship)</option>
+              <option value="uncapped">Uncapped Custom Revisions (9.0 hrs/ship risk)</option>
+            </select>
+          </div>
+        </div>
+        <div id="fa-capacity-readout" class="inline-status is-success"></div>
+
+        <details class="spec-drawer">
+          <summary>Inspect Live ShipAiFactory.json &amp; C# Data Contract</summary>
+          <pre id="ship-factory-json" class="code-well"></pre>
+        </details>
+      </div>
+    </section>
+
+    <!-- SECTION 3: DAY 0 MAIL CAPTURE TOOL & WELCOME FLOW -->
+    <section id="mail-capture" class="section-block reveal-item">
+      <div class="section-header">
+        <span class="kicker">Day 0 Gating Dependency &middot; Before Day 5 Video Traffic Hits</span>
+        <h2>Day 0 Mail Capture Tool &amp; Automated Welcome Flow</h2>
+        <p>
+          The Day 5–9 shader showcase videos and the <code style="font-family:var(--font-label);">#BootMyShipAI</code>
+          contest route all traffic through one permanent redirect endpoint (<code style="font-family:var(--font-label);">go.heliotrope.game/boot</code>)
+          into a live Email Service Provider before Steamworks clears review. Compare providers and test the 3-step welcome
+          drip below.
+        </p>
+      </div>
+
+      <!-- ESP Comparison Table -->
+      <div class="data-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ESP Provider</th>
+              <th>Day 0 Readiness</th>
+              <th>Free Tier / Cost</th>
+              <th>Welcome Automation &amp; Tags</th>
+              <th>Best Role in Flywheel</th>
+            </tr>
+          </thead>
+          <tbody id="esp-comparison-body">
+            <tr data-esp="mailerlite" class="is-selected">
+              <td><strong>MailerLite</strong> <span class="badge badge-cyan" style="margin-left:4px;">Recommended</span></td>
+              <td>&lt; 2 hrs (hosted Day 0 form + custom thank-you redirect)</td>
+              <td class="num-cell">Free &le; 1,000 subs</td>
+              <td>Visual 3-email drip, custom fields (<code style="font-family:var(--font-label);">callsign</code>, <code style="font-family:var(--font-label);">boot_source</code>), webhook export</td>
+              <td>Layer 1 Boot Key delivery + Layer 2 contest segmentation</td>
+            </tr>
+            <tr data-esp="convertkit">
+              <td><strong>ConvertKit (Kit)</strong></td>
+              <td>&lt; 2 hrs (Newsletter free plan + Creator Network)</td>
+              <td class="num-cell">Free &le; 10,000 subs</td>
+              <td>Tag-based sequences (free tier allows 1 automation sequence); strong indie creator deliverability</td>
+              <td>Rapid list scaling &amp; Ko-fi/Gumroad digital PDF upsells</td>
+            </tr>
+            <tr data-esp="substack">
+              <td><strong>Substack</strong></td>
+              <td>&lt; 1 hr (zero config, built-in discovery)</td>
+              <td class="num-cell">$0 (10% paid cut)</td>
+              <td>Single welcome email only; lacks conditional Boot Key / contest tag branching</td>
+              <td>Layer 3 <em>First Boot</em> serialized light novel chapters</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- Live Capture Form + Welcome Flow Simulator -->
+      <div class="studio-split">
+        <form class="neon-panel is-cyan" style="display:grid; gap:var(--space-md);" onsubmit="submitDay0Capture(event)">
+          <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-sm);">
+            <span class="kicker">Day 0 Capture Endpoint</span>
+            <span class="badge badge-amber" id="redirect-mode-badge">Route &rarr; Itch.io + Mail List</span>
+          </div>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="esp-select">Active ESP Provider</label>
+              <select class="field-select" id="esp-select" onchange="onEspChange()">
+                <option value="mailerlite" selected>MailerLite (Segmented Drip)</option>
+                <option value="convertkit">ConvertKit / Kit (High-Cap Free)</option>
+                <option value="substack">Substack (Light Novel Hub)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="redirect-phase">Permanent Redirect Target</label>
+              <select class="field-select" id="redirect-phase" onchange="onRedirectPhaseChange()">
+                <option value="itch" selected>Days 0–14: Itch.io + Coloring Book PDF</option>
+                <option value="steam">Weeks 3–4+: Steamworks Coming Soon</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="capture-email">Pilot Email Address</label>
+            <input class="field-input" id="capture-email" type="email" placeholder="pilot@starship-ai.example" required>
+          </div>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="capture-source">Acquisition Funnel Tag</label>
+              <select class="field-select" id="capture-source">
+                <option value="day5_shader_video">Day 5–9 Evolution Shader Video</option>
+                <option value="kdp_boot_book">Layer 1 Boot Sequence Coloring Book</option>
+                <option value="bootmyshipai_contest">Layer 2 #BootMyShipAI Contest</option>
+                <option value="first_boot_novel">Layer 3 First Boot Light Novel</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="capture-callsign">Optional Starter Callsign</label>
+              <input class="field-input" id="capture-callsign" type="text" placeholder="KEEL-0 or Custom" maxlength="20">
+            </div>
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:var(--space-sm);">
+            <button type="submit" class="btn-neon is-cyan">
+              <i data-lucide="send" style="width:15px;height:15px;"></i> Simulate Capture &amp; Trigger Welcome Flow
+            </button>
+            <button type="button" class="btn-neon" onclick="exportCapturedLeadsCsv()">
+              <i data-lucide="file-spreadsheet" style="width:15px;height:15px;"></i> Export Test Leads CSV
+            </button>
+          </div>
+
+          <div id="capture-feedback" class="inline-status" style="display:none;"></div>
+        </form>
+
+        <!-- 3-Step Welcome Automation Timeline & ResonanceDispatch Preview -->
+        <div class="neon-panel is-neutral" style="display:grid; gap:var(--space-md);">
+          <div style="display:flex; justify-content:space-between; align-items:center;">
+            <span class="kicker kicker-amber">Automated 72-Hour Welcome Flow</span>
+            <span class="mono-label" id="capture-count-badge">0 test signups logged</span>
+          </div>
+
+          <div style="display:grid; gap:var(--space-sm);" id="welcome-drip-steps">
+            <div class="recessed-well">
+              <div style="display:flex; justify-content:space-between;">
+                <span class="mono-label" style="color:var(--secondary);">T + 0 min &middot; Instant Confirmation</span>
+                <span class="mono-label">PigeonPost Dispatch #01</span>
+              </div>
+              <p style="font-size:0.9rem; margin-top:var(--space-xs);">
+                Delivers a 4-page printable Boot Sequence PDF sampler, links the permanent redirect destination, and
+                explains how the back-cover QR Boot Key unlocks the starter shader in Godot 4.7.
+              </p>
+            </div>
+            <div class="recessed-well">
+              <div style="display:flex; justify-content:space-between;">
+                <span class="mono-label" style="color:var(--primary);">T + 24 hrs &middot; #BootMyShipAI Hook</span>
+                <span class="mono-label">PigeonPost Dispatch #02</span>
+              </div>
+              <p style="font-size:0.9rem; margin-top:var(--space-xs);">
+                Sends the blank &ldquo;Design Your Own Ship AI&rdquo; card template + 1-paragraph IP licensing terms so
+                readers can enter the monthly contest immediately.
+              </p>
+            </div>
+            <div class="recessed-well">
+              <div style="display:flex; justify-content:space-between;">
+                <span class="mono-label" style="color:var(--tertiary);">T + 72 hrs &middot; Lore &amp; Warm Funnel</span>
+                <span class="mono-label">PigeonPost Dispatch #03</span>
+              </div>
+              <p style="font-size:0.9rem; margin-top:var(--space-xs);">
+                Drops <em>First Boot</em> Chapter 1 excerpt and invites subscribers to follow the Steam / Itch.io
+                devlog ahead of the Founding Agent cohort.
+              </p>
+            </div>
+          </div>
+
+          <details class="spec-drawer">
+            <summary>Inspect ResonanceDispatch Webhook &amp; Test Log</summary>
+            <pre id="capture-payload-preview" class="code-well"></pre>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 4: QR "BOOT KEY" REDEMPTION MECHANISM & GODOT 4.7 VALIDATOR -->
+    <section id="boot-key" class="section-block reveal-item">
+      <div class="section-header">
+        <span class="kicker kicker-coral">Layer 1 &rarr; Core Demo Entitlement Pipeline</span>
+        <h2>QR &ldquo;Boot Key&rdquo; Redemption Mechanism &amp; Godot 4.7 Offline Validator</h2>
+        <p>
+          Someone scanning the final page of the Amazon KDP coloring book needs an immediate, zero-friction unlock even
+          before Steamworks goes live. Our hybrid architecture combines a <strong>permanent redirect URL</strong> (for
+          Itch.io key-bundle claims and later Steam DLC routing) with a <strong>deterministic offline checksum
+          code</strong> (<code style="font-family:var(--font-label);">BootKeyValidator.cs</code>) inside Godot 4.7 so
+          players can type their printed key offline and unlock the starter shader immediately.
+        </p>
+      </div>
+
+      <div class="studio-split">
+        <!-- QR Key Forge -->
+        <div class="neon-panel" style="display:grid; gap:var(--space-md);">
+          <span class="kicker">1. Print-Ready QR &amp; Offline Key Generator</span>
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="qr-chassis">Unlockable Starter Chassis</label>
+              <select class="field-select" id="qr-chassis" onchange="generateBootKey()">
+                <option value="KEEL0" selected>KEEL-0 (Pyrotechnic Coral Shader)</option>
+                <option value="VERV7">VERVE-7 (Electric Cyan Trail)</option>
+                <option value="SOLIS">SOLIS-A (Lantern Amber Halo)</option>
+                <option value="VESP4">VESPER-04 (Founding Wireframe Skin)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="qr-edition">Print Batch / Edition Code</label>
+              <select class="field-select" id="qr-edition" onchange="generateBootKey()">
+                <option value="KDP1" selected>KDP1 — Coloring Book 1st Print</option>
+                <option value="PDF1">PDF1 — Itch.io Digital Pack</option>
+                <option value="ZINE">ZINE — Agent Duel Deck Promo</option>
+              </select>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="qr-serial">Book / Copy Serial (0001–9999)</label>
+            <input class="field-input" id="qr-serial" type="number" min="1" max="9999" value="42" oninput="generateBootKey()">
+          </div>
+
+          <div class="recessed-well qr-box">
+            <svg id="qr-matrix-svg" class="qr-svg" viewBox="0 0 21 21" xmlns="http://www.w3.org/2000/svg" aria-label="Deterministic QR matrix preview for Boot Key"></svg>
+            <div style="display:grid; gap:var(--space-xs);">
+              <span class="mono-label">Generated Boot Key</span>
+              <div id="generated-boot-key" style="font-family:var(--font-label); font-size:1.1rem; font-weight:700; color:var(--secondary); letter-spacing:0.06em;">
+                HLTP-KEEL0-KDP1-0042-XXXX
+              </div>
+              <span class="mono-label" style="color:var(--on-surface-variant);">
+                QR Destination: <span id="qr-dest-text" style="color:var(--on-surface);">go.heliotrope.game/boot?k=...</span>
+              </span>
+              <button type="button" class="btn-neon is-cyan" style="margin-top:var(--space-xs); width:fit-content;" onclick="sendKeyToValidator()">
+                <i data-lucide="arrow-right" style="width:15px;height:15px;"></i> Test in Godot Validator
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <!-- Godot 4.7 Local Validator Simulator -->
+        <div class="neon-panel is-cyan" style="display:grid; gap:var(--space-md);">
+          <span class="kicker">2. Godot 4.7 Offline Validator (BootKeyValidator.cs)</span>
+          <div class="field-group">
+            <label class="field-label" for="validator-input">Enter Boot Key to Redeem</label>
+            <input class="field-input" id="validator-input" type="text" placeholder="HLTP-KEEL0-KDP1-0042-XXXX"
+                   style="font-family:var(--font-label); text-transform:uppercase; letter-spacing:0.05em;">
+          </div>
+
+          <div style="display:flex; flex-wrap:wrap; gap:var(--space-sm);">
+            <button type="button" class="btn-neon is-cyan" onclick="validateBootKeyInput()">
+              <i data-lucide="shield-check" style="width:15px;height:15px;"></i> Verify Checksum &amp; Unlock
+            </button>
+            <button type="button" class="btn-neon" onclick="testTamperedKey()">
+              <i data-lucide="shield-alert" style="width:15px;height:15px;"></i> Simulate Tampered Key
+            </button>
+          </div>
+
+          <div id="validator-result" class="inline-status">
+            Awaiting Boot Key entry. Click <strong>Test in Godot Validator</strong> or paste a key above.
+          </div>
+
+          <div class="recessed-well" style="display:grid; gap:var(--space-xs);">
+            <div style="display:flex; justify-content:space-between; align-items:center;">
+              <span class="mono-label">Unlocked Entitlements (SaveManager State)</span>
+              <span class="mono-label" id="unlocked-count-label" style="color:var(--positive);">0 unlocked</span>
+            </div>
+            <div id="unlocked-skins-list" style="display:flex; flex-wrap:wrap; gap:var(--space-xs);">
+              <span class="badge">Default Cube Chassis</span>
+            </div>
+          </div>
+
+          <details class="spec-drawer">
+            <summary>View Godot 4.7 BootKeyValidator.cs &amp; Itch.io Fallback Spec</summary>
+            <pre id="godot-validator-code" class="code-well"></pre>
+          </details>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 5: FEE, TAX & REFUND BUFFERS IN THE FINANCIAL MODEL -->
+    <section id="financial-model" class="section-block reveal-item">
+      <div class="section-header">
+        <span class="kicker kicker-amber">Month 4 Run-Rate Stress Test &amp; Runway Realism</span>
+        <h2>Adjusting the $5,116/mo Baseline for Platform Cuts, Taxes &amp; Refunds</h2>
+        <p>
+          The Success Map models <strong>$5,116/month</strong> at Month 4 assuming ~90% net margins on digital PDFs and
+          subscriptions. In reality, payment processors, storefront cuts (5–10% on Ko-fi/Patreon/Itch.io; 30% on Steam
+          after threshold), marketplace sales tax reserves, and refund buffers compress net cash flow. Adjust the
+          parameters below to compare naive vs. fee-adjusted runway.
+        </p>
+      </div>
+
+      <!-- Scenario Presets -->
+      <div style="display:flex; flex-wrap:wrap; gap:var(--space-sm); align-items:center;">
+        <span class="mono-label">Load Scenario:</span>
+        <button type="button" class="btn-neon is-amber" onclick="applyFinPreset('realistic')">Fee-Adjusted Target</button>
+        <button type="button" class="btn-neon" onclick="applyFinPreset('naive')">Naive Model ($5,116 Baseline)</button>
+        <button type="button" class="btn-neon" onclick="applyFinPreset('conservative')">Conservative Ramp (65% Vol)</button>
+        <button type="button" class="btn-neon is-cyan" onclick="applyFinPreset('founding')">With Layer 4 Founding Boost</button>
+      </div>
+
+      <div class="studio-split">
+        <!-- Sliders -->
+        <div class="neon-panel" style="display:grid; gap:var(--space-md);">
+          <span class="kicker kicker-amber">Volume &amp; Fee Assumptions</span>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="fin-vol-mult">Unit Volume Scale: <strong id="fin-vol-val" style="color:var(--secondary);">100%</strong></label>
+              <input type="range" id="fin-vol-mult" min="40" max="150" step="5" value="100" oninput="recalcFinancialModel()">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="fin-steam-share">Steam Share of Store Sales: <strong id="fin-steam-val" style="color:var(--primary);">40%</strong></label>
+              <input type="range" id="fin-steam-share" min="0" max="100" step="10" value="40" oninput="recalcFinancialModel()">
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="fin-kofi-fee">Ko-fi / Patreon / Itch Fee: <strong id="fin-kofi-val" style="color:var(--tertiary);">8%</strong></label>
+              <input type="range" id="fin-kofi-fee" min="0" max="12" step="1" value="8" oninput="recalcFinancialModel()">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="fin-tax-rate">Sales Tax / VAT Reserve: <strong id="fin-tax-val" style="color:var(--tertiary);">6%</strong></label>
+              <input type="range" id="fin-tax-rate" min="0" max="12" step="1" value="6" oninput="recalcFinancialModel()">
+            </div>
+          </div>
+
+          <div class="two-col">
+            <div class="field-group">
+              <label class="field-label" for="fin-refund-rate">Refund &amp; Chargeback Buffer: <strong id="fin-refund-val" style="color:var(--primary);">3%</strong></label>
+              <input type="range" id="fin-refund-rate" min="0" max="8" step="0.5" value="3" oninput="recalcFinancialModel()">
+            </div>
+            <div class="field-group">
+              <label class="field-label" for="fin-living-burn">Monthly Dev Burn / Living Target ($)</label>
+              <input class="field-input" id="fin-living-burn" type="number" min="1500" max="8000" step="100" value="3800" oninput="recalcFinancialModel()">
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="fin-founding-monthly">Amortized Founding Agent Injection ($/mo over 4 mos)</label>
+            <select class="field-select" id="fin-founding-monthly" onchange="recalcFinancialModel()">
+              <option value="0" selected>$0/mo (Pure Month 4 Recurring Model)</option>
+              <option value="2187">$2,187/mo (25 Founding Agents @ $350 avg / 4 mos)</option>
+              <option value="4375">$4,375/mo (50 Founding Agents @ $350 avg / 4 mos)</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- KPI Summary + Chart -->
+        <div class="neon-panel is-cyan" style="display:grid; gap:var(--space-md);">
+          <div class="three-col">
+            <div class="kpi-tile">
+              <div class="mono-label">Naive Baseline</div>
+              <div class="kpi-value" id="kpi-naive-net">$5,116</div>
+              <div class="mono-label">Unadjusted / mo</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="mono-label">Realized Net</div>
+              <div class="kpi-value is-positive" id="kpi-realized-net">$4,295</div>
+              <div class="mono-label" id="kpi-margin-delta">After Fees &amp; Reserves</div>
+            </div>
+            <div class="kpi-tile">
+              <div class="mono-label">Burn Coverage</div>
+              <div class="kpi-value is-amber" id="kpi-burn-coverage">113%</div>
+              <div class="mono-label" id="kpi-surplus-label">+$495/mo Runway</div>
+            </div>
+          </div>
+
+          <div class="chart-box">
+            <canvas id="financial-chart"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- Line-by-Line Breakdown Table -->
+      <div class="data-table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Revenue Stream</th>
+              <th class="num-cell">Volume / mo</th>
+              <th class="num-cell">Naive Model Net</th>
+              <th class="num-cell">Platform &amp; Payment Fees</th>
+              <th class="num-cell">Tax &amp; Refund Reserve</th>
+              <th class="num-cell">Realized Net Cash</th>
+            </tr>
+          </thead>
+          <tbody id="financial-table-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer style="padding: var(--space-lg) 0 var(--space-xl); border-top: 1px solid var(--outline-variant); display:flex; justify-content:space-between; flex-wrap:wrap; gap:var(--space-md);">
+      <p style="font-size:0.88rem;">
+        Sources: Heliotrope / CelestialHearts2 Enterprise Success Map, Launch Dependency &amp; Milestone Timeline,
+        Design Plan, and Godot 4.7.2 <code style="font-family:var(--font-label);">StarShipEvolutionDriver.cs</code> specification.
+      </p>
+      <span class="mono-label">All data processed locally &middot; State persisted via Notebook App Shim</span>
+    </footer>
+
+  </main>
+
+  <api-shim></api-shim>
+  <script>
+    // =========================================================================
+    // 1. DATA MODELS & HERO ROSTER (Grounded in Heliotrope Sources)
+    // =========================================================================
+    const FLUX_PALETTES = {
+      LunarFlux:  { hex: '#b388ff', label: 'LunarFlux',  glow: 'rgba(179,136,255,0.45)' },
+      SolarFlux:  { hex: '#f5b971', label: 'SolarFlux',  glow: 'rgba(245,185,113,0.45)' },
+      VoidFlux:   { hex: '#ff5c63', label: 'VoidFlux',   glow: 'rgba(255,92,99,0.45)' },
+      AstralFlux: { hex: '#4fd1e8', label: 'AstralFlux', glow: 'rgba(79,209,232,0.45)' },
+      TerraNova:  { hex: '#52d19c', label: 'TerraNova',  glow: 'rgba(82,209,156,0.45)' }
+    };
+
+    const HERO_ROSTER = [
+      {
+        id: 'keel_0',
+        callsign: 'KEEL-0',
+        role: 'Heavy Carrier / Tank',
+        roleKey: 'carrier',
+        primitive: 'cube',
+        flux: 'SolarFlux',
+        seedTag: 'seed:ship:keel_0',
+        lore: `Oversized beveled monolith cube -> armored tugboat chassis with amber cargo bays -> stoic navigator in prow-plate greatcoat.`
+      },
+      {
+        id: 'verve_7',
+        callsign: 'VERVE-7',
+        role: 'Scout / Interceptor',
+        roleKey: 'interceptor',
+        primitive: 'tetra',
+        flux: 'AstralFlux',
+        seedTag: 'seed:ship:verve_7',
+        lore: `Sleek wireframe tetrahedron dart -> diagonal pixel courier with cyan thrusters -> energetic pilot with twin wing-packs.`
+      },
+      {
+        id: 'solis_a',
+        callsign: 'SOLIS-A',
+        role: 'Solar Collector / Support',
+        roleKey: 'collector',
+        primitive: 'octa',
+        flux: 'SolarFlux',
+        seedTag: 'seed:ship:solis_a',
+        lore: `Octahedron ringed by 4 floating sails -> golden petal-array satellite sprite -> orbital botanist with solar-panel halo.`
+      },
+      {
+        id: 'cairn_3',
+        callsign: 'CAIRN-3',
+        role: 'Boreal Mantle / Bastion',
+        roleKey: 'artillery',
+        primitive: 'cube',
+        flux: 'TerraNova',
+        seedTag: 'seed:ship:cairn_3',
+        lore: `Twin clamped cylinders -> broad-shouldered turret walker with pixel recoil -> disciplined officer with geometric visor.`
+      },
+      {
+        id: 'noct_9',
+        callsign: 'NOCT-9',
+        role: 'Eclipse Shard / Recon',
+        roleKey: 'recon',
+        primitive: 'icosa',
+        flux: 'VoidFlux',
+        seedTag: 'seed:ship:noct_9',
+        lore: `Suspended icosahedron in orbit rings -> spinning radar-dish sprite -> mysterious cartographer with holographic monocle.`
+      }
+    ];
+
+    const ROLE_NAMES = {
+      carrier: 'Heavy Carrier / Tank',
+      interceptor: 'Scout / Interceptor',
+      collector: 'Solar Collector / Support',
+      artillery: 'Point-Defense / Artillery',
+      recon: 'Sensor / Recon Array',
+      relay: 'Comms / Lattice Relay'
+    };
+
+    const CHASSIS_INFO = {
+      KEEL0: { name: 'KEEL-0 Pyrotechnic Coral Shader', flux: 'SolarFlux', badge: 'KEEL-0 Coral Variant' },
+      VERV7: { name: 'VERVE-7 Electric Cyan Trail', flux: 'AstralFlux', badge: 'VERVE-7 Cyan Trail' },
+      SOLIS: { name: 'SOLIS-A Lantern Amber Halo', flux: 'SolarFlux', badge: 'SOLIS-A Amber Halo' },
+      VESP4: { name: 'VESPER-04 Founding Wireframe Skin', flux: 'LunarFlux', badge: 'VESPER-04 Wireframe' }
+    };
+
+    // =========================================================================
+    // 2. PERSISTED APPLICATION STATE
+    // =========================================================================
+    let appState = {
+      activeHeroIndex: 0,
+      evolutionT: 1.0,
+      savedShips: [],
+      capturedLeads: [],
+      unlockedKeys: [],
+      espProvider: 'mailerlite',
+      redirectPhase: 'itch',
+      finParams: {
+        volMult: 100,
+        steamShare: 40,
+        kofiFee: 8,
+        taxRate: 6,
+        refundRate: 3,
+        livingBurn: 3800,
+        foundingMonthly: 0
+      }
+    };
+
+    let showcaseAnimFrame = null;
+    let isBootSequencePlaying = false;
+    let bootPlayDir = 1;
+    let showcaseAngle = 0.4;
+    let financialChart = null;
+
+    async function persistAppState() {
+      if (!window.notebookAppApi || typeof window.notebookAppApi.setAppState !== 'function') return;
+      try {
+        await window.notebookAppApi.setAppState(appState);
+      } catch (err) {
+        // Silent fallback if host shim unavailable during local preview
+      }
+    }
+
+    // =========================================================================
+    // 3. PROCEDURAL 3-STAGE EVOLUTION RENDERER (Canvas)
+    // =========================================================================
+    function getCssToken(name, fallback) {
+      const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return val || fallback;
+    }
+
+    function drawPrimitiveStage(ctx, w, h, ship, angle, fluxColor) {
+      const cx = w * 0.5;
+      const cy = h * 0.52;
+      const r = Math.min(w, h) * 0.25;
+
+      // Blueprint grid backdrop
+      ctx.save();
+      ctx.strokeStyle = 'rgba(79, 209, 232, 0.14)';
+      ctx.lineWidth = 1;
+      for (let x = 24; x < w; x += 28) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, h); ctx.stroke();
+      }
+      for (let y = 24; y < h; y += 28) {
+        ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(w, y); ctx.stroke();
+      }
+
+      // Corner blueprint brackets
+      ctx.strokeStyle = fluxColor;
+      ctx.lineWidth = 1.5;
+      const pad = 16;
+      const len = 14;
+      [[pad, pad, 1, 1], [w - pad, pad, -1, 1], [pad, h - pad, 1, -1], [w - pad, h - pad, -1, -1]].forEach(([bx, by, dx, dy]) => {
+        ctx.beginPath();
+        ctx.moveTo(bx + dx * len, by);
+        ctx.lineTo(bx, by);
+        ctx.lineTo(bx, by + dy * len);
+        ctx.stroke();
+      });
+
+      // 3D wireframe vertices by primitive type
+      let verts = [];
+      let edges = [];
+      const cosA = Math.cos(angle);
+      const sinA = Math.sin(angle);
+      const tilt = 0.48;
+
+      function proj(x, y, z) {
+        const rx = x * cosA - z * sinA;
+        const rz = x * sinA + z * cosA;
+        const ry = y * Math.cos(tilt) - rz * Math.sin(tilt);
+        const pz = y * Math.sin(tilt) + rz * Math.cos(tilt);
+        const scale = 1 / (1 - pz * 0.22);
+        return [cx + rx * r * scale, cy + ry * r * scale];
+      }
+
+      if (ship.primitive === 'cube') {
+        verts = [[-1,-1,-1],[1,-1,-1],[1,1,-1],[-1,1,-1],[-1,-1,1],[1,-1,1],[1,1,1],[-1,1,1]];
+        edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7]];
+      } else if (ship.primitive === 'tetra') {
+        verts = [[0,-1.2,0],[-1,0.85,0.8],[1,0.85,0.8],[0,0.85,-1.05]];
+        edges = [[0,1],[0,2],[0,3],[1,2],[2,3],[3,1]];
+      } else if (ship.primitive === 'octa') {
+        verts = [[0,-1.25,0],[0,1.25,0],[-1.05,0,0],[1.05,0,0],[0,0,-1.05],[0,0,1.05]];
+        edges = [[0,2],[0,3],[0,4],[0,5],[1,2],[1,3],[1,4],[1,5],[2,4],[4,3],[3,5],[5,2]];
+      } else if (ship.primitive === 'capsule') {
+        verts = [[-0.6,-1.1,-0.6],[0.6,-1.1,-0.6],[0.6,1.1,-0.6],[-0.6,1.1,-0.6],[-0.6,-1.1,0.6],[0.6,-1.1,0.6],[0.6,1.1,0.6],[-0.6,1.1,0.6],[0,-1.45,0],[0,1.45,0]];
+        edges = [[0,1],[1,2],[2,3],[3,0],[4,5],[5,6],[6,7],[7,4],[0,4],[1,5],[2,6],[3,7],[8,0],[8,1],[8,4],[8,5],[9,2],[9,3],[9,6],[9,7]];
+      } else {
+        // icosa-inspired diamond ring
+        verts = [[0,-1.2,0],[0,1.2,0],[-1.1,-0.35,0],[1.1,-0.35,0],[0,-0.35,-1.1],[0,-0.35,1.1],[-0.8,0.45,0.7],[0.8,0.45,-0.7]];
+        edges = [[0,2],[0,3],[0,4],[0,5],[2,4],[4,3],[3,5],[5,2],[1,6],[1,7],[2,6],[5,6],[3,7],[4,7],[6,7]];
+      }
+
+      const projected = verts.map(v => proj(v[0], v[1], v[2]));
+
+      ctx.shadowColor = fluxColor;
+      ctx.shadowBlur = 12;
+      ctx.strokeStyle = fluxColor;
+      ctx.lineWidth = 2;
+      edges.forEach(([a, b]) => {
+        ctx.beginPath();
+        ctx.moveTo(projected[a][0], projected[a][1]);
+        ctx.lineTo(projected[b][0], projected[b][1]);
+        ctx.stroke();
+      });
+
+      ctx.fillStyle = '#eef2f8';
+      projected.forEach(([px, py]) => {
+        ctx.beginPath();
+        ctx.arc(px, py, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Orbit ring
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(232, 111, 116, 0.45)';
+      ctx.lineWidth = 1;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.ellipse(cx, cy, r * 1.45, r * 0.45, -0.25, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      ctx.font = '700 11px "Space Mono", monospace';
+      ctx.fillStyle = fluxColor;
+      ctx.fillText(`STAGE 0 // WIREFRAME CORE [${ship.primitive.toUpperCase()}]`, 22, h - 22);
+      ctx.restore();
+    }
+
+    function drawPixelStage(ctx, w, h, ship, fluxColor) {
+      ctx.save();
+      // Create crisp 24x24 pixel matrix
+      const grid = 24;
+      const off = document.createElement('canvas');
+      off.width = grid;
+      off.height = grid;
+      const octx = off.getContext('2d');
+      octx.clearRect(0, 0, grid, grid);
+
+      const hull = '#d9e4f2';
+      const dark = '#1b3154';
+      const trim = '#e86f74';
+      const amber = '#f5b971';
+
+      function px(x, y, col, sw = 1, sh = 1) {
+        octx.fillStyle = col;
+        octx.fillRect(x, y, sw, sh);
+      }
+
+      if (ship.roleKey === 'carrier') {
+        px(6, 7, dark, 12, 10);
+        px(7, 8, hull, 10, 8);
+        px(4, 10, trim, 2, 6);
+        px(18, 10, trim, 2, 6);
+        px(9, 10, fluxColor, 6, 2);
+        px(8, 16, amber, 2, 3);
+        px(14, 16, amber, 2, 3);
+        px(10, 5, hull, 4, 3);
+      } else if (ship.roleKey === 'interceptor') {
+        px(11, 3, hull, 2, 15);
+        px(9, 7, hull, 6, 8);
+        px(5, 11, fluxColor, 4, 4);
+        px(15, 11, fluxColor, 4, 4);
+        px(10, 9, trim, 4, 2);
+        px(10, 18, amber, 1, 3);
+        px(13, 18, amber, 1, 3);
+      } else if (ship.roleKey === 'collector') {
+        px(10, 8, hull, 4, 8);
+        px(3, 9, amber, 6, 6);
+        px(15, 9, amber, 6, 6);
+        px(4, 10, dark, 4, 4);
+        px(16, 10, dark, 4, 4);
+        px(11, 5, fluxColor, 2, 3);
+        px(11, 16, fluxColor, 2, 4);
+      } else if (ship.roleKey === 'artillery') {
+        px(7, 6, dark, 10, 11);
+        px(8, 7, hull, 8, 9);
+        px(5, 5, trim, 3, 6);
+        px(16, 5, trim, 3, 6);
+        px(9, 10, fluxColor, 6, 2);
+        px(8, 17, dark, 3, 4);
+        px(13, 17, dark, 3, 4);
+      } else if (ship.roleKey === 'recon') {
+        px(8, 5, fluxColor, 8, 2);
+        px(11, 7, hull, 2, 11);
+        px(7, 10, dark, 10, 5);
+        px(8, 11, trim, 8, 3);
+        px(11, 12, '#ffffff', 2, 1);
+      } else {
+        // relay
+        px(11, 4, fluxColor, 2, 15);
+        px(7, 8, hull, 10, 6);
+        px(4, 9, trim, 2, 4);
+        px(18, 9, trim, 2, 4);
+        px(9, 10, fluxColor, 6, 2);
+        px(9, 15, amber, 6, 2);
+      }
+
+      // Subtle starfield behind pixel sprite
+      ctx.fillStyle = '#091322';
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 22; i++) {
+        ctx.fillStyle = i % 3 === 0 ? fluxColor : 'rgba(238,242,248,0.45)';
+        const sx = ((i * 73) % (w - 30)) + 15;
+        const sy = ((i * 47) % (h - 50)) + 15;
+        ctx.fillRect(sx, sy, 2, 2);
+      }
+
+      const spriteSize = Math.min(w, h) * 0.62;
+      const sx = (w - spriteSize) * 0.5;
+      const sy = (h - spriteSize) * 0.48;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(off, sx, sy, spriteSize, spriteSize);
+
+      ctx.font = '700 11px "Space Mono", monospace';
+      ctx.fillStyle = fluxColor;
+      ctx.fillText(`STAGE 1 // 16-BIT RASTER SPRITE [24x24px]`, 22, h - 22);
+      ctx.restore();
+    }
+
+    function drawHdAnimeStage(ctx, w, h, ship, fluxColor) {
+      ctx.save();
+      const cx = w * 0.5;
+      const cy = h * 0.5;
+      const scale = Math.min(w, h) / 360;
+
+      // Deep gradient backdrop
+      const grad = ctx.createRadialGradient(cx, cy * 0.85, 16, cx, cy, Math.max(w, h) * 0.65);
+      grad.addColorStop(0, 'rgba(79, 209, 232, 0.16)');
+      grad.addColorStop(0.55, 'rgba(16, 34, 59, 0.95)');
+      grad.addColorStop(1, '#091322');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, w, h);
+
+      ctx.translate(cx, cy);
+      ctx.scale(scale, scale);
+
+      // Orbital AetherWeave Halo Rings
+      ctx.strokeStyle = fluxColor;
+      ctx.lineWidth = 2;
+      ctx.shadowColor = fluxColor;
+      ctx.shadowBlur = 14;
+      ctx.beginPath();
+      ctx.arc(0, -10, 112, 0, Math.PI * 2);
+      ctx.stroke();
+
+      ctx.shadowBlur = 0;
+      ctx.strokeStyle = 'rgba(245, 185, 113, 0.55)';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.ellipse(0, -10, 138, 42, -0.22, 0, Math.PI * 2);
+      ctx.stroke();
+
+      // Mechanical Starship Rigging Wings (left & right)
+      ctx.fillStyle = '#183258';
+      ctx.strokeStyle = '#eef2f8';
+      ctx.lineWidth = 2;
+
+      [-1, 1].forEach(dir => {
+        ctx.beginPath();
+        ctx.moveTo(dir * 26, -12);
+        ctx.lineTo(dir * 124, -68);
+        ctx.lineTo(dir * 106, -10);
+        ctx.lineTo(dir * 132, 22);
+        ctx.lineTo(dir * 42, 34);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        // Wing accent stripe
+        ctx.fillStyle = fluxColor;
+        ctx.beginPath();
+        ctx.moveTo(dir * 46, -16);
+        ctx.lineTo(dir * 108, -50);
+        ctx.lineTo(dir * 98, -28);
+        ctx.lineTo(dir * 48, -4);
+        ctx.closePath();
+        ctx.fill();
+        ctx.fillStyle = '#183258';
+      });
+
+      // Stylized Anime Sentinel Bust & Greatcoat Collar
+      ctx.fillStyle = '#10223b';
+      ctx.strokeStyle = '#eef2f8';
+      ctx.lineWidth = 2.2;
+      ctx.beginPath();
+      ctx.moveTo(-42, 85);
+      ctx.lineTo(-30, 8);
+      ctx.lineTo(0, -6);
+      ctx.lineTo(30, 8);
+      ctx.lineTo(42, 85);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Core Lantern Emblem
+      ctx.fillStyle = '#e86f74';
+      ctx.beginPath();
+      ctx.moveTo(0, 14);
+      ctx.lineTo(12, 32);
+      ctx.lineTo(0, 50);
+      ctx.lineTo(-12, 32);
+      ctx.closePath();
+      ctx.fill();
+
+      // Anime Head & Hair Silhouette
+      ctx.fillStyle = '#f2ece1';
+      ctx.beginPath();
+      ctx.arc(0, -34, 24, 0, Math.PI * 2);
+      ctx.fill();
+
+      // Stylized Hair Crest
+      ctx.fillStyle = '#1d365c';
+      ctx.beginPath();
+      ctx.moveTo(-28, -30);
+      ctx.quadraticCurveTo(-24, -70, 0, -66);
+      ctx.quadraticCurveTo(28, -68, 30, -24);
+      ctx.lineTo(18, -38);
+      ctx.lineTo(4, -26);
+      ctx.lineTo(-12, -38);
+      ctx.closePath();
+      ctx.fill();
+
+      // Visor / Eyes
+      ctx.fillStyle = fluxColor;
+      ctx.fillRect(-13, -34, 9, 4);
+      ctx.fillRect(4, -34, 9, 4);
+
+      // Antenna / Headgear
+      ctx.strokeStyle = '#f5b971';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      ctx.moveTo(-24, -36);
+      ctx.lineTo(-36, -66);
+      ctx.moveTo(24, -36);
+      ctx.lineTo(36, -66);
+      ctx.stroke();
+
+      ctx.restore();
+
+      ctx.save();
+      ctx.font = '700 11px "Space Mono", monospace';
+      ctx.fillStyle = '#eef2f8';
+      ctx.fillText(`STAGE 2 // HD ANIME SILHOUETTE [${ship.callsign}]`, 22, h - 22);
+      ctx.restore();
+    }
+
+    function renderEvolutionBlend(canvas, ship, tVal, angle) {
+      if (!canvas) return;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) return;
+      const w = canvas.width;
+      const h = canvas.height;
+      const flux = FLUX_PALETTES[ship.flux] || FLUX_PALETTES.AstralFlux;
+
+      ctx.clearRect(0, 0, w, h);
+      ctx.fillStyle = '#091322';
+      ctx.fillRect(0, 0, w, h);
+
+      if (tVal <= 0.02) {
+        drawPrimitiveStage(ctx, w, h, ship, angle, flux.hex);
+      } else if (tVal < 1.0) {
+        // Blend Primitive -> 16-bit Pixel with dissolve sweep
+        drawPrimitiveStage(ctx, w, h, ship, angle, flux.hex);
+        const splitX = w * tVal;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, splitX, h);
+        ctx.clip();
+        drawPixelStage(ctx, w, h, ship, flux.hex);
+        ctx.restore();
+
+        // Dissolve rim glow (starship_evolution.gdshader edge_glow)
+        ctx.save();
+        ctx.strokeStyle = flux.hex;
+        ctx.shadowColor = flux.hex;
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(splitX, 0);
+        ctx.lineTo(splitX, h);
+        ctx.stroke();
+        ctx.restore();
+      } else if (tVal <= 1.02) {
+        drawPixelStage(ctx, w, h, ship, flux.hex);
+      } else if (tVal < 2.0) {
+        const localT = tVal - 1.0;
+        drawPixelStage(ctx, w, h, ship, flux.hex);
+        const splitX = w * localT;
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(0, 0, splitX, h);
+        ctx.clip();
+        drawHdAnimeStage(ctx, w, h, ship, flux.hex);
+        ctx.restore();
+
+        ctx.save();
+        ctx.strokeStyle = flux.hex;
+        ctx.shadowColor = flux.hex;
+        ctx.shadowBlur = 16;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.moveTo(splitX, 0);
+        ctx.lineTo(splitX, h);
+        ctx.stroke();
+        ctx.restore();
+      } else {
+        drawHdAnimeStage(ctx, w, h, ship, flux.hex);
+      }
+
+      // Subtle CRT scanline overlay (fades as HD unlocks, matching gdshader)
+      const scanStrength = 0.14 * (1 - Math.min(1, tVal * 0.45));
+      if (scanStrength > 0.01) {
+        ctx.fillStyle = `rgba(238, 242, 248, ${scanStrength * 0.35})`;
+        for (let y = 0; y < h; y += 4) {
+          ctx.fillRect(0, y, w, 1);
+        }
+      }
+    }
+
+    // =========================================================================
+    // 4. HERO SHOWCASE CONTROLS
+    // =========================================================================
+    function renderHeroRosterPills() {
+      const wrap = document.getElementById('hero-roster-pills');
+      if (!wrap) return;
+      wrap.innerHTML = HERO_ROSTER.map((ship, idx) => {
+        const activeClass = idx === appState.activeHeroIndex ? 'is-active' : '';
+        return `<button type="button" class="btn-neon ${activeClass}" onclick="selectHeroShip(${idx})">${ship.callsign}</button>`;
+      }).join('');
+    }
+
+    function selectHeroShip(idx) {
+      appState.activeHeroIndex = idx;
+      const ship = HERO_ROSTER[idx] || HERO_ROSTER[0];
+      const titleEl = document.getElementById('showcase-ship-title');
+      const badgeEl = document.getElementById('showcase-flux-badge');
+      const seedEl = document.getElementById('showcase-seed-tag');
+      const loreEl = document.getElementById('showcase-lore-line');
+
+      if (titleEl) titleEl.textContent = `${ship.callsign} — ${ship.role}`;
+      if (badgeEl) badgeEl.textContent = ship.flux;
+      if (seedEl) seedEl.textContent = ship.seedTag;
+      if (loreEl) loreEl.textContent = ship.lore;
+
+      renderHeroRosterPills();
+      const canvas = document.getElementById('evolution-canvas');
+      renderEvolutionBlend(canvas, ship, appState.evolutionT, showcaseAngle);
+      persistAppState();
+    }
+
+    function updateEvolutionReadout(tVal) {
+      const el = document.getElementById('evolution-readout');
+      if (!el) return;
+      let stageTxt = 'Blending';
+      if (tVal < 0.2) stageTxt = 'Primitive Core';
+      else if (tVal < 0.85) stageTxt = 'Compiling 16-Bit';
+      else if (tVal <= 1.15) stageTxt = '16-Bit Sprite';
+      else if (tVal < 1.85) stageTxt = 'Resolving HD Anime';
+      else stageTxt = 'HD Anime Plate';
+      el.textContent = `t = ${Number(tVal).toFixed(2)} (${stageTxt})`;
+    }
+
+    function onEvolutionSliderChange(val) {
+      isBootSequencePlaying = false;
+      updatePlayBtnLabel();
+      appState.evolutionT = parseFloat(val);
+      updateEvolutionReadout(appState.evolutionT);
+      const ship = HERO_ROSTER[appState.activeHeroIndex] || HERO_ROSTER[0];
+      renderEvolutionBlend(document.getElementById('evolution-canvas'), ship, appState.evolutionT, showcaseAngle);
+      persistAppState();
+    }
+
+    function tweenEvolutionTo(target) {
+      isBootSequencePlaying = false;
+      updatePlayBtnLabel();
+      appState.evolutionT = target;
+      const slider = document.getElementById('evolution-slider');
+      if (slider) slider.value = target;
+      updateEvolutionReadout(target);
+      const ship = HERO_ROSTER[appState.activeHeroIndex] || HERO_ROSTER[0];
+      renderEvolutionBlend(document.getElementById('evolution-canvas'), ship, target, showcaseAngle);
+      persistAppState();
+    }
+
+    function updatePlayBtnLabel() {
+      const btn = document.getElementById('btn-play-sequence');
+      if (!btn) return;
+      btn.textContent = isBootSequencePlaying ? 'Pause Boot Sequence' : 'Run Boot Sequence';
+    }
+
+    function toggleBootSequencePlay() {
+      isBootSequencePlaying = !isBootSequencePlaying;
+      updatePlayBtnLabel();
+    }
+
+    function startShowcaseLoop() {
+      if (showcaseAnimFrame) cancelAnimationFrame(showcaseAnimFrame);
+      function tick() {
+        showcaseAngle += 0.015;
+        if (isBootSequencePlaying) {
+          appState.evolutionT += 0.008 * bootPlayDir;
+          if (appState.evolutionT >= 2.0) {
+            appState.evolutionT = 2.0;
+            bootPlayDir = -1;
+          } else if (appState.evolutionT <= 0.0) {
+            appState.evolutionT = 0.0;
+            bootPlayDir = 1;
+          }
+          const slider = document.getElementById('evolution-slider');
+          if (slider) slider.value = appState.evolutionT.toFixed(2);
+          updateEvolutionReadout(appState.evolutionT);
+        }
+        const ship = HERO_ROSTER[appState.activeHeroIndex] || HERO_ROSTER[0];
+        const canvas = document.getElementById('evolution-canvas');
+        if (canvas) renderEvolutionBlend(canvas, ship, appState.evolutionT, showcaseAngle);
+        showcaseAnimFrame = requestAnimationFrame(tick);
+      }
+      showcaseAnimFrame = requestAnimationFrame(tick);
+    }
+
+    // =========================================================================
+    // 5. DESIGN YOUR OWN STARSHIPAI & SHIP_AI_FACTORY SCHEMA
+    // =========================================================================
+    function computeShortHash(str) {
+      let h = 2166136261;
+      for (let i = 0; i < str.length; i++) {
+        h ^= str.charCodeAt(i);
+        h = Math.imul(h, 16777619);
+      }
+      return (h >>> 0).toString(16).toUpperCase().padStart(8, '0').slice(0, 4);
+    }
+
+    function getCustomShipFromInputs() {
+      const callsign = ((document.getElementById('custom-callsign') || {}).value || 'VESPER-04').trim().toUpperCase();
+      const roleKey = (document.getElementById('custom-role') || {}).value || 'relay';
+      const primitive = (document.getElementById('custom-primitive') || {}).value || 'octa';
+      const flux = (document.getElementById('custom-flux') || {}).value || 'AstralFlux';
+      const directive = (document.getElementById('custom-directive') || {}).value || 'ASTRO_NAVIGATION';
+      const core = (document.getElementById('custom-core') || {}).value || 'QUANTUM_HEURISTIC';
+      const hull = parseInt((document.getElementById('stat-hull') || {}).value || '78', 10);
+      const thrust = parseInt((document.getElementById('stat-thrust') || {}).value || '84', 10);
+      const faith = parseInt((document.getElementById('stat-faith') || {}).value || '92', 10);
+      const motto = ((document.getElementById('custom-motto') || {}).value || '').trim();
+
+      const idSlug = callsign.toLowerCase().replace(/[^a-z0-9]+/g, '_');
+      const hash = computeShortHash(`${callsign}|${roleKey}|${primitive}|${flux}|${core}`);
+
+      return {
+        id: `ship_${idSlug || 'custom'}`,
+        callsign: callsign || 'UNIT-01',
+        roleKey,
+        role: ROLE_NAMES[roleKey] || 'Custom Frame',
+        primitive,
+        flux,
+        directive,
+        core,
+        stats: { hull, thrust, faith },
+        motto: motto || 'Ready for orbital boot sequence.',
+        telemetryHash: `0x${hash}`
+      };
+    }
+
+    function updateCustomShip() {
+      const ship = getCustomShipFromInputs();
+      const vh = document.getElementById('val-hull');
+      const vt = document.getElementById('val-thrust');
+      const vf = document.getElementById('val-faith');
+      if (vh) vh.textContent = ship.stats.hull;
+      if (vt) vt.textContent = ship.stats.thrust;
+      if (vf) vf.textContent = ship.stats.faith;
+
+      const titleEl = document.getElementById('card-preview-title');
+      const hashEl = document.getElementById('card-preview-hash');
+      const dirEl = document.getElementById('card-badge-directive');
+      const coreEl = document.getElementById('card-badge-core');
+      const statsEl = document.getElementById('card-stats-line');
+      const mottoEl = document.getElementById('card-motto-line');
+
+      if (titleEl) titleEl.textContent = `${ship.callsign} // ${ship.role}`;
+      if (hashEl) hashEl.textContent = `HASH: ${ship.telemetryHash}`;
+      if (dirEl) dirEl.textContent = ship.directive;
+      if (coreEl) coreEl.textContent = ship.core;
+      if (statsEl) statsEl.textContent = `HULL ${ship.stats.hull} · THRUST ${ship.stats.thrust} · FAITH ${ship.stats.faith}`;
+      if (mottoEl) mottoEl.textContent = `"${ship.motto}"`;
+
+      const c0 = document.getElementById('custom-canvas-0');
+      const c1 = document.getElementById('custom-canvas-1');
+      const c2 = document.getElementById('custom-canvas-2');
+      if (c0) renderEvolutionBlend(c0, ship, 0.0, 0.55);
+      if (c1) renderEvolutionBlend(c1, ship, 1.0, 0.55);
+      if (c2) renderEvolutionBlend(c2, ship, 2.0, 0.55);
+
+      const schemaObj = {
+        schemaVersion: '1.0.0',
+        factory: 'ShipAiFactory.cs',
+        slaContract: {
+          revisionCap: '1_sketch_plus_1_revision',
+          deliveryWindowDays: 14,
+          customCodeAllowed: false
+        },
+        entity: {
+          id: ship.id,
+          callsign: ship.callsign,
+          archetype: ship.role,
+          primitiveMesh: ship.primitive,
+          fluxTag: ship.flux,
+          directive: ship.directive,
+          cognitiveCore: ship.core,
+          telemetryHash: ship.telemetryHash,
+          stats: ship.stats,
+          traceryMotto: ship.motto,
+          evolutionAssets: {
+            stage0Mesh: `res://primitives/${ship.primitive}.tres`,
+            stage1Sprite: `res://sprites/16bit/${ship.id}.png`,
+            stage2Portrait: `res://portraits/hd/${ship.id}.png`,
+            shaderPath: `res://shaders/starship_evolution.gdshader`
+          }
+        }
+      };
+
+      const jsonPre = document.getElementById('ship-factory-json');
+      if (jsonPre) jsonPre.textContent = JSON.stringify(schemaObj, null, 2);
+    }
+
+    function randomizeCustomShip() {
+      const prefixes = ['AURORA', 'HALCYON', 'LYRA', 'KESTREL', 'ORION', 'ZENITH', 'CYGNUS', 'HELIOS'];
+      const nums = ['02', '04', '07', '09', '11', '14'];
+      const roles = ['carrier', 'interceptor', 'collector', 'artillery', 'recon', 'relay'];
+      const prims = ['cube', 'capsule', 'tetra', 'octa', 'icosa'];
+      const fluxes = ['LunarFlux', 'SolarFlux', 'VoidFlux', 'AstralFlux', 'TerraNova'];
+      const dirs = ['THERMAL_OPTIMIZATION', 'ASTRO_NAVIGATION', 'BIOME_STABILIZATION', 'RESOURCE_EXTRACTION'];
+      const cores = ['QUANTUM_HEURISTIC', 'NEURAL_SYNAPSE', 'SYNTHETIC_LOGIC'];
+      const mottos = [
+        `Calibrates orbital solar mirrors through debris clouds.`,
+        `Holds thermal equilibrium on the edge of the Kuiper wake.`,
+        `Broadcasts harmonic telemetry across dormant relay beacons.`,
+        `Translates star-chart anomalies into safe transit vectors.`
+      ];
+
+      const pick = arr => arr[Math.floor(Math.random() * arr.length)];
+      document.getElementById('custom-callsign').value = `${pick(prefixes)}-${pick(nums)}`;
+      document.getElementById('custom-role').value = pick(roles);
+      document.getElementById('custom-primitive').value = pick(prims);
+      document.getElementById('custom-flux').value = pick(fluxes);
+      document.getElementById('custom-directive').value = pick(dirs);
+      document.getElementById('custom-core').value = pick(cores);
+      document.getElementById('stat-hull').value = 55 + Math.floor(Math.random() * 42);
+      document.getElementById('stat-thrust').value = 55 + Math.floor(Math.random() * 42);
+      document.getElementById('stat-faith').value = 55 + Math.floor(Math.random() * 42);
+      document.getElementById('custom-motto').value = pick(mottos);
+      updateCustomShip();
+    }
+
+    function showCustomShipStatus(msg, isSuccess) {
+      const box = document.getElementById('custom-ship-status');
+      if (!box) return;
+      box.style.display = 'flex';
+      box.className = `inline-status ${isSuccess ? 'is-success' : 'is-warning'}`;
+      box.textContent = msg;
+    }
+
+    function saveCustomShipToRoster() {
+      const ship = getCustomShipFromInputs();
+      const idx = appState.savedShips.findIndex(s => s.callsign === ship.callsign);
+      if (idx >= 0) {
+        appState.savedShips[idx] = ship;
+      } else {
+        appState.savedShips.unshift(ship);
+      }
+      renderSavedRoster();
+      persistAppState();
+      showCustomShipStatus(`Saved ${ship.callsign} (${ship.telemetryHash}) to local Hangar Roster.`, true);
+    }
+
+    function loadSavedShip(idx) {
+      const ship = appState.savedShips[idx];
+      if (!ship) return;
+      document.getElementById('custom-callsign').value = ship.callsign;
+      document.getElementById('custom-role').value = ship.roleKey;
+      document.getElementById('custom-primitive').value = ship.primitive;
+      document.getElementById('custom-flux').value = ship.flux;
+      document.getElementById('custom-directive').value = ship.directive;
+      document.getElementById('custom-core').value = ship.core;
+      document.getElementById('stat-hull').value = ship.stats.hull;
+      document.getElementById('stat-thrust').value = ship.stats.thrust;
+      document.getElementById('stat-faith').value = ship.stats.faith;
+      document.getElementById('custom-motto').value = ship.motto;
+      updateCustomShip();
+      showCustomShipStatus(`Loaded ${ship.callsign} into the ShipAI Designer.`, true);
+    }
+
+    function deleteSavedShip(idx) {
+      appState.savedShips.splice(idx, 1);
+      renderSavedRoster();
+      persistAppState();
+    }
+
+    function renderSavedRoster() {
+      const listEl = document.getElementById('saved-roster-list');
+      const countEl = document.getElementById('roster-count-label');
+      if (countEl) countEl.textContent = `${appState.savedShips.length} custom ship${appState.savedShips.length === 1 ? '' : 's'} saved`;
+      if (!listEl) return;
+
+      if (appState.savedShips.length === 0) {
+        listEl.innerHTML = `<p style="font-size:0.9rem;">No custom ships saved yet. Customize a callsign above and click <strong>Save to Hangar Roster</strong>.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = appState.savedShips.map((s, idx) => `
+        <div class="recessed-well" style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:var(--space-sm); padding:var(--space-sm) var(--space-md);">
+          <div>
+            <strong style="color:var(--secondary); font-family:var(--font-label);">${s.callsign}</strong>
+            <span class="mono-label" style="margin-left:var(--space-sm);">${s.role} &middot; ${s.flux}</span>
+          </div>
+          <div style="display:flex; gap:var(--space-xs);">
+            <button type="button" class="btn-neon is-cyan" style="min-height:36px; padding:var(--space-xs) var(--space-sm);" onclick="loadSavedShip(${idx})">Load</button>
+            <button type="button" class="btn-neon" style="min-height:36px; padding:var(--space-xs) var(--space-sm);" onclick="deleteSavedShip(${idx})">Remove</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function downloadCustomShipJson() {
+      const jsonText = (document.getElementById('ship-factory-json') || {}).textContent || '{}';
+      const ship = getCustomShipFromInputs();
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === 'function') {
+        window.notebookAppApi.triggerFileDownload({
+          content: jsonText,
+          contentType: 'text/plain',
+          encoding: 'UTF-8',
+          filename: `${ship.id}_ship_ai_factory.json`
+        });
+        showCustomShipStatus(`Downloaded ${ship.id}_ship_ai_factory.json.`, true);
+      } else {
+        showCustomShipStatus(`JSON prepared in the ShipAiFactory drawer below (${ship.id}).`, true);
+      }
+    }
+
+    function updateFoundingCapCalc() {
+      const slots = parseInt((document.getElementById('fa-slots-slider') || {}).value || '25', 10);
+      const mode = (document.getElementById('fa-rev-mode') || {}).value || 'capped';
+      const valEl = document.getElementById('fa-slots-val');
+      if (valEl) valEl.textContent = slots;
+
+      const hrsPerShip = mode === 'capped' ? 3.5 : 9.0;
+      const totalHrs = Math.round(slots * hrsPerShip);
+      const grossRev = slots * 350;
+      const readout = document.getElementById('fa-capacity-readout');
+      if (!readout) return;
+
+      if (mode === 'capped') {
+        readout.className = 'inline-status is-success';
+        readout.textContent = `Capped SLA (${slots} slots @ $350 avg = $${grossRev.toLocaleString()} gross): ${totalHrs} total art/JSON hours across 3–4 months (~${Math.round(totalHrs / 3.5)} hrs/mo), leaving core Godot 4.7 sprint hours intact.`;
+      } else {
+        readout.className = 'inline-status is-error';
+        readout.textContent = `Warning — Uncapped revisions (${slots} slots): explodes to ${totalHrs} hours (~${Math.round(totalHrs / 3)} hrs/mo), consuming core Godot 4.7 engineering bandwidth.`;
+      }
+    }
+
+    // =========================================================================
+    // 6. DAY 0 MAIL CAPTURE & WELCOME FLOW
+    // =========================================================================
+    function onEspChange() {
+      const esp = (document.getElementById('esp-select') || {}).value || 'mailerlite';
+      appState.espProvider = esp;
+      const rows = document.querySelectorAll('#esp-comparison-body tr');
+      rows.forEach(row => {
+        row.classList.toggle('is-selected', row.dataset.esp === esp);
+      });
+      updateCapturePayloadPreview();
+      persistAppState();
+    }
+
+    function onRedirectPhaseChange() {
+      const phase = (document.getElementById('redirect-phase') || {}).value || 'itch';
+      appState.redirectPhase = phase;
+      const badge = document.getElementById('redirect-mode-badge');
+      if (badge) {
+        badge.textContent = phase === 'itch' ? 'Route -> Itch.io + Mail List' : 'Route -> Steamworks Coming Soon';
+      }
+      updateCapturePayloadPreview();
+      persistAppState();
+    }
+
+    function submitDay0Capture(e) {
+      e.preventDefault();
+      const email = ((document.getElementById('capture-email') || {}).value || '').trim();
+      const source = (document.getElementById('capture-source') || {}).value || 'day5_shader_video';
+      const callsign = ((document.getElementById('capture-callsign') || {}).value || '').trim().toUpperCase() || 'UNASSIGNED';
+      const esp = (document.getElementById('esp-select') || {}).value || 'mailerlite';
+      const phase = (document.getElementById('redirect-phase') || {}).value || 'itch';
+
+      const feedback = document.getElementById('capture-feedback');
+      if (!email || !email.includes('@')) {
+        if (feedback) {
+          feedback.style.display = 'flex';
+          feedback.className = 'inline-status is-error';
+          feedback.textContent = 'Enter a valid email address to simulate the Day 0 capture dispatch.';
+        }
+        return;
+      }
+
+      const record = {
+        email,
+        sourceTag: source,
+        callsign,
+        espProvider: esp,
+        redirectTarget: phase === 'itch' ? 'itch.io/heliotrope-boot-demo' : 'store.steampowered.com/app/heliotrope',
+        timestampUtc: new Date().toISOString()
+      };
+
+      appState.capturedLeads.unshift(record);
+      if (appState.capturedLeads.length > 25) appState.capturedLeads.pop();
+      persistAppState();
+
+      if (feedback) {
+        feedback.style.display = 'flex';
+        feedback.className = 'inline-status is-success';
+        feedback.textContent = `Simulated capture via ${esp.toUpperCase()} for ${email} -> Queued 72h Welcome Drip & routed to ${record.redirectTarget}.`;
+      }
+      document.getElementById('capture-email').value = '';
+      updateCapturePayloadPreview();
+    }
+
+    function updateCapturePayloadPreview() {
+      const countBadge = document.getElementById('capture-count-badge');
+      if (countBadge) {
+        countBadge.textContent = `${appState.capturedLeads.length} test signup${appState.capturedLeads.length === 1 ? '' : 's'} logged`;
+      }
+      const pre = document.getElementById('capture-payload-preview');
+      if (!pre) return;
+
+      const latest = appState.capturedLeads[0] || {
+        email: 'pilot@starship-ai.example',
+        sourceTag: 'day5_shader_video',
+        callsign: 'KEEL-0',
+        espProvider: appState.espProvider,
+        redirectTarget: appState.redirectPhase === 'itch' ? 'itch.io/heliotrope-boot-demo' : 'store.steampowered.com/app/heliotrope',
+        timestampUtc: '2026-12-26T20:00:00.000Z'
+      };
+
+      const dispatch = {
+        bus: 'PigeonPost / ResonanceDispatch',
+        permanentRedirectDomain: 'go.heliotrope.game/boot',
+        activeTarget: latest.redirectTarget,
+        espProvider: latest.espProvider,
+        welcomeDripQueue: ['dispatch_01_boot_sampler', 'dispatch_02_contest_card', 'dispatch_03_first_boot_ch1'],
+        latestCapture: latest
+      };
+      pre.textContent = JSON.stringify(dispatch, null, 2);
+    }
+
+    function exportCapturedLeadsCsv() {
+      const rows = appState.capturedLeads.length > 0
+        ? appState.capturedLeads
+        : [{ email: 'pilot@starship-ai.example', sourceTag: 'day5_shader_video', callsign: 'KEEL-0', espProvider: appState.espProvider, redirectTarget: 'itch.io/heliotrope-boot-demo', timestampUtc: '2026-12-26T20:00:00.000Z' }];
+      const header = 'email,sourceTag,callsign,espProvider,redirectTarget,timestampUtc';
+      const lines = rows.map(r => `"${r.email}","${r.sourceTag}","${r.callsign}","${r.espProvider}","${r.redirectTarget}","${r.timestampUtc}"`);
+      const csv = `${header}\n${lines.join('\n')}`;
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.triggerFileDownload === 'function') {
+        window.notebookAppApi.triggerFileDownload({
+          content: csv,
+          contentType: 'text/csv',
+          encoding: 'UTF-8',
+          filename: 'heliotrope_day0_leads_sample.csv'
+        });
+      }
+      const feedback = document.getElementById('capture-feedback');
+      if (feedback) {
+        feedback.style.display = 'flex';
+        feedback.className = 'inline-status is-success';
+        feedback.textContent = `Exported ${rows.length} capture record(s) as CSV.`;
+      }
+    }
+
+    // =========================================================================
+    // 7. QR "BOOT KEY" REDEMPTION & GODOT 4.7 OFFLINE VALIDATOR
+    // =========================================================================
+    const BOOT_KEY_SALT = 'HLTP_2026_CELESTIAL';
+
+    function computeBootKeySignature(chassis, edition, serialStr) {
+      const payload = `${chassis}-${edition}-${serialStr}-${BOOT_KEY_SALT}`;
+      return computeShortHash(payload);
+    }
+
+    function drawQrMatrixSvg(seedText) {
+      const svg = document.getElementById('qr-matrix-svg');
+      if (!svg) return;
+      const size = 21;
+      let rects = '';
+
+      function isFinder(r, c) {
+        const inTL = r < 7 && c < 7;
+        const inTR = r < 7 && c >= size - 7;
+        const inBL = r >= size - 7 && c < 7;
+        if (!inTL && !inTR && !inBL) return null;
+        const lr = r >= size - 7 ? r - (size - 7) : r;
+        const lc = c >= size - 7 ? c - (size - 7) : c;
+        if (lr === 0 || lr === 6 || lc === 0 || lc === 6) return true;
+        if (lr >= 2 && lr <= 4 && lc >= 2 && lc <= 4) return true;
+        return false;
+      }
+
+      let hash = 2166136261;
+      for (let i = 0; i < seedText.length; i++) {
+        hash ^= seedText.charCodeAt(i);
+        hash = Math.imul(hash, 16777619);
+      }
+
+      for (let r = 0; r < size; r++) {
+        for (let c = 0; c < size; c++) {
+          const finder = isFinder(r, c);
+          let on = false;
+          if (finder !== null) {
+            on = finder;
+          } else {
+            const bitSeed = ((hash >>> ((r + c) % 16)) ^ (r * 31 + c * 17)) & 3;
+            on = bitSeed === 0 || bitSeed === 2;
+          }
+          if (on) {
+            rects += `<rect x="${c}" y="${r}" width="1" height="1" fill="#091322"/>`;
+          }
+        }
+      }
+      svg.innerHTML = rects;
+    }
+
+    function generateBootKey() {
+      const chassis = (document.getElementById('qr-chassis') || {}).value || 'KEEL0';
+      const edition = (document.getElementById('qr-edition') || {}).value || 'KDP1';
+      let serialNum = parseInt((document.getElementById('qr-serial') || {}).value || '42', 10);
+      if (isNaN(serialNum) || serialNum < 1) serialNum = 1;
+      if (serialNum > 9999) serialNum = 9999;
+      const serialStr = String(serialNum).padStart(4, '0');
+      const sig = computeBootKeySignature(chassis, edition, serialStr);
+      const key = `HLTP-${chassis}-${edition}-${serialStr}-${sig}`;
+
+      const keyEl = document.getElementById('generated-boot-key');
+      const destEl = document.getElementById('qr-dest-text');
+      if (keyEl) keyEl.textContent = key;
+      if (destEl) destEl.textContent = `go.heliotrope.game/boot?k=${key}`;
+      drawQrMatrixSvg(key);
+    }
+
+    function sendKeyToValidator() {
+      const key = (document.getElementById('generated-boot-key') || {}).textContent || '';
+      const input = document.getElementById('validator-input');
+      if (input) input.value = key.trim();
+      validateBootKeyInput();
+    }
+
+    function testTamperedKey() {
+      const input = document.getElementById('validator-input');
+      if (input) input.value = 'HLTP-KEEL0-KDP1-0042-DEAD';
+      validateBootKeyInput();
+    }
+
+    function validateBootKeyInput() {
+      const raw = ((document.getElementById('validator-input') || {}).value || '').trim().toUpperCase();
+      const resultEl = document.getElementById('validator-result');
+      if (!resultEl) return;
+
+      const parts = raw.split('-');
+      if (parts.length !== 5 || parts[0] !== 'HLTP') {
+        resultEl.className = 'inline-status is-error';
+        resultEl.textContent = `INVALID FORMAT: Expected HLTP-<CHASSIS>-<EDITION>-<SERIAL>-<4HEX>. Received "${raw || 'empty'}".`;
+        return;
+      }
+
+      const [, chassis, edition, serialStr, sig] = parts;
+      if (!CHASSIS_INFO[chassis]) {
+        resultEl.className = 'inline-status is-error';
+        resultEl.textContent = `UNKNOWN CHASSIS "${chassis}": Valid targets are KEEL0, VERV7, SOLIS, VESP4.`;
+        return;
+      }
+
+      const expectedSig = computeBootKeySignature(chassis, edition, serialStr);
+      if (sig !== expectedSig) {
+        resultEl.className = 'inline-status is-error';
+        resultEl.textContent = `CHECKSUM MISMATCH: Signature "${sig}" failed offline FNV-1a verification (expected ${expectedSig}).`;
+        return;
+      }
+
+      const info = CHASSIS_INFO[chassis];
+      if (!appState.unlockedKeys.some(k => k.key === raw)) {
+        appState.unlockedKeys.push({ key: raw, chassis, badge: info.badge });
+        persistAppState();
+      }
+      renderUnlockedSkins();
+      resultEl.className = 'inline-status is-success';
+      resultEl.textContent = `BOOT KEY VERIFIED OFFLINE: Unlocked "${info.name}" (${info.flux}) & persisted to SaveManager.`;
+    }
+
+    function renderUnlockedSkins() {
+      const listEl = document.getElementById('unlocked-skins-list');
+      const countEl = document.getElementById('unlocked-count-label');
+      if (countEl) countEl.textContent = `${appState.unlockedKeys.length} unlocked`;
+      if (!listEl) return;
+
+      const chips = ['<span class="badge">Default Cube Chassis</span>'];
+      appState.unlockedKeys.forEach(item => {
+        chips.push(`<span class="badge badge-positive">${item.badge}</span>`);
+      });
+      listEl.innerHTML = chips.join('');
+    }
+
+    function populateGodotValidatorCode() {
+      const el = document.getElementById('godot-validator-code');
+      if (!el) return;
+      el.textContent = `// systems/Entitlements/BootKeyValidator.cs (Godot 4.7 offline check)
+public static class BootKeyValidator
+{
+    private const string Salt = "HLTP_2026_CELESTIAL";
+
+    public static bool TryRedeem(string rawKey, out string unlockedChassisId)
+    {
+        unlockedChassisId = string.Empty;
+        var parts = rawKey.Trim().ToUpperInvariant().Split('-');
+        if (parts.Length != 5 || parts[0] != "HLTP") return false;
+
+        string payload = $"{parts[1]}-{parts[2]}-{parts[3]}-{Salt}";
+        string expectedHex = ComputeFnv1aShort(payload); // 4-char deterministic checksum
+        if (parts[4] != expectedHex) return false;
+
+        unlockedChassisId = parts[1];
+        // SaveManager.GrantEntitlement(unlockedChassisId);
+        // StarLight.Publish("entitlement.unlocked", unlockedChassisId);
+        return true;
+    }
+}`;
+    }
+
+    // =========================================================================
+    // 8. FINANCIAL MODEL: FEE, TAX & REFUND STRESS TEST
+    // =========================================================================
+    const BASE_STREAMS = [
+      { id: 'kdp', name: 'KDP Coloring Books & Light Novels', baseUnits: 180, unitNetNaive: 6.50, grossUnit: 14.99, kind: 'kdp' },
+      { id: 'digital_pod', name: 'Digital PDFs, Zine & POD Deck', baseUnits: 110, unitNetNaive: 11.00, grossUnit: 16.00, kind: 'itch_pod' },
+      { id: 'subs', name: 'Patreon / Ko-fi ("Crew" & "Founding")', baseUnits: 220, unitNetNaive: 6.30, grossUnit: 7.00, kind: 'subs' },
+      { id: 'game_sales', name: 'Itch.io / Steam Early Access & Packs', baseUnits: 120, unitNetNaive: 11.25, grossUnit: 14.99, kind: 'store' }
+    ];
+
+    function applyFinPreset(preset) {
+      if (preset === 'naive') {
+        document.getElementById('fin-vol-mult').value = 100;
+        document.getElementById('fin-steam-share').value = 0;
+        document.getElementById('fin-kofi-fee').value = 0;
+        document.getElementById('fin-tax-rate').value = 0;
+        document.getElementById('fin-refund-rate').value = 0;
+        document.getElementById('fin-founding-monthly').value = '0';
+      } else if (preset === 'realistic') {
+        document.getElementById('fin-vol-mult').value = 100;
+        document.getElementById('fin-steam-share').value = 40;
+        document.getElementById('fin-kofi-fee').value = 8;
+        document.getElementById('fin-tax-rate').value = 6;
+        document.getElementById('fin-refund-rate').value = 3;
+        document.getElementById('fin-founding-monthly').value = '0';
+      } else if (preset === 'conservative') {
+        document.getElementById('fin-vol-mult').value = 65;
+        document.getElementById('fin-steam-share').value = 50;
+        document.getElementById('fin-kofi-fee').value = 9;
+        document.getElementById('fin-tax-rate').value = 6;
+        document.getElementById('fin-refund-rate').value = 3.5;
+        document.getElementById('fin-founding-monthly').value = '0';
+      } else if (preset === 'founding') {
+        document.getElementById('fin-vol-mult').value = 100;
+        document.getElementById('fin-steam-share').value = 40;
+        document.getElementById('fin-kofi-fee').value = 8;
+        document.getElementById('fin-tax-rate').value = 6;
+        document.getElementById('fin-refund-rate').value = 3;
+        document.getElementById('fin-founding-monthly').value = '2187';
+      }
+      recalcFinancialModel();
+    }
+
+    function recalcFinancialModel() {
+      const volMult = parseFloat((document.getElementById('fin-vol-mult') || {}).value || '100') / 100;
+      const steamShare = parseFloat((document.getElementById('fin-steam-share') || {}).value || '40') / 100;
+      const kofiFee = parseFloat((document.getElementById('fin-kofi-fee') || {}).value || '8') / 100;
+      const taxRate = parseFloat((document.getElementById('fin-tax-rate') || {}).value || '6') / 100;
+      const refundRate = parseFloat((document.getElementById('fin-refund-rate') || {}).value || '3') / 100;
+      const livingBurn = parseFloat((document.getElementById('fin-living-burn') || {}).value || '3800');
+      const foundingMonthly = parseFloat((document.getElementById('fin-founding-monthly') || {}).value || '0');
+
+      appState.finParams = {
+        volMult: Math.round(volMult * 100),
+        steamShare: Math.round(steamShare * 100),
+        kofiFee: Math.round(kofiFee * 100),
+        taxRate: Math.round(taxRate * 100),
+        refundRate,
+        livingBurn,
+        foundingMonthly
+      };
+      persistAppState();
+
+      document.getElementById('fin-vol-val').textContent = `${Math.round(volMult * 100)}%`;
+      document.getElementById('fin-steam-val').textContent = `${Math.round(steamShare * 100)}%`;
+      document.getElementById('fin-kofi-val').textContent = `${Math.round(kofiFee * 100)}%`;
+      document.getElementById('fin-tax-val').textContent = `${Math.round(taxRate * 100)}%`;
+      document.getElementById('fin-refund-val').textContent = `${refundRate}%`;
+
+      let totalNaive = 0;
+      let totalRealized = 0;
+      const rows = [];
+
+      BASE_STREAMS.forEach(st => {
+        const units = Math.round(st.baseUnits * volMult);
+        const naiveNet = units * st.unitNetNaive;
+        let fees = 0;
+        let reserves = 0;
+        let realized = 0;
+
+        if (st.kind === 'kdp') {
+          // KDP royalty already deducts print cost & KDP cut; apply return/refund & tax handling reserve on net
+          fees = naiveNet * 0.02; // bank/FX/ad friction
+          reserves = naiveNet * (refundRate + taxRate * 0.35);
+          realized = Math.max(0, naiveNet - fees - reserves);
+        } else if (st.kind === 'itch_pod') {
+          const gross = units * st.unitNetNaive / 0.90;
+          fees = gross * kofiFee;
+          reserves = gross * (taxRate + refundRate);
+          realized = Math.max(0, gross - fees - reserves);
+        } else if (st.kind === 'subs') {
+          const gross = units * st.grossUnit;
+          fees = gross * kofiFee;
+          reserves = gross * (taxRate + refundRate);
+          realized = Math.max(0, gross - fees - reserves);
+        } else {
+          // Store: blend Itch.io (kofiFee) and Steam (30%)
+          const gross = units * st.grossUnit;
+          const blendedCut = steamShare * 0.30 + (1 - steamShare) * kofiFee;
+          fees = gross * blendedCut;
+          reserves = gross * (taxRate + refundRate);
+          realized = Math.max(0, gross - fees - reserves);
+        }
+
+        totalNaive += naiveNet;
+        totalRealized += realized;
+        rows.push({
+          name: st.name,
+          units,
+          naiveNet,
+          fees,
+          reserves,
+          realized
+        });
+      });
+
+      if (foundingMonthly > 0) {
+        const fFees = foundingMonthly * kofiFee;
+        const fReserves = foundingMonthly * (taxRate + refundRate);
+        const fRealized = Math.max(0, foundingMonthly - fFees - fReserves);
+        totalNaive += foundingMonthly;
+        totalRealized += fRealized;
+        rows.push({
+          name: 'Layer 4 Founding Agent (Amortized)',
+          units: Math.round(foundingMonthly / 350),
+          naiveNet: foundingMonthly,
+          fees: fFees,
+          reserves: fReserves,
+          realized: fRealized
+        });
+      }
+
+      const tbody = document.getElementById('financial-table-body');
+      if (tbody) {
+        tbody.innerHTML = rows.map(r => `
+          <tr>
+            <td><strong>${r.name}</strong></td>
+            <td class="num-cell">${r.units}</td>
+            <td class="num-cell">$${Math.round(r.naiveNet).toLocaleString()}</td>
+            <td class="num-cell" style="color:var(--primary);">-$${Math.round(r.fees).toLocaleString()}</td>
+            <td class="num-cell" style="color:var(--tertiary);">-$${Math.round(r.reserves).toLocaleString()}</td>
+            <td class="num-cell" style="color:var(--positive); font-weight:700;">$${Math.round(r.realized).toLocaleString()}</td>
+          </tr>
+        `).join('') + `
+          <tr class="is-selected">
+            <td><strong>TOTAL MONTHLY RUN-RATE</strong></td>
+            <td class="num-cell">&mdash;</td>
+            <td class="num-cell"><strong>$${Math.round(totalNaive).toLocaleString()}</strong></td>
+            <td class="num-cell" style="color:var(--primary);"><strong>-$${Math.round(rows.reduce((a,b) => a + b.fees, 0)).toLocaleString()}</strong></td>
+            <td class="num-cell" style="color:var(--tertiary);"><strong>-$${Math.round(rows.reduce((a,b) => a + b.reserves, 0)).toLocaleString()}</strong></td>
+            <td class="num-cell" style="color:var(--positive);"><strong>$${Math.round(totalRealized).toLocaleString()}</strong></td>
+          </tr>
+        `;
+      }
+
+      const kpiNaive = document.getElementById('kpi-naive-net');
+      const kpiReal = document.getElementById('kpi-realized-net');
+      const kpiDelta = document.getElementById('kpi-margin-delta');
+      const kpiBurn = document.getElementById('kpi-burn-coverage');
+      const kpiSurplus = document.getElementById('kpi-surplus-label');
+
+      if (kpiNaive) kpiNaive.textContent = `$${Math.round(totalNaive).toLocaleString()}`;
+      if (kpiReal) kpiReal.textContent = `$${Math.round(totalRealized).toLocaleString()}`;
+      const hairCutPct = totalNaive > 0 ? Math.round(((totalNaive - totalRealized) / totalNaive) * 100) : 0;
+      if (kpiDelta) kpiDelta.textContent = `-${hairCutPct}% vs. Naive`;
+
+      const covPct = livingBurn > 0 ? Math.round((totalRealized / livingBurn) * 100) : 100;
+      const surplus = Math.round(totalRealized - livingBurn);
+      if (kpiBurn) {
+        kpiBurn.textContent = `${covPct}%`;
+        kpiBurn.className = `kpi-value ${covPct >= 100 ? 'is-positive' : 'is-coral'}`;
+      }
+      if (kpiSurplus) {
+        kpiSurplus.textContent = surplus >= 0
+          ? `+$${surplus.toLocaleString()}/mo Buffer`
+          : `-$${Math.abs(surplus).toLocaleString()}/mo Shortfall`;
+      }
+
+      renderFinancialChart(rows);
+    }
+
+    function renderFinancialChart(rows) {
+      const ctx = document.getElementById('financial-chart');
+      if (!ctx || typeof Chart === 'undefined') return;
+
+      const labels = rows.map(r => r.name.split('(')[0].trim().slice(0, 18));
+      const naiveData = rows.map(r => Math.round(r.naiveNet));
+      const realizedData = rows.map(r => Math.round(r.realized));
+
+      if (financialChart) {
+        financialChart.data.labels = labels;
+        financialChart.data.datasets[0].data = naiveData;
+        financialChart.data.datasets[1].data = realizedData;
+        financialChart.update();
+        return;
+      }
+
+      financialChart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+          labels,
+          datasets: [
+            {
+              label: 'Naive Success Map Net ($)',
+              data: naiveData,
+              backgroundColor: 'rgba(98, 120, 153, 0.35)',
+              borderColor: '#627899',
+              borderWidth: 1.5
+            },
+            {
+              label: 'Realized Net After Fees/Tax/Refunds ($)',
+              data: realizedData,
+              backgroundColor: 'rgba(79, 209, 232, 0.32)',
+              borderColor: '#4fd1e8',
+              borderWidth: 1.5
+            }
+          ]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          plugins: {
+            legend: {
+              labels: {
+                color: '#eef2f8',
+                font: { family: "'Space Mono', monospace", size: 11 }
+              }
+            }
+          },
+          scales: {
+            x: {
+              ticks: { color: '#9fb4cc', font: { family: "'Space Mono', monospace", size: 10 } },
+              grid: { color: '#213756' }
+            },
+            y: {
+              ticks: {
+                color: '#9fb4cc',
+                font: { family: "'Space Mono', monospace", size: 11 },
+                callback: v => `$${v}`
+              },
+              grid: { color: '#213756' }
+            }
+          }
+        }
+      });
+    }
+
+    // =========================================================================
+    // 9. SCROLL REVEAL & INITIALIZATION
+    // =========================================================================
+    function initScrollReveals() {
+      const items = document.querySelectorAll('.reveal-item');
+      if (!('IntersectionObserver' in window)) {
+        items.forEach(el => el.classList.add('is-visible'));
+        return;
+      }
+      const obs = new IntersectionObserver((entries) => {
+        entries.forEach(entry => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add('is-visible');
+            obs.unobserve(entry.target);
+          }
+        });
+      }, { threshold: 0.08 });
+      items.forEach(el => obs.observe(el));
+    }
+
+    function restoreFromState(saved) {
+      if (!saved || typeof saved !== 'object') return;
+      if (typeof saved.activeHeroIndex === 'number') appState.activeHeroIndex = saved.activeHeroIndex;
+      if (typeof saved.evolutionT === 'number') appState.evolutionT = saved.evolutionT;
+      if (Array.isArray(saved.savedShips)) appState.savedShips = saved.savedShips;
+      if (Array.isArray(saved.capturedLeads)) appState.capturedLeads = saved.capturedLeads;
+      if (Array.isArray(saved.unlockedKeys)) appState.unlockedKeys = saved.unlockedKeys;
+      if (typeof saved.espProvider === 'string') appState.espProvider = saved.espProvider;
+      if (typeof saved.redirectPhase === 'string') appState.redirectPhase = saved.redirectPhase;
+      if (saved.finParams && typeof saved.finParams === 'object') {
+        appState.finParams = Object.assign({}, appState.finParams, saved.finParams);
+      }
+
+      const slider = document.getElementById('evolution-slider');
+      if (slider) slider.value = appState.evolutionT;
+      const espSel = document.getElementById('esp-select');
+      if (espSel) espSel.value = appState.espProvider;
+      const redirSel = document.getElementById('redirect-phase');
+      if (redirSel) redirSel.value = appState.redirectPhase;
+
+      const fp = appState.finParams;
+      if (document.getElementById('fin-vol-mult')) document.getElementById('fin-vol-mult').value = fp.volMult;
+      if (document.getElementById('fin-steam-share')) document.getElementById('fin-steam-share').value = fp.steamShare;
+      if (document.getElementById('fin-kofi-fee')) document.getElementById('fin-kofi-fee').value = fp.kofiFee;
+      if (document.getElementById('fin-tax-rate')) document.getElementById('fin-tax-rate').value = fp.taxRate;
+      if (document.getElementById('fin-refund-rate')) document.getElementById('fin-refund-rate').value = fp.refundRate;
+      if (document.getElementById('fin-living-burn')) document.getElementById('fin-living-burn').value = fp.livingBurn;
+      if (document.getElementById('fin-founding-monthly')) document.getElementById('fin-founding-monthly').value = String(fp.foundingMonthly || 0);
+    }
+
+    async function initApp() {
+      if (window.notebookAppApi && typeof window.notebookAppApi.getAppState === 'function') {
+        try {
+          const saved = await window.notebookAppApi.getAppState();
+          if (saved) restoreFromState(saved);
+        } catch (err) {
+          // Proceed with defaults
+        }
+      }
+
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+
+      selectHeroShip(appState.activeHeroIndex);
+      updateEvolutionReadout(appState.evolutionT);
+      startShowcaseLoop();
+
+      updateCustomShip();
+      renderSavedRoster();
+      updateFoundingCapCalc();
+
+      onEspChange();
+      onRedirectPhaseChange();
+      updateCapturePayloadPreview();
+
+      generateBootKey();
+      renderUnlockedSkins();
+      populateGodotValidatorCode();
+
+      recalcFinancialModel();
+      initScrollReveals();
+
+      if (window.notebookAppApi && typeof window.notebookAppApi.notifyAppReady === 'function') {
+        window.notebookAppApi.notifyAppReady();
+      }
+    }
+
+    document.addEventListener('DOMContentLoaded', initApp);
+  </script>
+</body>
+</html>

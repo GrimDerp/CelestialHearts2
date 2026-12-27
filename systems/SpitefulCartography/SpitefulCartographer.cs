@@ -16,8 +16,8 @@ namespace CelestialHearts2.Systems.SpitefulCartography;
 public partial class SpitefulCartographer : Node3D
 {
     [Export] public bool Enable3DPockets { get; set; } = true;
-    [Export] public float ChunkCellSize { get; set; } = 16.0f;
-	[Export] public float ChunkGridSize { get; set; } = 16.0f;
+    [Export] public float ChunkCellSize { get; set; } = 8.0f;
+	[Export] public float ChunkGridSize { get; set; } = 32.0f;
 
     // Pocket guardrails: cap to nearest 3x3 chunks, 1 site per chunk, max 48^3 voxels
     private const int MaxPocketsPerChunk = 8; // Allow multiple pockets/caves per chunk
@@ -34,6 +34,7 @@ public partial class SpitefulCartographer : Node3D
         public MultiMeshInstance3D? CrystalMultiMesh;  // Crystal anomaly spire cluster
         public Node? PocketMeshNode;  // Reference to spawned pocket mesh (for cleanup)
         public MultiMeshInstance3D? AnomalySpireNode;  // Reference to crystal anomaly spire (for cleanup)
+        public MultiMeshInstance3D? MicroScatter;  // Pooled ground micro-scatter (no lights/shadows)
         public ArrayMesh? HoleMesh;  // Mesh for pocket/cave sites
         public Node3D Root;  // Parent node that positions both Mesh and Body together
     }
@@ -41,6 +42,7 @@ public partial class SpitefulCartographer : Node3D
     //public const float ChunkGridSize = 16.0f; 
     public readonly List<ChunkPair> _pool = new();
     public readonly System.Collections.Generic.Dictionary<Vector2I, ChunkPair> _activeChunks = new();
+    private readonly System.Collections.Generic.Stack<MultiMeshInstance3D> _microScatterPool = new();
     public int _zoneSeed;
     public int _terrainBaseSeed;
 
@@ -52,9 +54,8 @@ public partial class SpitefulCartographer : Node3D
 
     // Track spawned pocket sites to avoid duplicate mesh generation
     private readonly System.Collections.Generic.HashSet<string> _spawnedPocketSites = new();
-
-    // Track spawned crystal anomalies for cleanup
     private readonly System.Collections.Generic.HashSet<string> _spawnedAnomalies = new();
+    private readonly System.Collections.Generic.Dictionary<Vector2I, System.Collections.Generic.List<string>> _chunkSiteIds = new();
 
     /// <summary>The starfield skybox dome rendered by the cartography system.</summary>
     private StarfieldSkybox _skybox;
@@ -81,6 +82,18 @@ public partial class SpitefulCartographer : Node3D
         // Use ZoneDefinition's derived seeds for deterministic palette/terrain generation
         _zoneSeed = zone.DerivedPaletteSeed;
         _terrainBaseSeed = zone.DerivedTerrainSeed;
+
+        // Populate Manifest BEFORE forging the origin chunk so caves, overhangs, shrines, and crystals spawn immediately.
+        float chunkWorldSize = ChunkGridSize * ChunkCellSize;
+        if (ZoneManager.AetherWeave != null)
+        {
+            Manifest = WorldSiteDirector.BuildZoneManifest(
+                _terrainBaseSeed,
+                zone.Id,
+                (wx, wz) => LithoForgeBasalt.SampleWorldHeight(_terrainBaseSeed, wx, wz),
+                ZoneManager.AetherWeave,
+                chunkWorldSize);
+        }
 
         // Spawn the starfield skybox immediately (it's part of the cartographer system)
         var skybox = StarfieldSkybox.Create(_terrainBaseSeed, "default");
@@ -212,108 +225,164 @@ public partial class SpitefulCartographer : Node3D
         //      off the diagonal (X != Z).
         // HOW: Use _lastCenterCell.Y for the second axis of the Chebyshev distance check.
         int chebyshevDist = Mathf.Max(Mathf.Abs(cell.X - _lastCenterCell.X), Mathf.Abs(cell.Y - _lastCenterCell.Y));
-        
-        if (chebyshevDist <= 1 && Manifest != null && _zone != null)
+
+        // Lightweight palette-matched ground micro-scatter (260 instances, no lights/shadows, disabled past Chebyshev 2).
+        if (chebyshevDist <= GroundMicroScatter.MaxChebyshevDistance)
         {
-            // Build chunk's world XZ Rect2
-            float cellMinX = cell.X * ChunkGridSize * ChunkCellSize;
-            float cellMaxX = (cell.X + 1) * ChunkGridSize * ChunkCellSize;
-            float cellMinZ = cell.Y * ChunkGridSize * ChunkCellSize;
-            float cellMaxZ = (cell.Y + 1) * ChunkGridSize * ChunkCellSize;
-            var chunkRect = new Rect2(new Vector2(cellMinX, cellMinZ), new Vector2(ChunkGridSize * ChunkCellSize, ChunkGridSize * ChunkCellSize));
+            MultiMeshInstance3D? pooledScatter = _microScatterPool.Count > 0 ? _microScatterPool.Pop() : null;
+            pair.MicroScatter = GroundMicroScatter.PopulateOrCreate(
+                pooledScatter,
+                cell,
+                chunkWorldSize,
+                _terrainBaseSeed,
+                _zoneSeed,
+                (wx, wz) => LithoForgeBasalt.SampleWorldHeight(_terrainBaseSeed, wx, wz));
 
-            // Track sites already spawned in this chunk to enforce "1 site per chunk" rule
-            int pocketsSpawnedThisChunk = 0;
-            
-            // Query sites in bounds and spawn pocket meshes for matching sites
-            foreach (var site in Manifest.GetSitesInBounds(_zone.BoundingRect))
+            if (pair.MicroScatter.GetParent() != pair.Root)
             {
-                if (_spawnedPocketSites.Contains(site.SiteId)) continue;
+                pair.MicroScatter.GetParent()?.RemoveChild(pair.MicroScatter);
+                pair.Root.AddChild(pair.MicroScatter);
+            }
+        }
+        else if (pair.MicroScatter != null)
+        {
+            GroundMicroScatter.Park(pair.MicroScatter);
+            _microScatterPool.Push(pair.MicroScatter);
+            pair.MicroScatter = null;
+        }
 
-                // Check if site intersects this chunk's XZ bounds
-                float siteMinX = site.WorldOrigin.X - site.Radius;
-                float siteMaxX = site.WorldOrigin.X + site.Radius;
-                float siteMinZ = site.WorldOrigin.Z - site.Radius;
-                float siteMaxZ = site.WorldOrigin.Z + site.Radius;
+        TrySpawnPocketsForChunk(cell, ref pair, _zone);
 
-                if (cellMinX <= siteMaxX && cellMaxX >= siteMinX &&
-                    cellMinZ <= siteMaxZ && cellMaxZ >= siteMinZ)
+        _activeChunks[cell] = pair;
+    }
+
+    /// <summary>
+    /// Re-evaluates all currently active chunks within Chebyshev distance 1 against Manifest.
+    /// Call right after registering extra sites post-_Ready() so pockets spawn immediately.
+    /// </summary>
+    public void RefreshPocketsForActiveChunks()
+    {
+        var zone = ZoneManager.Instance?.CurrentZone;
+        if (zone == null || Manifest == null)
+            return;
+
+        var cells = _activeChunks.Keys.ToList();
+        foreach (var cell in cells)
+        {
+            var pair = _activeChunks[cell];
+            TrySpawnPocketsForChunk(cell, ref pair, zone);
+            _activeChunks[cell] = pair;
+        }
+    }
+
+    private void TrySpawnPocketsForChunk(Vector2I cell, ref ChunkPair pair, CelestialHearts2.Systems.Zones.Zone? _zone)
+    {
+        int chebyshevDist = Mathf.Max(Mathf.Abs(cell.X - _lastCenterCell.X), Mathf.Abs(cell.Y - _lastCenterCell.Y));
+        if (chebyshevDist > 1 || Manifest == null || _zone == null)
+            return;
+
+        // Build chunk's world XZ Rect2
+        float cellMinX = cell.X * ChunkGridSize * ChunkCellSize;
+        float cellMaxX = (cell.X + 1) * ChunkGridSize * ChunkCellSize;
+        float cellMinZ = cell.Y * ChunkGridSize * ChunkCellSize;
+        float cellMaxZ = (cell.Y + 1) * ChunkGridSize * ChunkCellSize;
+
+        // Track sites already spawned in this chunk
+        int pocketsSpawnedThisChunk = 0;
+
+        // Query sites in bounds and spawn pocket meshes for matching sites
+        foreach (var site in Manifest.GetSitesInBounds(_zone.BoundingRect))
+        {
+            if (_spawnedPocketSites.Contains(site.SiteId)) continue;
+
+            // Check if site intersects this chunk's XZ bounds
+            float siteMinX = site.WorldOrigin.X - site.Radius;
+            float siteMaxX = site.WorldOrigin.X + site.Radius;
+            float siteMinZ = site.WorldOrigin.Z - site.Radius;
+            float siteMaxZ = site.WorldOrigin.Z + site.Radius;
+
+            if (cellMinX <= siteMaxX && cellMaxX >= siteMinX &&
+                cellMinZ <= siteMaxZ && cellMaxZ >= siteMinZ)
+            {
+                // Allow up to MaxPocketsPerChunk pockets per chunk
+                if (pocketsSpawnedThisChunk >= MaxPocketsPerChunk) break;
+
+                // Clamp radius to reasonable bounds
+                float safeRadius = Mathf.Clamp(site.Radius, MinPocketRadius, MaxPocketRadius);
+
+                // Calculate voxel size to keep pockets under 48^3 voxels
+                float voxelSize = Mathf.Max(1.25f, (safeRadius * 2f) / 48f);
+
+                // Spawn pocket mesh with active stamps
+                var activeStamps = DeltaRegistry.GetStampsForChunk(cell);
+                var meshData = SubterraneanPocketForge.BuildPocketMesh(_terrainBaseSeed, site, safeRadius, voxelSize, activeStamps: activeStamps);
+
+                if (meshData != null && meshData.Vertices.Length > 0)
                 {
-                    // Allow up to MaxPocketsPerChunk pockets per chunk
-                    if (pocketsSpawnedThisChunk >= MaxPocketsPerChunk) break;
-
-                    // Clamp radius to reasonable bounds
-                    float safeRadius = Mathf.Clamp(site.Radius, MinPocketRadius, MaxPocketRadius);
-                    
-                    // Calculate voxel size to keep pockets under 48^3 voxels
-                    float voxelSize = Mathf.Max(1.25f, (safeRadius * 2f) / 48f);
-
-                    // Spawn pocket mesh with active stamps
-                    var activeStamps = DeltaRegistry.GetStampsForChunk(cell);
-                    var meshData = SubterraneanPocketForge.BuildPocketMesh(_terrainBaseSeed, site, safeRadius, voxelSize, activeStamps: activeStamps);
-                    
-                    if (meshData != null && meshData.Vertices.Length > 0)
+                    var committedMesh = SubterraneanPocketForge.CommitPocketMeshMainThread(meshData);
+                    if (committedMesh != null)
                     {
-                        var committedMesh = SubterraneanPocketForge.CommitPocketMeshMainThread(meshData);
-                        if (committedMesh != null)
-                        {
-                            pair.PocketMeshInstance = new MeshInstance3D();
-                            pair.PocketMeshInstance.Mesh = committedMesh;
-                            pair.PocketMeshInstance.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(_zoneSeed);
-                            // WHAT: Subtract chunkWorldOrigin.Z (not .Y, which is always 0) on the Z axis.
-                            // WHY: Using -chunkWorldOrigin.Y left pocket meshes misaligned in Z for any
-                            //      chunk where cell.Y != 0.
-                            // HOW: Negate X and Z of chunkWorldOrigin to convert world coords to Root-local space.
-                            Vector3 chunkWorldOrigin = new Vector3(cellMinX, 0f, cellMinZ);
-                            pair.PocketMeshInstance.Position = new Vector3(-chunkWorldOrigin.X, 0f, -chunkWorldOrigin.Z);
-                            pair.PocketMeshInstance.Name = $"Pocket_{site.SiteId}";
-                            
-                            // Apply collision shape directly onto the chunk's StaticBody3D (local space)
-                            var colShape = SubterraneanPocketForge.BuildCollisionShapeMainThread(meshData);
-                            if (colShape != null && pair.Body != null)
-                            {
-                                pair.PocketColShape = new CollisionShape3D
-                                {
-                                    Shape = colShape,
-                                    Position = pair.PocketMeshInstance.Position
-                                };
-                                pair.Body.AddChild(pair.PocketColShape);
-                            }
+                        pair.PocketMeshInstance = new MeshInstance3D();
+                        pair.PocketMeshInstance.Mesh = committedMesh;
+                        pair.PocketMeshInstance.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(_zoneSeed);
+                        Vector3 chunkWorldOrigin = new Vector3(cellMinX, 0f, cellMinZ);
+                        pair.PocketMeshInstance.Position = site.WorldOrigin - chunkWorldOrigin;
+                        pair.PocketMeshInstance.Name = $"Pocket_{site.SiteId}";
 
-                            // Log pocket mesh dimensions for debugging
-                            GD.Print($"[Pocket] {site.SiteId}: vertices={meshData.Vertices.Length}, anomalies={meshData.CrystalAnomalies.Count}");
-                            
-                            pair.Root.AddChild(pair.PocketMeshInstance);
-                            _spawnedPocketSites.Add(site.SiteId);
-                            pocketsSpawnedThisChunk++;
+                        // Apply collision shape directly onto the chunk's StaticBody3D (local space)
+                        var colShape = SubterraneanPocketForge.BuildCollisionShapeMainThread(meshData);
+                        if (colShape != null && pair.Body != null)
+                        {
+                            pair.PocketColShape = new CollisionShape3D
+                            {
+                                Shape = colShape,
+                                Position = pair.PocketMeshInstance.Position
+                            };
+                            pair.Body.AddChild(pair.PocketColShape);
                         }
 
-                        // Spawn crystal anomalies for matching sites
-                        if (meshData.CrystalAnomalies.Count > 0)
+                        GD.Print($"[Pocket] {site.SiteId}: vertices={meshData.Vertices.Length}, anomalies={meshData.CrystalAnomalies.Count}");
+
+                        pair.Root.AddChild(pair.PocketMeshInstance);
+                        _spawnedPocketSites.Add(site.SiteId);
+                        TrackChunkSite(cell, site.SiteId);
+                        pocketsSpawnedThisChunk++;
+                    }
+
+                    // Spawn crystal anomalies for matching sites
+                    if (meshData.CrystalAnomalies.Count > 0)
+                    {
+                        var accentColor = PixelPaletteForge.ForSeed(_zoneSeed).Colors.Length > 0 ? PixelPaletteForge.ForSeed(_zoneSeed).Colors[2] : new Color(0.4f, 0.85f, 1.0f);
+                        var spireCluster = AetherCrystalSpawner.CreateAnomalySpireCluster(meshData.CrystalAnomalies, _terrainBaseSeed, accentColor);
+                        if (spireCluster != null)
                         {
-                            var accentColor = PixelPaletteForge.ForSeed(_zoneSeed).Colors.Length > 0 ? PixelPaletteForge.ForSeed(_zoneSeed).Colors[2] : new Color(0.4f, 0.85f, 1.0f); // Accent row
-                            var spireCluster = AetherCrystalSpawner.CreateAnomalySpireCluster(meshData.CrystalAnomalies, _terrainBaseSeed, accentColor);
-                            if (spireCluster != null)
-                            {
-                                // Convert world origin to local chunk space
-                                Vector3 chunkWorldOrigin = new Vector3(cellMinX, 0f, cellMinZ);
-                                spireCluster.Position = site.WorldOrigin - chunkWorldOrigin;
-                                
-                                GD.Print($"[Crystals] {site.SiteId}: world={site.WorldOrigin}, local={spireCluster.Position}, anomalies={meshData.CrystalAnomalies.Count}");
-                                
-                                spireCluster.Name = $"Crystals_{site.SiteId}";
-                                pair.CrystalMultiMesh = spireCluster;
-                                // Parent under pair.Root so the local offset (site.WorldOrigin - chunkWorldOrigin) lands in world space
-                                pair.Root.AddChild(spireCluster);
-                                _spawnedAnomalies.Add(site.SiteId);
-                            }
+                            Vector3 chunkWorldOrigin = new Vector3(cellMinX, 0f, cellMinZ);
+                            spireCluster.Position = site.WorldOrigin - chunkWorldOrigin;
+
+                            GD.Print($"[Crystals] {site.SiteId}: world={site.WorldOrigin}, local={spireCluster.Position}, anomalies={meshData.CrystalAnomalies.Count}");
+
+                            spireCluster.Name = $"Crystals_{site.SiteId}";
+                            pair.CrystalMultiMesh = spireCluster;
+                            // Parent under pair.Root so the local offset (site.WorldOrigin - chunkWorldOrigin) lands in world space
+                            pair.Root.AddChild(spireCluster);
+                            _spawnedAnomalies.Add(site.SiteId);
+                            TrackChunkSite(cell, site.SiteId);
                         }
                     }
                 }
             }
         }
+    }
 
-        _activeChunks[cell] = pair;
+    private void TrackChunkSite(Vector2I cell, string siteId)
+    {
+        if (!_chunkSiteIds.TryGetValue(cell, out var list))
+        {
+            list = new System.Collections.Generic.List<string>();
+            _chunkSiteIds[cell] = list;
+        }
+        if (!list.Contains(siteId))
+            list.Add(siteId);
     }
 
     /// <summary>
@@ -388,6 +457,17 @@ public partial class SpitefulCartographer : Node3D
 
         _activeChunks.Remove(cell);
 
+        // Allow returning to this chunk later to reload its caves and crystal anomalies.
+        if (_chunkSiteIds.TryGetValue(cell, out var siteIds))
+        {
+            foreach (string siteId in siteIds)
+            {
+                _spawnedPocketSites.Remove(siteId);
+                _spawnedAnomalies.Remove(siteId);
+            }
+            _chunkSiteIds.Remove(cell);
+        }
+
         // Clean up spawned pocket mesh nodes and crystal anomalies
         if (pair.PocketMeshInstance != null && pair.PocketMeshInstance.IsInsideTree())
         {
@@ -423,6 +503,14 @@ public partial class SpitefulCartographer : Node3D
         {
             pair.AnomalySpireNode.QueueFree();
             pair.AnomalySpireNode = null;
+        }
+
+        if (pair.MicroScatter != null)
+        {
+            GroundMicroScatter.Park(pair.MicroScatter);
+            pair.MicroScatter.GetParent()?.RemoveChild(pair.MicroScatter);
+            _microScatterPool.Push(pair.MicroScatter);
+            pair.MicroScatter = null;
         }
 
         pair.Mesh.Visible = false;

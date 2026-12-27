@@ -31,7 +31,7 @@ public partial class ZoneManager : Node3D
 		int seed
 	);
 
-	[Export] public NodePath StarlightBusPath { get; set; } = "/root/StarlightBus";
+	[Export] public NodePath StarlightBusPath { get; set; } = "/root/StarLight";
 	[Export] public NodePath DungeonRoomManagerPath { get; set; } = "/root/Main/DungeonRoomManager";
 
 	/// <summary>The collection of all realized zones in the current journey.</summary>
@@ -58,8 +58,40 @@ public partial class ZoneManager : Node3D
 		// Define the starting planet zone
 		CurrentZone = GetStartingPlanetZone();
 		_allZones.Add(CurrentZone);
+		_activeOverlaps.Add(CurrentZone);
 
 		RegisterCapabilities();
+		CallDeferred(nameof(ValidateBusWiringAndBroadcastInitial));
+	}
+
+	private void ValidateBusWiringAndBroadcastInitial()
+	{
+		var bus = GetNodeOrNull(StarlightBusPath) ?? StarLight.Instance;
+		if (bus == null)
+		{
+			GD.PushWarning($"ZoneManager: StarLight bus not found at '{StarlightBusPath}' — zone.changed events will not broadcast.");
+		}
+		else if (!bus.HasMethod(nameof(StarLight.PublishZoneChanged)))
+		{
+			GD.PushWarning($"ZoneManager: Bus at '{bus.GetPath()}' is missing method '{nameof(StarLight.PublishZoneChanged)}'.");
+		}
+
+		var dungeonManager = GetNodeOrNull(DungeonRoomManagerPath);
+		if (dungeonManager == null)
+		{
+			GD.PushWarning($"ZoneManager: DungeonRoomManager not found at '{DungeonRoomManagerPath}' (expected until dungeon scene loads).");
+		}
+		else
+		{
+			if (!dungeonManager.HasMethod("ActivateDungeonZone"))
+				GD.PushWarning($"ZoneManager: DungeonRoomManager at '{dungeonManager.GetPath()}' is missing method 'ActivateDungeonZone'.");
+			if (!dungeonManager.HasMethod("DeactivateDungeonZone"))
+				GD.PushWarning($"ZoneManager: DungeonRoomManager at '{dungeonManager.GetPath()}' is missing method 'DeactivateDungeonZone'.");
+		}
+
+		// Force initial broadcast so subscribers (e.g. PainterAdeptRydia / ZoneVisualRegistry) initialize immediately.
+		if (CurrentZone != null)
+			OnActiveZoneChanged(CurrentZone);
 	}
 
 	private void RegisterCapabilities()
@@ -127,16 +159,19 @@ public partial class ZoneManager : Node3D
 	{
 		if (newZone == null) return;
 
-		// Merge tags from all active zones
+		// Merge tags from all active zones (always include newZone itself).
 		var mergedTags = new HashSet<string>();
 		foreach (var zone in _activeOverlaps)
 		{
 			foreach (var tag in zone.Tags)
-			{
 				mergedTags.Add(tag);
-			}
-			mergedTags.Add(zone.PrimaryTag.TagId);
+			if (zone.PrimaryTag != null)
+				mergedTags.Add(zone.PrimaryTag.TagId);
 		}
+		foreach (var tag in newZone.Tags)
+			mergedTags.Add(tag);
+		if (newZone.PrimaryTag != null)
+			mergedTags.Add(newZone.PrimaryTag.TagId);
 		var tagArray = new Godot.Collections.Array<string>();
 		foreach (var tag in mergedTags)
 		{

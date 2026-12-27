@@ -194,7 +194,17 @@ public static class LithoForgeBasalt
     {
         float dist = Mathf.Sqrt(x * x + z * z);
         float flatten = padRadius > 0f ? Mathf.Clamp((dist - padRadius) / 16f, 0f, 1f) : 1f;
-        return CartographerMath.Fbm2D(x * 0.015f, z * 0.015f, seed) * 18f * flatten;
+
+        float sx = x * 0.015f;
+        float sz = z * 0.015f;
+        float h = CartographerMath.Fbm2D(sx, sz, seed);
+
+        // Keep starting flatlands gentle while ramping mountain/cliff regions up to 55–85m relief.
+        float originCalm = Mathf.SmoothStep(48f, 180f, dist);
+        float continentMask = CartographerMath.SampleContinentalMask(sx, sz, seed) * originCalm;
+        float amplitude = Mathf.Lerp(18f, 80f, continentMask);
+
+        return h * amplitude * flatten;
     }
 
     public static void AppendSkirts(
@@ -255,14 +265,25 @@ public static class LithoForgeBasalt
         Vector2 worldOffset, int cellX, int cellZ, float stepSize,
         IReadOnlyList<WorldFeatureSite> sites)
     {
-        float wx = worldOffset.X + (cellX + 0.5f) * stepSize;
-        float wz = worldOffset.Y + (cellZ + 0.5f) * stepSize;
+        float minX = worldOffset.X + cellX * stepSize;
+        float maxX = minX + stepSize;
+        float minZ = worldOffset.Y + cellZ * stepSize;
+        float maxZ = minZ + stepSize;
+
         foreach (var s in sites)
         {
-            if (s.EntranceRadius <= 0f) continue;
-            float dx = wx - s.WorldOrigin.X;
-            float dz = wz - s.WorldOrigin.Z;
-            if ((dx * dx + dz * dz) < (s.EntranceRadius * s.EntranceRadius))
+            float effectiveRadius = s.EntranceRadius > 0.1f
+                ? s.EntranceRadius
+                : (s.Kind == FeatureKind.Cave || s.Kind == FeatureKind.Dungeon ? 5.5f : 0f);
+            if (effectiveRadius <= 0f) continue;
+
+            // Closest point on the quad XZ bounds to the site center so narrow cave mouths
+            // never get skipped between quad centers.
+            float closestX = Mathf.Clamp(s.WorldOrigin.X, minX, maxX);
+            float closestZ = Mathf.Clamp(s.WorldOrigin.Z, minZ, maxZ);
+            float dx = closestX - s.WorldOrigin.X;
+            float dz = closestZ - s.WorldOrigin.Z;
+            if ((dx * dx + dz * dz) < (effectiveRadius * effectiveRadius))
                 return true;
         }
         return false;
@@ -487,7 +508,17 @@ public static class LithoForgeBasalt
     {
         float dist = Mathf.Sqrt(x * x + z * z);
         float flatten = padRadius > 0f ? Mathf.Clamp((dist - padRadius) / 16f, 0f, 1f) : 1f;
-        return CartographerMath.Fbm2D(x * 0.015f, z * 0.015f, seed) * 18f * flatten;
+
+        float sx = x * 0.015f;
+        float sz = z * 0.015f;
+        float h = CartographerMath.Fbm2D(sx, sz, seed);
+
+        // Keep starting flatlands gentle while ramping mountain/cliff regions up to 55–85m relief.
+        float originCalm = Mathf.SmoothStep(48f, 180f, dist);
+        float continentMask = CartographerMath.SampleContinentalMask(sx, sz, seed) * originCalm;
+        float amplitude = Mathf.Lerp(18f, 80f, continentMask);
+
+        return h * amplitude * flatten;
     }
 
     public static void AppendSkirts(
@@ -559,14 +590,25 @@ public static class LithoForgeBasalt
         Vector2 worldOffset, int cellX, int cellZ, float stepSize,
         IReadOnlyList<WorldFeatureSite> sites)
     {
-        float wx = worldOffset.X + (cellX + 0.5f) * stepSize;
-        float wz = worldOffset.Y + (cellZ + 0.5f) * stepSize;
+        float minX = worldOffset.X + cellX * stepSize;
+        float maxX = minX + stepSize;
+        float minZ = worldOffset.Y + cellZ * stepSize;
+        float maxZ = minZ + stepSize;
+
         foreach (var s in sites)
         {
-            if (s.EntranceRadius <= 0f) continue;
-            float dx = wx - s.WorldOrigin.X;
-            float dz = wz - s.WorldOrigin.Z;
-            if ((dx * dx + dz * dz) < (s.EntranceRadius * s.EntranceRadius))
+            float effectiveRadius = s.EntranceRadius > 0.1f
+                ? s.EntranceRadius
+                : (s.Kind == FeatureKind.Cave || s.Kind == FeatureKind.Dungeon ? 5.5f : 0f);
+            if (effectiveRadius <= 0f) continue;
+
+            // Closest point on the quad XZ bounds to the site center so narrow cave mouths
+            // never get skipped between quad centers.
+            float closestX = Mathf.Clamp(s.WorldOrigin.X, minX, maxX);
+            float closestZ = Mathf.Clamp(s.WorldOrigin.Z, minZ, maxZ);
+            float dx = closestX - s.WorldOrigin.X;
+            float dz = closestZ - s.WorldOrigin.Z;
+            if ((dx * dx + dz * dz) < (effectiveRadius * effectiveRadius))
                 return true;
         }
         return false;

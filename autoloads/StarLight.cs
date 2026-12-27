@@ -19,6 +19,7 @@ public partial class StarLight : Node
 	public const string TopicEntitySpawned = "entity.spawned";
 	public const string TopicEntityDespawned = "entity.despawned";
 	public const string TopicEntityEvolved = "entity.evolved";
+	public const string TopicZoneChanged = "zone.changed";
 	public const string TopicShotFired = "combat.shot.fired";
 	public const string TopicShotHit = "combat.shot.hit";
 
@@ -57,5 +58,25 @@ public partial class StarLight : Node
 			((Action<T>)handlers[i]).Invoke(payload);
 	}
 
+	/// <summary>
+	/// Typed + Godot-callable bridge for ZoneManager's zone-change broadcasts.
+	/// Publishes a ZoneChangedEvent onto <see cref="TopicZoneChanged"/>.
+	/// </summary>
+	public void PublishZoneChanged(string zoneId, Godot.Collections.Array<string> tags, string description, int seed)
+	{
+		var tagList = new List<string>(tags?.Count ?? 0);
+		if (tags != null)
+		{
+			foreach (string t in tags)
+				tagList.Add(t);
+		}
+		Publish(TopicZoneChanged, new ZoneChangedEvent(zoneId, tagList, description, seed));
+	}
+
 	private static string ChannelKey(string topic, System.Type channelType) => topic + ":" + channelType.FullName;
 }
+
+/// <summary>
+/// Event payload published on <see cref="StarLight.TopicZoneChanged"/> when active zone changes.
+/// </summary>
+public sealed record ZoneChangedEvent(string ZoneId, IReadOnlyList<string> Tags, string Description, int Seed);

@@ -860,7 +860,9 @@ public partial class Game : Node3D
 		};
 
 		string gmLine = WorldBlackboard.Instance != null ? WorldBlackboard.Instance.GetFlag("gm_last_line", "") : "";
-		string weaveTag = ZoneManager.AetherWeave != null ? ZoneManager.AetherWeave.GetHashCode().ToString() : "0";
+		string weaveTag = ZoneManager.AetherWeave != null
+			? CartographerMath.CombineSeed64((ulong)(uint)_cartographer._terrainBaseSeed, ZoneManager.Instance?.CurrentZone?.Id ?? "").ToString()
+			: "0";
 
 		// WHAT: Forge initial chunks using the shared _terrainBaseSeed instead of a per-cell seed.
 		// WHY: Deriving a unique seed per cell caused each chunk to sample a completely different
@@ -871,7 +873,10 @@ public partial class Game : Node3D
 		foreach (var cell in initialCells)
 		{
 			Vector2 worldOffset = new Vector2(cell.X * chunkWorldSize, cell.Y * chunkWorldSize);
-			var data = LithoForgeBasalt.Forge(_cartographer._terrainBaseSeed, worldOffset, (int)_cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f);
+			var chunkBounds = new Rect2(worldOffset.X, worldOffset.Y, chunkWorldSize, chunkWorldSize);
+			var activeSites = new System.Collections.Generic.List<SpitefulCartography.WorldFeatureSite>(
+				_cartographer.Manifest.GetSitesInBounds(chunkBounds));
+			var data = LithoForgeBasalt.Forge(_cartographer._terrainBaseSeed, worldOffset, (int)_cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f, activeSites: activeSites);
 			_cartographer.SpawnChunk(cell, data);
 		}
 

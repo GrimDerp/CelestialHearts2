@@ -319,4 +319,35 @@ Reusable MegaMan-style shooting foundation designed for the upcoming mining syst
 
 ---
 
-*Last updated: 2026-12-25 — Buster / PlayerShoot MVP documented (§17).*
+## 18. Controls, Interfaces, Evolution, Stability & Deterministic Hashing (2026-12-26)
+
+All changes compile cleanly with `dotnet build` (`0 Error(s)`):
+
+### Controls & Mobility Stats
+- **Input split (`project.godot`, `Game.cs`, `MmoPlayerCameraRig.cs`):** `shoot` → **LMB** + `J`, `alt_fire` → `F`, `grenade` → `G`; **RMB** remains MMO mouselook/orbit (MMB = look-only in `Game.cs`). Shooting/alt-fire/grenade moved into `_UnhandledInput` so UI clicks don't fire.
+- **Doubled mobility + stat pipeline (`CharacterSheetManager.cs`, `PlayerAvatar.cs`, `MmoPlayerController.cs`):** added `"Move Speed"` (`13.8f`) and `"Jump Velocity"` (`17.0f`) base stats, synced via `Constellation.TopicSheetStat` and `CharacterSheetManager.Changed` (unsubscribed in `_ExitTree()`). Added `PlayerAltFire()` / `PlayerGrenade()` stub hooks.
+
+### Interface Stubs
+- **`systems/CreativeSeed/ICreativeSeed.cs`** — `VisualFidelityTier`, `CreativeSeedDescriptor`, `ICreativeSeedGenerator`.
+- **`systems/Bridge/IResonanceBridge.cs`** — `ResonanceDispatch`, `IResonanceBridge` (`IConstellationBus` skipped in favor of live `Constellation.cs`).
+
+### StarShipAI 3-Stage Evolution & Dual-Evolution
+- **`shaders/starship_evolution.gdshader`** — verified complete (`evolution_t` `0→1→2`, `tex_primitive`, `tex_pixel16`, `tex_hd`, `palette_lut`, `dissolve_noise`, `flux_accent`, `dither_seed`, fading scanlines).
+- **`systems/Visuals/StarShipEvolutionDriver.cs`** — fixed missing `using`s, removed stray `|---|` corruption line, wired `StarLight.TopicEntityEvolved` (`"entity.evolved"`).
+- **`shaders/biome_triplanar.gdshader`** — added optional `evolution_t`, `flux_accent`, and `rim_emission_strength` Fresnel pulse (inactive when `evolution_t == 0`).
+- **`MonsterNpcPool.cs` / `OverworldMonsterNpc.cs`** — added `GetOrCreateEvolutionMaterial(archetypeId, zoneCtx)` cache and `ApplyEvolutionVisuals(zoneCtx, dangerTier, ...)` defaulting enemies to `VoidFlux` (`#D13438`).
+
+### Pause, Menu, Chunk Recycling & Skyline Fixes
+- **`scripts/Game.cs` & `scripts/PauseInputRelay.cs`** — `SetPause(bool)` syncs `_pausePanel.Visible`, clears look flags / `_avatar.MouseWish`, and releases cursor; `PauseInputRelay` under `PauseLayer` (`ProcessMode = Always`) handles `Esc`-to-unpause while `Game` stays `Pausable`.
+- **`autoloads/SceneManager.cs`** — `ProcessMode = Always` so fade tweens run while paused; `GoTo()` resets `GetTree().Paused = false` and `Input.MouseMode = Visible`.
+- **`systems/SpitefulCartography/SpitefulCartographer.cs`** — deduplicated pocket cleanup in `RecycleChunk()`, disabled `Shape` and hid `Root` on recycle (restored in `GetOrCreatePair()`), parented `spireCluster` under `pair.Root`, and attached `pair.PocketColShape` onto `pair.Body`.
+- **`scripts/Game.cs` & `systems/SpitefulCartography/SkylineScatter.cs`** — wired `_scatter.Target` and `_scatter.SampleTerrainHeight` in `SpawnInitialChunks()`; applied `slot.Box.Scale = (width, height, depth)` and fixed beacon local Y offset.
+
+### Deterministic 64-bit Hashing (`SplitMix64`)
+- **`systems/SpitefulCartography/CartographerMath.cs`** — added `SplitMix64(ulong)`, `Fnv1a64(string)`, `CombineSeed64(ulong, string)`, and `CombineSeedInt(int, string)`.
+- **`scripts/Game.cs`** — replaced the repo's only `GetHashCode()` call (`ZoneManager.AetherWeave.GetHashCode()`) with `CartographerMath.CombineSeed64(...)`.
+- Confirmed **0 `HashCode.Combine` calls** exist in the repo (`ZoneRecipeProfile.cs` and `SkylineMeshForge.cs` are not present in this checkout).
+
+---
+
+*Last updated: 2026-12-26 — Controls, interfaces, StarShipAI evolution, stability/terrain fixes, and SplitMix64 documented (§18).*
