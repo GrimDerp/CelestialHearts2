@@ -63,6 +63,10 @@ public partial class Constellation : Node
 	public const string TopicSheetTags = "sheet.tags";
 	public const string TopicSheetAbilities = "sheet.abilities";
 	public const string TopicSaveExists = "save.exists";
+	public const string TopicSaveShipCodenameGet = "save.ship_codename.get";
+	public const string TopicSaveShipCodenameSet = "save.ship_codename.set";
+	public const string TopicSaveBootKeysGet = "save.boot_keys.get";
+	public const string TopicSaveBootKeysAdd = "save.boot_keys.add";
 	public const string TopicSettingsSnapshot = "settings.snapshot";
 	public const string TopicSceneCurrent = "scene.current";
 

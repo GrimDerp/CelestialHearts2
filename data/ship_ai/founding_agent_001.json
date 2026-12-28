@@ -1,0 +1,45 @@
+{
+  "schema_version": "1.0.0",
+  "asset_pack_id": "founding_agent_001",
+  "origin_tag": "founding_agent",
+  "codename": "SOLSTICE-01",
+  "display_name": "Solstice-01",
+  "role_archetype": "Horizon Cartographer",
+  "canon_book_ref": "Heliotrope Enterprise V7 :: Founding Agent Registry :: Slot #001",
+  "stage_1_primitive": {
+    "geometry_type": "octahedron",
+    "wireframe_hex": "#F5B971",
+    "accent_hex": "#6EE7B7"
+  },
+  "stage_2_pixel": {
+    "deterministic_seed": 41908211,
+    "palette_lock": [
+      "#10223B",
+      "#F5B971",
+      "#6EE7B7",
+      "#E8ECF4",
+      "#23262E"
+    ]
+  },
+  "stage_3_anime": {
+    "portrait_resource_path": "res://assets/portraits/founding_agent_001/solstice_01_highres.png",
+    "framing_anchor_offset": {
+      "x": 0.04,
+      "y": -0.05
+    }
+  },
+  "base_stats": {
+    "str": 8,
+    "dex": 14,
+    "con": 10,
+    "int": 15,
+    "wis": 13,
+    "cha": 12,
+    "presence": 52,
+    "luck": 12,
+    "bravery": 34,
+    "faith": 48
+  },
+  "starter_shader_id": "solar_flux",
+  "dialogue_bank_id": "dlg_founding_solstice_01"
+}

@@ -1,0 +1,64 @@
+; scenes/ui/SaveSlotItem.tscn
+[gd_scene load_steps=2 format=3]
+
+[ext_resource type="Script" path="res://systems/Saves/SaveSlotItem.cs" id="1_script"]
+
+[node name="SaveSlotItem" type="PanelContainer" node_paths=PackedStringArray("_thumbnail", "_titleLabel", "_metaLabel", "_badgeLabel", "_loadButton", "_deleteButton")]
+custom_minimum_size = Vector2(0, 76)
+script = ExtResource("1_script")
+_thumbnail = NodePath("Margin/Row/Thumbnail")
+_titleLabel = NodePath("Margin/Row/Info/TitleRow/TitleLabel")
+_metaLabel = NodePath("Margin/Row/Info/MetaLabel")
+_badgeLabel = NodePath("Margin/Row/Info/TitleRow/BadgeLabel")
+_loadButton = NodePath("Margin/Row/Actions/LoadButton")
+_deleteButton = NodePath("Margin/Row/Actions/DeleteButton")
+
+[node name="Margin" type="MarginContainer" parent="."]
+layout_mode = 2
+theme_override_constants/margin_left = 10
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 10
+theme_override_constants/margin_bottom = 8
+
+[node name="Row" type="HBoxContainer" parent="Margin"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Thumbnail" type="TextureRect" parent="Margin/Row"]
+custom_minimum_size = Vector2(96, 54)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 6
+
+[node name="Info" type="VBoxContainer" parent="Margin/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="TitleRow" type="HBoxContainer" parent="Margin/Row/Info"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="TitleLabel" type="Label" parent="Margin/Row/Info/TitleRow"]
+layout_mode = 2
+text = "KEEL-0 // Home World"
+
+[node name="BadgeLabel" type="Label" parent="Margin/Row/Info/TitleRow"]
+visible = false
+layout_mode = 2
+text = "AUTO"
+
+[node name="MetaLabel" type="Label" parent="Margin/Row/Info"]
+layout_mode = 2
+text = "KEEL-0 | Home World | 00:00:00"
+
+[node name="Actions" type="HBoxContainer" parent="Margin/Row"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="LoadButton" type="Button" parent="Margin/Row/Actions"]
+layout_mode = 2
+text = "Load"
+
+[node name="DeleteButton" type="Button" parent="Margin/Row/Actions"]
+layout_mode = 2
+text = "Delete"

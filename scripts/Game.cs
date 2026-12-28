@@ -223,9 +223,8 @@ public partial class Game : Node3D
 		}
 		else
 		{
-			// Skip Starfall intro when returning from menus, settings, or Continue.
-			if (_avatar != null)
-				_avatar.GlobalPosition = ShipDropEnd + new Vector3(0f, 1.0f, 0f);
+			// Skip Starfall intro when returning from menus, settings, or Continue/Load.
+			ApplyActiveSave();
 			FinishHandoff();
 		}
 
@@ -702,8 +701,69 @@ public partial class Game : Node3D
 
 	public void OnSavePressed()
 	{
-		SaveManager.Instance.SaveProgress(_playtimeSeconds);
-		// Placeholder: show a "Game Saved" toast once UI polish lands.
+		var zone = ZoneManager.Instance?.CurrentZone;
+		Vector3 avatarPos = _avatar != null ? _avatar.GlobalPosition : ShipDropEnd;
+		float avatarYaw = _avatar != null ? _avatar.Rotation.Y : 0f;
+
+		SaveManager.Instance.SaveSlot(
+			SaveManager.Instance.ActiveSlotId,
+			_playtimeSeconds,
+			_storySeed,
+			ZoneManager.Instance?.WorldSeed ?? 12345,
+			zone?.Id ?? "origin_planet",
+			zone?.Name ?? "Home World",
+			avatarPos,
+			avatarYaw,
+			WorldBlackboard.Instance?.Flags);
+	}
+
+	/// <summary>
+	/// Restores playtime, seeds, blackboard flags, zone seed, and avatar transform from SaveManager.ActiveSaveData.
+	/// Falls back safely to ShipDropEnd if any field is missing.
+	/// </summary>
+	private void ApplyActiveSave()
+	{
+		var data = SaveManager.Instance?.ActiveSaveData;
+		if (data == null || data.Count == 0)
+		{
+			if (_avatar != null)
+				_avatar.GlobalPosition = ShipDropEnd + new Vector3(0f, 1.0f, 0f);
+			return;
+		}
+
+		if (data.TryGetValue("playtime_seconds", out Variant pt))
+			_playtimeSeconds = pt.AsSingle();
+
+		if (data.TryGetValue("story_seed", out Variant ss))
+			_storySeed = ss.AsInt32();
+
+		if (data.TryGetValue("world_seed", out Variant ws) && ZoneManager.Instance != null)
+			ZoneManager.Instance.WorldSeed = ws.AsInt32();
+
+		if (data.TryGetValue("blackboard_flags", out Variant bf) && bf.VariantType == Variant.Type.Dictionary && WorldBlackboard.Instance != null)
+		{
+			WorldBlackboard.Instance.Flags.Clear();
+			foreach (var kvp in bf.AsGodotDictionary())
+			{
+				if (kvp.Key.VariantType == Variant.Type.String && kvp.Value.VariantType == Variant.Type.String)
+					WorldBlackboard.Instance.Flags[kvp.Key.AsString()] = kvp.Value.AsString();
+			}
+		}
+
+		if (_avatar != null)
+		{
+			Vector3 pos = ShipDropEnd + new Vector3(0f, 1.0f, 0f);
+			if (data.TryGetValue("avatar_pos", out Variant ap) && ap.VariantType == Variant.Type.Dictionary)
+			{
+				var posDict = ap.AsGodotDictionary();
+				if (posDict.ContainsKey("x") && posDict.ContainsKey("y") && posDict.ContainsKey("z"))
+					pos = new Vector3(posDict["x"].AsSingle(), posDict["y"].AsSingle(), posDict["z"].AsSingle());
+			}
+			_avatar.GlobalPosition = pos;
+
+			if (data.TryGetValue("avatar_yaw", out Variant ay))
+				_avatar.Rotation = new Vector3(_avatar.Rotation.X, ay.AsSingle(), _avatar.Rotation.Z);
+		}
 	}
 
 	private SettingsMenu _settingsOverlay;

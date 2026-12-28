@@ -19,33 +19,38 @@
 - L26: `public static ConstellationResult<T> Timeout(string topic, int timeoutMs) =>`
 - L34: `public sealed record ConstellationCapability(`
 - L50: `public partial class Constellation : Node`
-- L76: `public static Constellation Instance =>`
-- L79: `public override void _Ready()`
-- L84: `public override void _ExitTree()`
-- L100: `public void RegisterHandler<TRequest, TResponse>(`
-- L115: `public void RegisterHandler<TResponse>(`
-- L127: `public void RegisterAsyncHandler<TRequest, TResponse>(`
-- L147: `public void RegisterAsyncHandler<TResponse>(`
-- L159: `public void RegisterVariantHandler(`
-- L173: `public bool UnregisterHandler(string topic)`
-- L189: `public bool TryRequest<TRequest, TResponse>(string topic, TRequest request, out TResponse response)`
-- L224: `public bool TryRequest<TResponse>(string topic, out TResponse response) =>`
-- L227: `public TResponse Request<TRequest, TResponse>(string topic, TRequest request, TResponse fallback = default) =>`
-- L230: `public TResponse Request<TResponse>(string topic, TResponse fallback = default) =>`
-- L237: `public async Task<ConstellationResult<TResponse>> RequestAsync<TRequest, TResponse>(`
-- L288: `public Task<ConstellationResult<TResponse>> RequestAsync<TResponse>(`
-- L298: `public Variant RequestVariant(string topic, Variant request = default)`
-- L329: `public ConstellationCapability GetCapability(string topic) =>`
+- L80: `public static Constellation Instance =>`
+- L83: `public override void _Ready()`
+- L88: `public override void _ExitTree()`
+- L104: `public void RegisterHandler<TRequest, TResponse>(`
+- L119: `public void RegisterHandler<TResponse>(`
+- L131: `public void RegisterAsyncHandler<TRequest, TResponse>(`
+- L151: `public void RegisterAsyncHandler<TResponse>(`
+- L163: `public void RegisterVariantHandler(`
+- L177: `public bool UnregisterHandler(string topic)`
+- L193: `public bool TryRequest<TRequest, TResponse>(string topic, TRequest request, out TResponse response)`
+- L228: `public bool TryRequest<TResponse>(string topic, out TResponse response) =>`
+- L231: `public TResponse Request<TRequest, TResponse>(string topic, TRequest request, TResponse fallback = default) =>`
+- L234: `public TResponse Request<TResponse>(string topic, TResponse fallback = default) =>`
+- L241: `public async Task<ConstellationResult<TResponse>> RequestAsync<TRequest, TResponse>(`
+- L292: `public Task<ConstellationResult<TResponse>> RequestAsync<TResponse>(`
+- L302: `public Variant RequestVariant(string topic, Variant request = default)`
+- L333: `public ConstellationCapability GetCapability(string topic) =>`
 
 ## .\autoloads\SaveManager.cs
 - L3: `public partial class SaveManager : Node`
-- L11: `public override void _Ready()`
-- L17: `private void RegisterCapabilities()`
-- L29: `public bool HasSave()`
-- L34: `public void NewGame()`
-- L57: `public void SaveProgress(float playtimeSeconds)`
-- L65: `private Godot.Collections.Dictionary LoadRaw()`
-- L87: `private void WriteSave(Godot.Collections.Dictionary save)`
+- L15: `public override void _Ready()`
+- L21: `private void RegisterCapabilities()`
+- L57: `public bool HasSave()`
+- L62: `public void NewGame()`
+- L88: `public void SaveProgress(float playtimeSeconds)`
+- L96: `public string GetSelectedShipCodename()`
+- L108: `public void SetSelectedShipCodename(string codename)`
+- L116: `public Godot.Collections.Array GetUnlockedBootKeys()`
+- L125: `public bool AddUnlockedBootKey(string entitlementId)`
+- L147: `private static void EnsureDefaults(Godot.Collections.Dictionary save)`
+- L159: `private Godot.Collections.Dictionary LoadRaw()`
+- L183: `private void WriteSave(Godot.Collections.Dictionary save)`
 
 ## .\autoloads\SceneManager.cs
 - L5: `public partial class SceneManager : Node`
@@ -823,6 +828,83 @@
 - L99: `public void GrantTag(string tag)`
 - L114: `private static StandardMaterial3D CreateGlowMaterial()`
 
+## .\systems\Entitlements\BootKeyValidator.cs
+- L30: `public enum BootKeyEntitlementType : byte`
+- L37: `public sealed record BootKeyEntitlement(`
+- L44: `public sealed record BootKeyValidationResult(`
+- L49: `public interface IBootKeySigner`
+- L54: `public interface IBootKeyVerifier`
+- L59: `public sealed class BootKeyValidator : IBootKeySigner, IBootKeyVerifier`
+- L66: `private const int SigByteLength = 5; // 40 bits -> 8 Base32 chars`
+- L72: `private static readonly Dictionary<string, uint> CampaignTagToCode = new(StringComparer.OrdinalIgnoreCase)`
+- L83: `public BootKeyValidator(byte[] hmacSecret)`
+- L91: `public BootKeyValidator(string utf8Secret)`
+- L96: `public string Mint(BootKeyEntitlementType type, ushort itemId, string campaignTag, byte version = SupportedVersion)`
+- L116: `public BootKeyValidationResult Verify(string? token)`
+- L167: `private void ComputeTruncatedHmac(ReadOnlySpan<byte> payload, Span<byte> destination5Bytes)`
+- L178: `private static string Base32Encode(ReadOnlySpan<byte> data)`
+- L200: `private static byte[]? Base32Decode(string input, int expectedByteLength)`
+- L222: `private static Dictionary<uint, string> BuildReverseCampaignMap()`
+
+## .\systems\Ships\ShipAiDefinition.cs
+- L18: `public enum ShipAiOriginTag`
+- L29: `public enum PrimitiveGeometryType`
+- L41: `public sealed record ShipAiValidationError(`
+- L51: `public sealed class ShipAiDefinition`
+- L60: `public ShipAiOriginTag OriginTag { get; init; }`
+- L72: `public string? CanonBookRef { get; init; }`
+- L96: `public CreativeSeedDescriptor ToCreativeSeedDescriptor() => new(`
+- L105: `public ZoneVisualContext ToZoneVisualContext() => new(`
+- L112: `private static uint ComputeStableSeed(string codename, string assetPackId)`
+- L132: `public sealed class Stage1PrimitiveSpec`
+- L135: `public PrimitiveGeometryType GeometryType { get; init; }`
+- L145: `public sealed class Stage2PixelSpec`
+- L148: `public string? SpriteSheetPath { get; init; }`
+- L151: `public uint? DeterministicSeed { get; init; }`
+- L158: `public sealed class Stage3AnimeSpec`
+- L168: `public sealed class AnchorOffset2D`
+- L171: `public float X { get; init; }`
+- L174: `public float Y { get; init; }`
+- L178: `public sealed class ShipAiBaseStats`
+- L180: `[JsonPropertyName("str")] public int Str { get; init; }`
+- L181: `[JsonPropertyName("dex")] public int Dex { get; init; }`
+- L182: `[JsonPropertyName("con")] public int Con { get; init; }`
+- L183: `[JsonPropertyName("int")] public int Int { get; init; }`
+- L184: `[JsonPropertyName("wis")] public int Wis { get; init; }`
+- L185: `[JsonPropertyName("cha")] public int Cha { get; init; }`
+- L186: `[JsonPropertyName("presence")] public int Presence { get; init; }`
+- L187: `[JsonPropertyName("luck")] public int Luck { get; init; }`
+- L188: `[JsonPropertyName("bravery")] public int Bravery { get; init; }`
+- L189: `[JsonPropertyName("faith")] public int Faith { get; init; }`
+- L195: `public sealed record CreativeSeedDescriptor(`
+- L204: `public sealed record ZoneVisualContext(`
+- L211: `internal sealed class ShipAiOriginTagConverter : JsonConverter<ShipAiOriginTag>`
+- L213: `public override ShipAiOriginTag Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)`
+- L225: `public override void Write(Utf8JsonWriter writer, ShipAiOriginTag value, JsonSerializerOptions options) =>`
+- L235: `internal sealed class PrimitiveGeometryTypeConverter : JsonConverter<PrimitiveGeometryType>`
+- L237: `public override PrimitiveGeometryType Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)`
+- L251: `public override void Write(Utf8JsonWriter writer, PrimitiveGeometryType value, JsonSerializerOptions options) =>`
+
+## .\systems\Ships\ShipAiFactory.cs
+- L18: `public sealed record ShipAiLoadResult(`
+- L27: `public sealed class ShipAiFactory`
+- L31: `private static readonly Regex SemVerRegex = new(`
+- L35: `private static readonly Regex PackIdRegex = new(`
+- L39: `private static readonly Regex CodenameRegex = new(`
+- L43: `private static readonly Regex HookIdRegex = new(`
+- L47: `private static readonly Regex HexColorRegex = new(`
+- L51: `private static readonly Regex SpriteResRegex = new(`
+- L55: `private static readonly Regex PortraitResRegex = new(`
+- L59: `private static readonly JsonSerializerOptions StrictJsonOptions = new()`
+- L76: `public static ShipAiLoadResult ParseAndValidate(string json)`
+- L109: `public bool TryRegisterFromJson(string json, out IReadOnlyList<ShipAiValidationError> errors)`
+- L139: `public ShipAiDefinition ResolveOrFallback(string? requestedCodename, out bool usedFallback)`
+- L169: `public static ShipAiDefinition CreateBuiltInKeel0Fallback() => new()`
+- L204: `private static void ValidateDefinition(ShipAiDefinition d, List<ShipAiValidationError> errors)`
+- L266: `private static void RequireMatch(string value, Regex pattern, string path, string code, List<ShipAiValidationError> errors)`
+- L272: `private static void RequireNonEmpty(string value, int maxLen, string path, List<ShipAiValidationError> errors)`
+- L278: `private static void CheckRange(int value, int min, int max, string path, List<ShipAiValidationError> errors)`
+
 ## .\systems\Ships\ShipAssembler.cs
 - L5: `public static class ShipAssembler`
 - L7: `public static Node3D BuildHull(ShipConfig config, ZoneVisualContext? zoneCtx = null)`
@@ -1126,3 +1208,16 @@
 - L12: `public readonly record struct ZoneVisualContext(`
 - L19: `public static ZoneVisualContext FromSeed(int seed, string zoneId = "") =>`
 - L26: `public static ZoneVisualContext FromZone(ZoneDefinition zone) =>`
+
+## .\tests\BootKeyValidatorTests.cs
+- L7: `public sealed class BootKeyValidatorTests`
+- L14: `public void Verify_AcceptsKnownValidPythonVectors(`
+- L33: `public void Verify_RejectsTamperedSignatureVector()`
+- L44: `public void Mint_MatchesPythonDeterministically()`
+
+## .\tests\ShipAiFactoryTests.cs
+- L8: `public sealed class ShipAiFactoryTests`
+- L10: `private const string ValidKeel0Json = """`
+- L43: `public void ParseAndValidate_AcceptsCanonicalKeel0()`
+- L54: `public void ParseAndValidate_RejectsUnknownProperty()`
+- L64: `public void ResolveOrFallback_ReturnsKeel0WhenAdditivePackMissing()`
