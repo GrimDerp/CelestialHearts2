@@ -40,13 +40,15 @@ public partial class MainMenu : Control
 	private void OnNewGamePressed()
 	{
 		SaveManager.Instance.NewGame();
+		SceneManager.Instance.PendingStarfallIntro = true;
 		// Trigger the Starfall landing sequence: cinematic intro -> handoff -> gameplay
 		SceneManager.Instance.GoTo(SceneManager.GamePath);
 	}
 
 	private void OnContinuePressed()
 	{
-		// Placeholder: load save data once gameplay exists.
+		// Returning/continuing skips the Starfall intro sequence.
+		SceneManager.Instance.PendingStarfallIntro = false;
 		SceneManager.Instance.GoTo(SceneManager.GamePath);
 	}
 

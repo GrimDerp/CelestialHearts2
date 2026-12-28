@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using CelestialHearts2.Systems.Combat;
 using CelestialHearts2.Systems.SpitefulCartography;
 
 namespace CelestialHearts.Combat
@@ -9,7 +10,7 @@ namespace CelestialHearts.Combat
     /// Handles patrol/wander/aggro movement, back-attack ambush detection, dungeon room scoping,
     /// and triggers CtbEncounterPrototype via EncounterTriggerBridge on player contact.
     /// </summary>
-    public partial class OverworldMonsterNpc : CharacterBody3D
+    public partial class OverworldMonsterNpc : CharacterBody3D, IBusterTarget
     {
         public enum AiBehaviorMode
         {
@@ -146,6 +147,42 @@ namespace CelestialHearts.Combat
             mat.SetShaderParameter("flux_accent", StarShipEvolutionDriver.ResolveFluxAccent(fluxTag));
 
             mesh.MaterialOverride = mat;
+        }
+
+        /// <summary>
+        /// Reacts to player buster shots (IBusterTarget): aggros on shooter, applies knockback,
+        /// and pulses scale briefly for crisp hit feedback.
+        /// </summary>
+        public void OnBusterHit(BusterHitContext hit)
+        {
+            if (_isEncounterLocked) return;
+
+            if (hit.Shooter != null && IsInstanceValid(hit.Shooter))
+            {
+                _playerTarget = hit.Shooter;
+                _isAggroed = true;
+            }
+
+            Vector3 knockDir = -hit.Normal;
+            knockDir.Y = 0f;
+            if (knockDir.LengthSquared() > 0.0001f)
+            {
+                GlobalPosition += knockDir.Normalized() * 0.65f;
+            }
+
+            // Quick squash/pop feedback on hit.
+            var mesh = FindFirstMesh(this);
+            if (mesh != null)
+            {
+                var baseScale = Vector3.One;
+                mesh.Scale = baseScale * 1.22f;
+                var tween = CreateTween();
+                tween.TweenProperty(mesh, "scale", baseScale, 0.14f)
+                    .SetTrans(Tween.TransitionType.Back)
+                    .SetEase(Tween.EaseType.Out);
+            }
+
+            GD.Print($"[OverworldMonsterNpc] {ArchetypeId} hit by {hit.Config.Id} (dmg={hit.Config.Damage}, mining={hit.Config.MiningPower})");
         }
 
         private static MeshInstance3D? FindFirstMesh(Node root)

@@ -11,8 +11,12 @@ public partial class MmoPlayerController : CharacterBody3D
     [Export] public float BackpedalMultiplier = 0.69f;
     [Export] public float KeyboardTurnSpeed = 2.6f; // Radians/sec when turning with A/D
     [Export] public float JumpVelocity = 25.0f;
+    [Export] public float CoyoteTime = 0.16f;
+    [Export] public int MaxAirJumps = 0;
 
     private float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
+    private float _coyoteTimer;
+    private int _airJumpsRemaining;
     private BusterEmitter _buster;
 
     public BusterEmitter Buster => _buster;
@@ -54,6 +58,13 @@ public partial class MmoPlayerController : CharacterBody3D
 
         float sheetJump = bus.Request<string, float>(Constellation.TopicSheetStat, "Jump Velocity", 0f);
         if (sheetJump > 0f) JumpVelocity = sheetJump;
+
+        if (CharacterSheetManager.Instance != null)
+        {
+            MaxAirJumps = CharacterSheetManager.Instance.MaxAirJumps;
+            if (_airJumpsRemaining > MaxAirJumps)
+                _airJumpsRemaining = MaxAirJumps;
+        }
     }
 
     public override void _PhysicsProcess(double delta)
@@ -63,14 +74,31 @@ public partial class MmoPlayerController : CharacterBody3D
         float dt = (float)delta;
         Vector3 velocity = Velocity;
 
-        // 1. Gravity & Jump
-        if (!IsOnFloor())
+        // 1. Gravity, Coyote Jump & Air/Double Jump
+        if (IsOnFloor())
+        {
+            _coyoteTimer = CoyoteTime;
+            _airJumpsRemaining = MaxAirJumps;
+        }
+        else
         {
             velocity.Y -= _gravity * dt;
+            if (_coyoteTimer > 0f)
+                _coyoteTimer = Mathf.Max(0f, _coyoteTimer - dt);
         }
-        else if (Input.IsActionJustPressed("jump")) // Map Spacebar to "jump" in Input Map
+
+        if (Input.IsActionJustPressed("jump")) // Map Spacebar to "jump" in Input Map
         {
-            velocity.Y = JumpVelocity;
+            if (_coyoteTimer > 0f)
+            {
+                velocity.Y = JumpVelocity;
+                _coyoteTimer = 0f;
+            }
+            else if (_airJumpsRemaining > 0)
+            {
+                velocity.Y = JumpVelocity;
+                _airJumpsRemaining--;
+            }
         }
 
         // 2. Read directional inputs (map these in Project Settings -> Input Map)

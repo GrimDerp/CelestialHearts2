@@ -119,7 +119,66 @@ public partial class CharacterSheetManager : Node
         Sheet.PaperDoll[0] = core;
         Sheet.PaperDoll[1] = nav;
 
+        // Overpowered Metroidvania prologue gear (strip later via StripPrologueRelics()).
+        GrantPrologueRelics();
+
         SyncZone();
+        Rebuild();
+    }
+
+    /// <summary>
+    /// Equips the three overpowered mobility relics tagged "prologue:overpowered" for the opening stretch.
+    /// </summary>
+    public void GrantPrologueRelics()
+    {
+        var jumpThrusters = new CharItem(
+            "aetheric_jump_thrusters",
+            "Aetheric Jump Thrusters",
+            CharItem.ItemKind.Module,
+            "Compact micro-thrusters. Grants one mid-air double jump.")
+        {
+            Tags = { "ability:double_jump", "prologue:overpowered" }
+        };
+
+        var chronoGreaves = new CharItem(
+            "chrono_strider_greaves",
+            "Chrono-Strider Greaves",
+            CharItem.ItemKind.Module,
+            "Overclocked stride actuators. Triples run speed.")
+        {
+            Tags = { "prologue:overpowered" },
+            BaseStatModifiers = { new StatModifier("Move Speed", ModOp.PercentAdd, 2.0f) }
+        };
+
+        var skyvaultCoil = new CharItem(
+            "skyvault_coil",
+            "Skyvault Coil",
+            CharItem.ItemKind.Module,
+            "Aetheric lift coil. Triples peak jump height.")
+        {
+            Tags = { "prologue:overpowered" },
+            BaseStatModifiers = { new StatModifier("Jump Velocity", ModOp.PercentAdd, 0.732f) }
+        };
+
+        Sheet.PaperDoll[2] = skyvaultCoil;   // SHIELD
+        Sheet.PaperDoll[4] = jumpThrusters;  // AUX-1
+        Sheet.PaperDoll[5] = chronoGreaves;  // AUX-2
+        Rebuild();
+    }
+
+    /// <summary>
+    /// Removes all items tagged "prologue:overpowered" from PaperDoll and Inventory and rebuilds stats.
+    /// </summary>
+    public void StripPrologueRelics()
+    {
+        for (int i = 0; i < Sheet.PaperDoll.Length; i++)
+        {
+            var item = Sheet.PaperDoll[i];
+            if (item?.Tags != null && item.Tags.Contains("prologue:overpowered"))
+                Sheet.PaperDoll[i] = null;
+        }
+
+        Sheet.Inventory.RemoveAll(item => item?.Tags != null && item.Tags.Contains("prologue:overpowered"));
         Rebuild();
     }
 
@@ -140,10 +199,35 @@ public partial class CharacterSheetManager : Node
         Rebuild();
     }
 
+    /// <summary>
+    /// Number of mid-air jumps granted by owned or equipped items tagged "ability:double_jump".
+    /// </summary>
+    public int MaxAirJumps
+    {
+        get
+        {
+            int count = 0;
+            foreach (var item in Sheet.PaperDoll)
+                if (item?.Tags != null && item.Tags.Contains("ability:double_jump"))
+                    count++;
+            foreach (var item in Sheet.Inventory)
+                if (item?.Tags != null && item.Tags.Contains("ability:double_jump"))
+                    count++;
+            return count;
+        }
+    }
+
     public float GetStat(string name) => Sheet.Stats.TryGetValue(name, out var v) ? v : 0f;
 
     private void Rebuild()
     {
+        // Sync module source first so newly equipped/stripped items update GrantedTags immediately.
+        var modules = new List<CharItem>();
+        foreach (var module in Sheet.PaperDoll)
+            if (module != null)
+                modules.Add(module);
+        _moduleSource.SetModules(modules);
+
         // Assemble the unified context: zone weave + story tags + equipped modules.
         var context = new TagContext();
         context.AddRange(_zoneSource.GrantedTags);
@@ -158,13 +242,6 @@ public partial class CharacterSheetManager : Node
                 abilities.Add(ability);
         _activeAbilities = abilities;
 
-        // Module source mirrors the paper doll, so gear changes flow through the pipeline.
-        var modules = new List<CharItem>();
-        foreach (var module in Sheet.PaperDoll)
-            if (module != null)
-                modules.Add(module);
-        _moduleSource.SetModules(modules);
-
         // The computed stats replace the display dict; the panel reads what's real.
         var allMods = new List<StatModifier>(_synthesisMods);
         foreach (var mod in _moduleSource.GetModifiers(context))
@@ -177,7 +254,7 @@ public partial class CharacterSheetManager : Node
     public void AddItem(CharItem item)
     {
         Sheet.Inventory.Add(item);
-        Changed?.Invoke();
+        Rebuild();
     }
 
     public bool RemoveItem(string id)

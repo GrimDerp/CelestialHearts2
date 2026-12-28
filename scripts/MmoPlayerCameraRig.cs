@@ -13,7 +13,7 @@ public partial class MmoPlayerCameraRig : SpringArm3D
     [Export] public float MinPitchDegrees = -75f;
     [Export] public float MaxPitchDegrees = 65f;
     [Export] public float MinZoom = 1.2f;
-    [Export] public float MaxZoom = 14.0f;
+    [Export] public float MaxZoom = 20.0f;
     [Export] public float ZoomStep = 1.0f;
     [Export] public float ZoomLerpSpeed = 12.0f;
 

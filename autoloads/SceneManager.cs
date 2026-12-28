@@ -10,6 +10,12 @@ public partial class SceneManager : Node
 	public const string SettingsMenuPath = "res://scenes/SettingsMenu.tscn";
 	public const string CreditsScreenPath = "res://scenes/CreditsScreen.tscn";
 
+	/// <summary>
+	/// Session guard controlling whether Game._Ready() runs the Starfall intro sequence.
+	/// Set true on New Game (or explicit planet landing); cleared in Game.FinishHandoff().
+	/// </summary>
+	public bool PendingStarfallIntro { get; set; } = true;
+
 	private static SceneManager _instance;
 	private readonly List<string> _history = new();
 	private CanvasLayer _overlayLayer;

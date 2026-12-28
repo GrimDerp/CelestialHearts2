@@ -7,6 +7,11 @@ public partial class PlayerAvatar : CharacterBody3D
 {
 	[Export] public float MoveSpeed { get; set; } = 13.8f;
 	[Export] public float JumpVelocity { get; set; } = 17.0f;
+	[Export] public float CoyoteTime { get; set; } = 0.16f;
+	[Export] public int MaxAirJumps { get; set; } = 0;
+
+	private float _coyoteTimer;
+	private int _airJumpsRemaining;
 
 	public System.Action InteractPressed;
 	public System.Action<ShotFiredEvent> ShotFired;
@@ -88,6 +93,13 @@ public partial class PlayerAvatar : CharacterBody3D
 
 		float sheetJump = bus.Request<string, float>(Constellation.TopicSheetStat, "Jump Velocity", 0f);
 		if (sheetJump > 0f) JumpVelocity = sheetJump;
+
+		if (CharacterSheetManager.Instance != null)
+		{
+			MaxAirJumps = CharacterSheetManager.Instance.MaxAirJumps;
+			if (_airJumpsRemaining > MaxAirJumps)
+				_airJumpsRemaining = MaxAirJumps;
+		}
 	}
 
 	public override void _PhysicsProcess(double delta)
@@ -113,10 +125,34 @@ public partial class PlayerAvatar : CharacterBody3D
 		else
 			velocity = new Vector3(0, velocity.Y, 0);
 
-		if (Input.IsActionJustPressed("jump") && IsOnFloor())
-			velocity.Y = JumpVelocity;
+		float dt = (float)delta;
+		if (IsOnFloor())
+		{
+			_coyoteTimer = CoyoteTime;
+			_airJumpsRemaining = MaxAirJumps;
+		}
+		else if (_coyoteTimer > 0f)
+		{
+			_coyoteTimer = Mathf.Max(0f, _coyoteTimer - dt);
+		}
+
+		if (Input.IsActionJustPressed("jump"))
+		{
+			if (_coyoteTimer > 0f)
+			{
+				velocity.Y = JumpVelocity;
+				_coyoteTimer = 0f;
+			}
+			else if (_airJumpsRemaining > 0)
+			{
+				velocity.Y = JumpVelocity;
+				_airJumpsRemaining--;
+			}
+		}
 		else
-			velocity.Y -= 9.8f * (float)delta;
+		{
+			velocity.Y -= 9.8f * dt;
+		}
 
 		SetVelocity(velocity);
 		MoveAndSlide();

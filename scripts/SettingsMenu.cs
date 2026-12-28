@@ -12,8 +12,15 @@ public partial class SettingsMenu : Control
 	private CheckButton _invertMouseXToggle;
 	private Button _backButton;
 
+	/// <summary>When true, SettingsMenu was opened as a modal overlay over a paused scene.</summary>
+	public bool IsModalOverlay { get; set; }
+	public System.Action Closed;
+
 	public override void _Ready()
 	{
+		if (IsModalOverlay)
+			ProcessMode = Node.ProcessModeEnum.Always;
+
 		_masterSlider = GetNode<HSlider>("CenterBox/VBox/MasterVolumeRow/Value");
 		_musicSlider = GetNode<HSlider>("CenterBox/VBox/MusicVolumeRow/Value");
 		_sfxSlider = GetNode<HSlider>("CenterBox/VBox/SfxVolumeRow/Value");
@@ -183,8 +190,17 @@ public partial class SettingsMenu : Control
 		SettingsManager.Instance.SaveSettings();
 	}
 
+	public void CloseOverlay()
+	{
+		Closed?.Invoke();
+		QueueFree();
+	}
+
 	private void OnBackPressed()
 	{
-		SceneManager.Instance.GoBack();
+		if (IsModalOverlay)
+			CloseOverlay();
+		else
+			SceneManager.Instance.GoBack();
 	}
 }

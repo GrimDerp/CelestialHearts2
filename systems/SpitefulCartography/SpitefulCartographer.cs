@@ -108,51 +108,61 @@ public partial class SpitefulCartographer : Node3D
 
     public override void _PhysicsProcess(double delta)
     {
-        if (Target == null || !Target.IsInsideTree())
+        if (Target == null || !IsInstanceValid(Target) || !Target.IsInsideTree())
             return;
 
         Vector3 pos = Target.GlobalPosition;
-        float chunkWorldSize = ChunkGridSize * ChunkCellSize; // 64u
+        Vector2 posXZ = pos.XZ();
+        float chunkWorldSize = ChunkGridSize * ChunkCellSize; // 256u (32x8)
 
-        int playerCellX = Mathf.FloorToInt(pos.X / chunkWorldSize + 0.5f);
-        int playerCellY = Mathf.FloorToInt(pos.Z / chunkWorldSize + 0.5f);
+        // Chunks occupy [cell * chunkWorldSize, (cell + 1) * chunkWorldSize].
+        int playerCellX = Mathf.FloorToInt(pos.X / chunkWorldSize);
+        int playerCellY = Mathf.FloorToInt(pos.Z / chunkWorldSize);
+        var centerCell = new Vector2I(playerCellX, playerCellY);
 
-        float halfDiag = chunkWorldSize * Mathf.Sqrt(2f) * 0.5f;
-        float spawnDist = StreamRadius + halfDiag;      // ~69u: cell center close enough to forge
-        float recycleDist = StreamRadius + chunkWorldSize * Mathf.Sqrt(2f); // ~114u: far enough to drop
+        // Update current center cell BEFORE spawning so Chebyshev gates in SpawnChunk/MicroScatter stay current.
+        _lastCenterCell = centerCell;
 
-        int windowRadius = Mathf.CeilToInt(recycleDist / chunkWorldSize) + 2; // +2 extends spawn by 1 cell in each direction
-
+        const int ActiveChebyshevRadius = 2;  // 5x5 active grid around Target
+        const int RecycleChebyshevRadius = 3; // Hysteresis band prevents thrashing at chunk borders
         const int MaxChunksPerFrame = 2;
-        int chunksSpawnedThisFrame = 0;
 
-        for (int dx = -windowRadius; dx <= windowRadius; dx++)
+        // 1. Recycle chunks well outside the active 5x5 window first.
+        var toRecycle = new List<Vector2I>();
+        foreach (var cell in _activeChunks.Keys)
         {
-            for (int dy = -windowRadius; dy <= windowRadius; dy++)
+            int chebyshev = Mathf.Max(Mathf.Abs(cell.X - centerCell.X), Mathf.Abs(cell.Y - centerCell.Y));
+            if (chebyshev > RecycleChebyshevRadius)
+                toRecycle.Add(cell);
+        }
+        foreach (var cell in toRecycle)
+            RecycleChunk(cell);
+
+        // 2. Gather missing chunks inside the 5x5 grid and sort closest-first.
+        var missing = new List<(Vector2I Cell, float DistSq)>();
+        for (int dx = -ActiveChebyshevRadius; dx <= ActiveChebyshevRadius; dx++)
+        {
+            for (int dy = -ActiveChebyshevRadius; dy <= ActiveChebyshevRadius; dy++)
             {
                 var cell = new Vector2I(playerCellX + dx, playerCellY + dy);
-                float distToCenter = pos.XZ().DistanceTo(new Vector2(cell.X * chunkWorldSize, cell.Y * chunkWorldSize));
+                if (_activeChunks.ContainsKey(cell))
+                    continue;
 
-                if (distToCenter < spawnDist)
-                {
-                    if (chunksSpawnedThisFrame < MaxChunksPerFrame && !_activeChunks.ContainsKey(cell))
-                    {
-                        EnsureChunk(cell);
-                        chunksSpawnedThisFrame++;
-                    }
-                }
-                else if (distToCenter > recycleDist && _activeChunks.ContainsKey(cell))
-                {
-                    RecycleChunk(cell);
-                }
+                var chunkCenter = new Vector2((cell.X + 0.5f) * chunkWorldSize, (cell.Y + 0.5f) * chunkWorldSize);
+                missing.Add((cell, posXZ.DistanceSquaredTo(chunkCenter)));
             }
         }
+        missing.Sort((a, b) => a.DistSq.CompareTo(b.DistSq));
 
-        // Update last center cell for Chebyshev distance gating
-        _lastCenterCell = new Vector2I(playerCellX, playerCellY);
+        int chunksSpawnedThisFrame = 0;
+        for (int i = 0; i < missing.Count && chunksSpawnedThisFrame < MaxChunksPerFrame; i++)
+        {
+            EnsureChunk(missing[i].Cell);
+            chunksSpawnedThisFrame++;
+        }
 
         // Snap skybox to the active viewport camera so it stays overhead during gameplay
-        if (_skybox != null)
+        if (_skybox != null && IsInstanceValid(_skybox))
         {
             var viewport = GetViewport();
             if (viewport != null && viewport.GetCamera3D() is Camera3D cam)

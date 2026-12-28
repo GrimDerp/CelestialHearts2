@@ -220,12 +220,22 @@ namespace CelestialHearts.Combat
         // ==========================================
         // 4. INITIALIZATION & PROCEDURAL SCENE SETUP
         // ==========================================
+        public bool EmbeddedInOverworld { get; set; }
+
         public override void _Ready()
         {
             SetupLightingAndCamera();
             SetupOverworld();
             SetupBattleArena();
             SetupHud();
+
+            if (EmbeddedInOverworld)
+            {
+                Visible = false;
+                if (_overworldUi != null) _overworldUi.Visible = false;
+                if (_battleUi != null) _battleUi.Visible = false;
+                if (_camera != null) _camera.Current = false;
+            }
         }
 
         private void SetupLightingAndCamera()
@@ -576,6 +586,11 @@ private string _activeEncounterId = string.Empty;
 public void StartEncounter(EncounterRequest request)
 {
     if (request == null) return;
+    if (EmbeddedInOverworld)
+    {
+        Visible = true;
+        if (_camera != null) _camera.Current = true;
+    }
     _activeEncounterId = request.EncounterId;
     _worldFlags.Clear();
     foreach (var flag in request.WorldFlags)
