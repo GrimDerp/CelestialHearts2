@@ -1,0 +1,101 @@
+[
+  {
+    "type": "function",
+    "function": {
+      "name": "spawn_encounter",
+      "description": "Schedules a bounded world encounter in a target sector. All threat tiers and durations are validated by the deterministic core.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "idempotency_key": { "type": "string", "description": "Unique key for this turn/decision." },
+          "rationale": { "type": "string", "description": "1-sentence justification based on current world telemetry." },
+          "sector_id": { "type": "string" },
+          "encounter_type": { "type": "string", "enum": ["pirate_ambush", "distress_beacon", "anomaly_surge", "trade_convoy"] },
+          "threat_tier": { "type": "integer", "minimum": 1, "maximum": 5 },
+          "entity_tags": { "type": "array", "items": { "type": "string" } },
+          "duration_ticks": { "type": "integer", "minimum": 10, "maximum": 500 }
+        },
+        "required": ["idempotency_key", "rationale", "sector_id", "encounter_type", "threat_tier", "duration_ticks"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "adjust_economy",
+      "description": "Applies a bounded supply or price modifier to a market node. Clamped by invariant rules to prevent runaway inflation/collapse.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "idempotency_key": { "type": "string" },
+          "rationale": { "type": "string" },
+          "market_node_id": { "type": "string" },
+          "commodity_id": { "type": "string" },
+          "price_multiplier_delta": { "type": "number", "minimum": -0.25, "maximum": 0.25 },
+          "supply_delta": { "type": "integer" },
+          "catalyst_event_id": { "type": "string" }
+        },
+        "required": ["idempotency_key", "rationale", "market_node_id", "commodity_id", "price_multiplier_delta", "supply_delta"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "modify_mining_node",
+      "description": "Alters extraction efficiency, remaining reserves, or hazard state on an active mining site.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "idempotency_key": { "type": "string" },
+          "rationale": { "type": "string" },
+          "node_id": { "type": "string" },
+          "resource_type": { "type": "string" },
+          "yield_multiplier": { "type": "number", "minimum": 0.5, "maximum": 2.0 },
+          "reserves_delta": { "type": "integer" },
+          "trigger_hazard": { "type": "boolean" }
+        },
+        "required": ["idempotency_key", "rationale", "node_id", "resource_type", "yield_multiplier", "reserves_delta"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "seed_exploration_hook",
+      "description": "Creates a scannable point of interest in an unexplored or low-activity region to guide player curiosity.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "idempotency_key": { "type": "string" },
+          "rationale": { "type": "string" },
+          "region_id": { "type": "string" },
+          "poi_archetype": { "type": "string", "enum": ["derelict", "relay_station", "resource_pocket", "ruin"] },
+          "signal_signature": { "type": "string" },
+          "discovery_difficulty": { "type": "integer", "minimum": 1, "maximum": 10 }
+        },
+        "required": ["idempotency_key", "rationale", "region_id", "poi_archetype", "signal_signature", "discovery_difficulty"]
+      }
+    }
+  },
+  {
+    "type": "function",
+    "function": {
+      "name": "register_discovery",
+      "description": "Records a world discovery, blueprint unlock, or faction intelligence entry triggered by player action or world convergence.",
+      "parameters": {
+        "type": "object",
+        "properties": {
+          "idempotency_key": { "type": "string" },
+          "rationale": { "type": "string" },
+          "discovery_id": { "type": "string" },
+          "category": { "type": "string", "enum": ["blueprint", "lore_fragment", "faction_intel", "anomaly_log"] },
+          "target_entity_id": { "type": "string" },
+          "payload_summary": { "type": "string" },
+          "reproducibility_weight": { "type": "number", "minimum": 0.0, "maximum": 1.0 }
+        },
+        "required": ["idempotency_key", "rationale", "discovery_id", "category", "target_entity_id", "payload_summary"]
+      }
+    }
+  }
+]

@@ -1,0 +1,1267 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PainterAdeptRydia — Indexed Voxel Shader Studio</title>
+<style>
+  :root {
+    --bg: #081120;
+    --indigo: #10223B;
+    --slate: #1C2E4A;
+    --ink: #23262E;
+    --azure: #1B6EC2;
+    --cyan: #4FD1E8;
+    --coral: #E86F74;
+    --amber: #F5B971;
+    --rose: #F09CA5;
+    --ivory: #F2EFEA;
+    --gold: #F5C518;
+    --crimson: #D13438;
+    --emerald: #6EE7B7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    background: var(--bg);
+    color: var(--ivory);
+    font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+
+  #canvas-wrap {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    cursor: grab;
+  }
+  #canvas-wrap:active {
+    cursor: grabbing;
+  }
+  #canvas-wrap canvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+
+  /* Top-left compact title badge */
+  .badge {
+    position: fixed;
+    top: 14px;
+    left: 14px;
+    z-index: 10;
+    pointer-events: none;
+    background: rgba(16, 34, 59, 0.80);
+    border: 1px solid rgba(79, 209, 232, 0.42);
+    border-radius: 10px;
+    padding: 8px 12px;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(242, 239, 234, 0.08);
+    max-width: calc(100vw - 28px);
+  }
+  .badge-eyebrow {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--cyan);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .badge-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--gold);
+    box-shadow: 0 0 8px var(--gold);
+    display: inline-block;
+  }
+  .badge-title {
+    font-size: 13px;
+    font-weight: 700;
+    color: var(--ivory);
+    margin-top: 2px;
+    letter-spacing: 0.01em;
+  }
+  .badge-sub {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+    color: rgba(242, 239, 234, 0.68);
+    margin-top: 2px;
+  }
+
+  /* Bottom-right / floating mode pill */
+  .mode-indicator {
+    position: fixed;
+    top: 14px;
+    right: 14px;
+    z-index: 10;
+    pointer-events: none;
+    background: rgba(16, 34, 59, 0.80);
+    border: 1px solid rgba(245, 197, 24, 0.35);
+    border-radius: 999px;
+    padding: 5px 11px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+    letter-spacing: 0.08em;
+    color: var(--amber);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .mode-indicator.world-mode {
+    border-color: rgba(232, 111, 116, 0.6);
+    color: var(--coral);
+  }
+
+  /* Bottom compact HUD */
+  .hud {
+    position: fixed;
+    left: 50%;
+    bottom: 14px;
+    transform: translateX(-50%);
+    z-index: 10;
+    width: min(760px, calc(100vw - 24px));
+    background: rgba(12, 23, 43, 0.86);
+    border: 1px solid rgba(79, 209, 232, 0.38);
+    border-radius: 12px;
+    padding: 10px 12px;
+    backdrop-filter: blur(10px);
+    -webkit-backdrop-filter: blur(10px);
+    box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(242, 239, 234, 0.08);
+    display: flex;
+    flex-direction: column;
+    gap: 9px;
+  }
+
+  .hud-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+  }
+
+  .controls-group {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .btn {
+    appearance: none;
+    border: 1px solid rgba(79, 209, 232, 0.45);
+    background: rgba(28, 46, 74, 0.85);
+    color: var(--ivory);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    padding: 6px 11px;
+    border-radius: 7px;
+    cursor: pointer;
+    transition: background 0.15s, border-color 0.15s, transform 0.1s, box-shadow 0.15s;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    white-space: nowrap;
+  }
+  .btn:hover {
+    background: rgba(27, 110, 194, 0.55);
+    border-color: var(--cyan);
+  }
+  .btn:active {
+    transform: translateY(1px);
+  }
+  .btn.active-object {
+    background: rgba(27, 110, 194, 0.42);
+    border-color: var(--cyan);
+    box-shadow: 0 0 12px rgba(79, 209, 232, 0.28);
+  }
+  .btn.active-world {
+    background: rgba(209, 52, 56, 0.36);
+    border-color: var(--coral);
+    box-shadow: 0 0 12px rgba(232, 111, 116, 0.32);
+    color: #fff;
+  }
+  .btn.paused {
+    border-color: var(--amber);
+    color: var(--amber);
+  }
+
+  .slider-wrap {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    color: rgba(242, 239, 234, 0.88);
+    background: rgba(16, 34, 59, 0.7);
+    border: 1px solid rgba(242, 239, 234, 0.12);
+    padding: 4px 10px;
+    border-radius: 7px;
+  }
+  .slider-wrap input[type="range"] {
+    width: 96px;
+    accent-color: var(--cyan);
+    cursor: pointer;
+  }
+  .fps-readout {
+    min-width: 44px;
+    text-align: right;
+    color: var(--gold);
+    font-weight: 700;
+  }
+
+  /* Live Palette Swatch Strip */
+  .palette-bar {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    border-top: 1px solid rgba(79, 209, 232, 0.16);
+    padding-top: 8px;
+  }
+  .palette-meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 10px;
+    letter-spacing: 0.06em;
+    color: rgba(242, 239, 234, 0.72);
+  }
+  .palette-meta strong {
+    color: var(--cyan);
+  }
+  .palette-meta .shift-pill {
+    color: var(--gold);
+    font-weight: 700;
+  }
+
+  .swatches-container {
+    display: grid;
+    grid-template-columns: repeat(16, minmax(0, 1fr));
+    gap: 3px;
+  }
+  .swatch {
+    position: relative;
+    height: 18px;
+    border-radius: 3px;
+    border: 1px solid rgba(242, 239, 234, 0.16);
+    transition: transform 0.12s, box-shadow 0.12s, border-color 0.12s;
+  }
+  .swatch.row7-swatch {
+    border-bottom: 2px solid rgba(245, 197, 24, 0.45);
+  }
+  .swatch.active-col {
+    transform: translateY(-3px) scale(1.12);
+    border-color: #ffffff;
+    box-shadow: 0 0 10px rgba(245, 197, 24, 0.9), 0 0 2px #fff;
+    z-index: 2;
+  }
+  .swatch-tag {
+    position: absolute;
+    bottom: -11px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 7px;
+    color: rgba(242, 239, 234, 0.55);
+    pointer-events: none;
+  }
+  .swatch.active-col .swatch-tag {
+    color: var(--gold);
+    font-weight: 700;
+  }
+
+  /* Fallback error box */
+  #fallback {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 100;
+    background: var(--bg);
+    color: var(--ivory);
+    align-items: center;
+    justify-content: center;
+    padding: 24px;
+    text-align: center;
+  }
+  .fallback-card {
+    max-width: 440px;
+    background: var(--indigo);
+    border: 1px solid var(--coral);
+    border-radius: 12px;
+    padding: 20px;
+  }
+  .fallback-card h2 {
+    font-size: 16px;
+    color: var(--coral);
+    margin-bottom: 8px;
+  }
+  .fallback-card p {
+    font-size: 13px;
+    line-height: 1.5;
+    color: rgba(242, 239, 234, 0.85);
+  }
+
+  @media (max-width: 600px) {
+    .badge { padding: 6px 9px; top: 10px; left: 10px; }
+    .badge-title { font-size: 11px; }
+    .mode-indicator { top: 10px; right: 10px; font-size: 9px; padding: 4px 8px; }
+    .hud { bottom: 10px; padding: 8px 10px; gap: 7px; }
+    .btn { font-size: 10px; padding: 5px 8px; }
+    .slider-wrap input[type="range"] { width: 72px; }
+    .swatch { height: 15px; }
+  }
+</style>
+</head>
+<body>
+
+<div id="canvas-wrap"></div>
+
+<div class="badge">
+  <div class="badge-eyebrow"><span class="badge-dot"></span>PainterAdeptRydia · GLSL Indexed Shader</div>
+  <div class="badge-title">Heliotrope Voxel Room Demo</div>
+  <div class="badge-sub">Drag to orbit · Scroll to zoom · NearestFilter 8×8 LUT</div>
+</div>
+
+<div class="mode-indicator" id="mode-indicator">
+  <span>UV: OBJECT-SPACE (STICKY)</span>
+</div>
+
+<div class="hud">
+  <div class="hud-row">
+    <div class="controls-group">
+      <button type="button" class="btn active-object" id="btn-space" title="Toggle Object-Space (sticky) vs World-Space (sliding) UV sampling">
+        <span id="space-icon">◈</span>
+        <span id="space-label">Object-Space (Sticky)</span>
+      </button>
+      <button type="button" class="btn" id="btn-play" title="Pause or Resume shader animation and room motion">
+        <span id="play-icon">❚❚</span>
+        <span id="play-label">Pause</span>
+      </button>
+    </div>
+
+    <div class="slider-wrap">
+      <label for="fps-slider">Row-7 Cycle</label>
+      <input type="range" id="fps-slider" min="1" max="16" step="1" value="5">
+      <span class="fps-readout" id="fps-readout">5 FPS</span>
+    </div>
+  </div>
+
+  <div class="palette-bar">
+    <div class="palette-meta">
+      <span><strong>16-Color Heliotrope Palette</strong> · Rows 0–6 static + Row 7 cycle ramp</span>
+      <span class="shift-pill" id="col-readout">ROW-7 COL: 0 / 7</span>
+    </div>
+    <div class="swatches-container" id="swatches" style="padding-bottom: 10px;"></div>
+  </div>
+</div>
+
+<div id="fallback">
+  <div class="fallback-card">
+    <h2>WebGL / Three.js Unavailable</h2>
+    <p id="fallback-msg">Could not load Three.js or initialize a WebGL context in this browser.</p>
+  </div>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+(function () {
+  'use strict';
+
+  function showFallback(msg) {
+    var fb = document.getElementById('fallback');
+    var fm = document.getElementById('fallback-msg');
+    if (fm) fm.textContent = msg;
+    if (fb) fb.style.display = 'flex';
+  }
+
+  if (typeof THREE === 'undefined') {
+    showFallback('Three.js failed to load from CDN. Check network access and reload.');
+    return;
+  }
+
+  // Test WebGL support gracefully
+  try {
+    var testCanvas = document.createElement('canvas');
+    if (!(window.WebGLRenderingContext && (testCanvas.getContext('webgl') || testCanvas.getContext('experimental-webgl')))) {
+      showFallback('Your browser does not support WebGL rendering.');
+      return;
+    }
+  } catch (e) {
+    showFallback('WebGL initialization check failed: ' + e.message);
+    return;
+  }
+
+  // --------------------------------------------------------------------------
+  // 1. Exact Heliotrope 16-Color Palette + 8x8 Indexed DataTexture (NearestFilter)
+  // --------------------------------------------------------------------------
+  var BASE_PALETTE = [
+    { name: 'Midnight Indigo',  hex: '#10223B' }, // 0
+    { name: 'Twilight Slate',   hex: '#1C2E4A' }, // 1
+    { name: 'Charcoal Ink',     hex: '#23262E' }, // 2
+    { name: 'Harbor Azure',     hex: '#1B6EC2' }, // 3
+    { name: 'Electric Cyan',    hex: '#4FD1E8' }, // 4
+    { name: 'Pyrotechnic Coral',hex: '#E86F74' }, // 5
+    { name: 'Lantern Amber',    hex: '#F5B971' }, // 6
+    { name: 'Sparkler Rose',    hex: '#F09CA5' }, // 7
+    { name: 'Moonlit Ivory',    hex: '#F2EFEA' }, // 8
+    { name: 'Arcade Gold',      hex: '#F5C518' }, // 9
+    { name: 'Crimson',          hex: '#D13438' }, // 10
+    { name: 'Emerald',          hex: '#6EE7B7' }, // 11
+    { name: 'Deep Abyss',       hex: '#091322' }, // 12
+    { name: 'Mist Teal',        hex: '#288CA6' }, // 13
+    { name: 'Astral Violet',    hex: '#5E4B94' }, // 14
+    { name: 'Burnished Brass',  hex: '#D49B27' }  // 15
+  ];
+
+  // Row 7 is the 8-step animated cycling ramp (columns 0..7)
+  var ROW7_RAMP_INDICES = [3, 4, 11, 9, 6, 5, 7, 8];
+
+  function hexToRgb(hex) {
+    var clean = hex.replace('#', '');
+    var n = parseInt(clean, 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+
+  // Build 8x8 RGBA DataTexture (8 rows x 8 cols)
+  // Row 0-1: Floor deep stone/terrain tones
+  // Row 2-3: Floor tile highlights + emerald/azure inlays
+  // Row 4-5: North & side wall architectural slate/indigo/brass/azure
+  // Row 6: Accent plaque/trim/coral/gold/ivory
+  // Row 7: Animated cycling ramp (shifted by uTime * uFps)
+  var lutRows = [
+    [12, 0, 1, 2, 0, 1, 3, 12],        // Row 0: Deep Terrain Base
+    [0, 1, 13, 1, 2, 11, 1, 0],        // Row 1: Terrain Mid
+    [1, 3, 13, 4, 11, 1, 0, 3],        // Row 2: Terrain Trim
+    [0, 2, 1, 15, 6, 1, 13, 4],        // Row 3: Terrain Rune Accent
+    [12, 0, 1, 14, 1, 3, 2, 0],        // Row 4: Arch Wall Base
+    [1, 3, 13, 4, 15, 6, 8, 14],       // Row 5: Arch Wall Highlight
+    [2, 10, 5, 7, 6, 9, 8, 4],         // Row 6: Plaque & Trim Accents
+    ROW7_RAMP_INDICES                  // Row 7: Animated Cycling Ramp!
+  ];
+
+  var lutData = new Uint8Array(8 * 8 * 4);
+  for (var r = 0; r < 8; r++) {
+    for (var c = 0; c < 8; c++) {
+      var pIdx = lutRows[r][c];
+      var rgb = hexToRgb(BASE_PALETTE[pIdx].hex);
+      var offset = (r * 8 + c) * 4;
+      lutData[offset + 0] = rgb[0];
+      lutData[offset + 1] = rgb[1];
+      lutData[offset + 2] = rgb[2];
+      lutData[offset + 3] = 255;
+    }
+  }
+  var paletteTexture = new THREE.DataTexture(lutData, 8, 8, THREE.RGBAFormat);
+  paletteTexture.magFilter = THREE.NearestFilter;
+  paletteTexture.minFilter = THREE.NearestFilter;
+  paletteTexture.generateMipmaps = false;
+  paletteTexture.wrapS = THREE.RepeatWrapping;
+  paletteTexture.wrapT = THREE.ClampToEdgeWrapping;
+  paletteTexture.needsUpdate = true;
+
+  // Build compact live swatch strip in HUD (8 static base colors + 8 Row-7 ramp colors = 16 swatches)
+  var swatchesEl = document.getElementById('swatches');
+  var row7SwatchEls = [];
+  var staticOrder = [12, 0, 1, 2, 14, 13, 10, 15]; // first 8 colors from palette
+  staticOrder.forEach(function (idx, i) {
+    var d = document.createElement('div');
+    d.className = 'swatch';
+    d.style.background = BASE_PALETTE[idx].hex;
+    d.title = BASE_PALETTE[idx].name + ' (' + BASE_PALETTE[idx].hex + ')';
+    var tag = document.createElement('span');
+    tag.className = 'swatch-tag';
+    tag.textContent = 'S' + i;
+    d.appendChild(tag);
+    swatchesEl.appendChild(d);
+  });
+  ROW7_RAMP_INDICES.forEach(function (idx, col) {
+    var d = document.createElement('div');
+    d.className = 'swatch row7-swatch';
+    d.style.background = BASE_PALETTE[idx].hex;
+    d.title = 'ROW 7 · COL ' + col + ' — ' + BASE_PALETTE[idx].name + ' (' + BASE_PALETTE[idx].hex + ')';
+    var tag = document.createElement('span');
+    tag.className = 'swatch-tag';
+    tag.textContent = 'R' + col;
+    d.appendChild(tag);
+    swatchesEl.appendChild(d);
+    row7SwatchEls.push(d);
+  });
+
+  // --------------------------------------------------------------------------
+  // 2. Low-Res Quantized Flipbook Index Texture (32x32 DataTexture, NearestFilter)
+  //    R = column index (0..7 scaled 0..255), G = row offset (0..7 scaled),
+  //    B = Row-7 mask (255 = cycles with uTime, 0 = static palette row), A = frame/rune flag
+  // --------------------------------------------------------------------------
+  function buildIndexTexture(patternType) {
+    var size = 16;
+    var data = new Uint8Array(size * size * 4);
+    for (var y = 0; y < size; y++) {
+      for (var x = 0; x < size; x++) {
+        var i = (y * size + x) * 4;
+        var col = 0;
+        var row = 0;
+        var isCycle = 0;
+        var isSpark = 0;
+
+        if (patternType === 'floor') {
+          // Rows 0-3 Terrain tiles with glowing rune seams & corner studs
+          var bx = x % 8;
+          var by = y % 8;
+          if (bx === 0 || by === 0) {
+            row = 0; col = 0;
+          } else if (bx === 7 || by === 7) {
+            row = 1; col = 2;
+          } else if ((bx === 3 || bx === 4) && (by === 3 || by === 4)) {
+            row = 7; col = (x + y) % 8; isCycle = 255;
+          } else if ((bx === 2 || bx === 5) && (by === 2 || by === 5)) {
+            row = 2; col = 4;
+          } else {
+            var checker = ((Math.floor(x / 8) + Math.floor(y / 8)) % 2);
+            row = checker ? 1 : 0;
+            col = ((x + y) % 3) + 1;
+          }
+          if ((x === 4 && y === 12) || (x === 12 && y === 4)) {
+            row = 3; col = 7; isSpark = 255;
+          }
+        } else if (patternType === 'wall') {
+          // Rows 4-5 Arch panels with moving energy rune chevrons
+          var border = (x === 0 || x === size - 1 || y === 0 || y === size - 1);
+          var diag = ((x + y) % 8 === 0) || ((x - y + 16) % 8 === 0);
+          var runeBand = (y === 7 || y === 8);
+          if (border) {
+            row = 4; col = 6;
+          } else if (runeBand) {
+            row = 7; col = x % 8; isCycle = 255;
+          } else if (diag && (y > 2 && y < 13)) {
+            row = 5; col = (x % 4) + 2;
+          } else if ((x === 3 && y === 3) || (x === 12 && y === 12) || (x === 12 && y === 3) || (x === 3 && y === 12)) {
+            row = 7; col = (x + y) % 8; isCycle = 255; isSpark = 255;
+          } else {
+            row = (y % 4 === 0) ? 4 : 4;
+            col = (y > 10) ? 3 : ((x % 2) + 1);
+          }
+        } else if (patternType === 'ceiling') {
+          // Row 7 Cycle chevron bands + twinkling star dots
+          var chev = Math.abs((x % 8) - 3.5);
+          if (Math.abs((y + chev) % 8 - 4.0) < 1.1) {
+            row = 7; col = (Math.floor(x / 2) + y) % 8; isCycle = 255;
+          } else if ((x * 7 + y * 13) % 19 === 0) {
+            row = 7; col = (x * 3 + y) % 8; isCycle = 255; isSpark = 255;
+          } else {
+            row = 4; col = ((x + y) % 2);
+          }
+        } else if (patternType === 'plaque') {
+          // Chunky animated energy frame + diagonal cycling chevrons
+          var distEdge = Math.min(x, y, size - 1 - x, size - 1 - y);
+          if (distEdge === 0) {
+            row = 6; col = 0;
+          } else if (distEdge === 1) {
+            row = 7; col = (x + y) % 8; isCycle = 255;
+          } else if ((x + y) % 4 === 0) {
+            row = 5; col = 1;
+          } else {
+            row = 4; col = 0;
+          }
+        } else if (patternType === 'cube') {
+          // High-contrast voxel rune block to showcase sticky vs sliding!
+          var dEdge = Math.min(x, y, size - 1 - x, size - 1 - y);
+          if (dEdge === 0) {
+            row = 6; col = 0;
+          } else if (dEdge === 1 || dEdge === 2) {
+            row = 7; col = (x + y) % 8; isCycle = 255;
+          } else if (Math.abs(x - 7.5) < 2.2 || Math.abs(y - 7.5) < 2.2) {
+            row = 7; col = ((x - y) + 16) % 8; isCycle = 255;
+          } else {
+            row = 5; col = 3;
+          }
+        }
+
+        data[i + 0] = Math.round((col / 7) * 255);
+        data[i + 1] = Math.round((row / 7) * 255);
+        data[i + 2] = isCycle;
+        data[i + 3] = isSpark;
+      }
+    }
+    var tex = new THREE.DataTexture(data, size, size, THREE.RGBAFormat);
+    tex.magFilter = THREE.NearestFilter;
+    tex.minFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  var idxTexFloor = buildIndexTexture('floor');
+  var idxTexWall = buildIndexTexture('wall');
+  var idxTexCeiling = buildIndexTexture('ceiling');
+  var idxTexPlaque = buildIndexTexture('plaque');
+  var idxTexCube = buildIndexTexture('cube');
+
+  // --------------------------------------------------------------------------
+  // 3. Shared GLSL Shader — 8x8 Indexed Palette + Row-7 Cycling + Stepped Light
+  //    Supports Object-Space (sticky) vs World-Space (sliding) triplanar sampling
+  // --------------------------------------------------------------------------
+  var VERTEX_SHADER = [
+    'varying vec3 vObjPos;',
+    'varying vec3 vObjNormal;',
+    'varying vec3 vWorldPos;',
+    'varying vec3 vWorldNormal;',
+    'varying vec2 vUv;',
+    'void main() {',
+    '  vObjPos = position;',
+    '  vObjNormal = normalize(normal);',
+    '  vUv = uv;',
+    '  vec4 worldPosition = modelMatrix * vec4(position, 1.0);',
+    '  vWorldPos = worldPosition.xyz;',
+    '  vWorldNormal = normalize(mat3(modelMatrix) * normal);',
+    '  gl_Position = projectionMatrix * viewMatrix * worldPosition;',
+    '}'
+  ].join('\n');
+
+  var FRAGMENT_SHADER = [
+    'precision mediump float;',
+    'uniform sampler2D uPaletteTex;',
+    'uniform sampler2D uIndexTex;',
+    'uniform float uTime;',
+    'uniform float uFps;',
+    'uniform float uUseWorldSpace;',
+    'uniform float uGridRes;',
+    'uniform float uTileScale;',
+    'uniform float uEmissiveBoost;',
+    'uniform vec3 uLightPos;',
+    'uniform vec3 uLightColor;',
+    'uniform vec3 uAmbientTint;',
+    '',
+    'varying vec3 vObjPos;',
+    'varying vec3 vObjNormal;',
+    'varying vec3 vWorldPos;',
+    'varying vec3 vWorldNormal;',
+    'varying vec2 vUv;',
+    '',
+    'vec2 triplanarUV(vec3 p, vec3 n) {',
+    '  vec3 an = abs(n);',
+    '  if (an.y >= an.x && an.y >= an.z) return p.xz;',
+    '  if (an.x >= an.y && an.x >= an.z) return p.zy;',
+    '  return p.xy;',
+    '}',
+    '',
+    'void main() {',
+    '  // Choose Object-Space (sticky) vs World-Space (sliding)',
+    '  vec3 samplePos = mix(vObjPos, vWorldPos, uUseWorldSpace);',
+    '  vec3 sampleNrm = mix(vObjNormal, vWorldNormal, uUseWorldSpace);',
+    '  vec2 rawUV = triplanarUV(samplePos, sampleNrm) * uTileScale;',
+    '',
+    '  // Quantize to chunky voxel/pixel grid cells',
+    '  vec2 qUV = floor(rawUV * uGridRes) / uGridRes;',
+    '  vec4 idxSample = texture2D(uIndexTex, qUV);',
+    '',
+    '  float col = floor(idxSample.r * 7.0 + 0.5);',
+    '  float row = floor(idxSample.g * 7.0 + 0.5);',
+    '  float isCycle = idxSample.b;',
+    '  float isSpark = idxSample.a;',
+    '',
+    '  // Animate Row-7 cycling ramp via discrete step shift',
+    '  float stepShift = floor(uTime * uFps);',
+    '  float colShifted = mix(col, mod(col + stepShift, 8.0), step(0.5, isCycle));',
+    '',
+    '  // Sample nearest palette texel',
+    '  vec2 lutUV = vec2((colShifted + 0.5) / 8.0, (row + 0.5) / 8.0);',
+    '  vec3 baseColor = texture2D(uPaletteTex, lutUV).rgb;',
+    '',
+    '  // Subtle voxel bevel inside each quantized cell for crisp retro depth',
+    '  vec2 cellLocal = fract(rawUV * uGridRes);',
+    '  float cellEdge = step(0.08, cellLocal.x) * step(0.08, cellLocal.y) * step(cellLocal.x, 0.92) * step(cellLocal.y, 0.92);',
+    '  float voxelShade = mix(0.84, 1.0, cellEdge);',
+    '',
+    '  // Twinkling star dot modulation',
+    '  if (isSpark > 0.5) {',
+    '    float twinkle = 0.55 + 0.45 * step(0.5, fract(uTime * (uFps * 0.6) + qUV.x * 3.1 + qUV.y * 5.7));',
+    '    baseColor *= (0.9 + 0.65 * twinkle);',
+    '  }',
+    '',
+    '  // Sweeping dynamic light with quantized / stepped falloff',
+    '  vec3 L = uLightPos - vWorldPos;',
+    '  float dist = length(L);',
+    '  vec3 Ldir = L / max(dist, 0.001);',
+    '  vec3 N = normalize(vWorldNormal);',
+    '  float ndl = max(dot(N, Ldir), 0.0);',
+    '  float atten = 1.0 / (1.0 + 0.045 * dist * dist);',
+    '  float steppedLight = floor(clamp(ndl * atten * 3.2, 0.0, 1.0) * 4.0) / 4.0;',
+    '',
+    '  // Quantized specular glint',
+    '  vec3 V = normalize(cameraPosition - vWorldPos);',
+    '  vec3 H = normalize(Ldir + V);',
+    '  float spec = step(0.76, max(dot(N, H), 0.0)) * steppedLight;',
+    '',
+    '  // Combine lighting',
+    '  vec3 lit = baseColor * voxelShade * (uAmbientTint + uLightColor * steppedLight * 1.18);',
+    '  lit += uLightColor * spec * 0.35;',
+    '',
+    '  // Keep Row-7 animated runes visibly luminous even in shadow',
+    '  if (isCycle > 0.5) {',
+    '    lit = mix(lit, baseColor * (1.12 + uEmissiveBoost), 0.58);',
+    '  }',
+    '',
+    '  gl_FragColor = vec4(lit, 1.0);',
+    '}'
+  ].join('\n');
+
+  var sharedUniforms = {
+    uPaletteTex:    { value: paletteTexture },
+    uTime:          { value: 0.0 },
+    uFps:           { value: 5.0 },
+    uUseWorldSpace: { value: 0.0 },
+    uLightPos:      { value: new THREE.Vector3(0, 1.2, 1.2) },
+    uLightColor:    { value: new THREE.Color('#F5B971') },
+    uAmbientTint:   { value: new THREE.Color('#5A6E8C') }
+  };
+
+  function createVoxelMaterial(indexTex, gridRes, tileScale, emissiveBoost) {
+    return new THREE.ShaderMaterial({
+      vertexShader: VERTEX_SHADER,
+      fragmentShader: FRAGMENT_SHADER,
+      uniforms: {
+        uPaletteTex:    sharedUniforms.uPaletteTex,
+        uIndexTex:      { value: indexTex },
+        uTime:          sharedUniforms.uTime,
+        uFps:           sharedUniforms.uFps,
+        uUseWorldSpace: sharedUniforms.uUseWorldSpace,
+        uGridRes:       { value: gridRes },
+        uTileScale:     { value: tileScale },
+        uEmissiveBoost: { value: emissiveBoost || 0.0 },
+        uLightPos:      sharedUniforms.uLightPos,
+        uLightColor:    sharedUniforms.uLightColor,
+        uAmbientTint:   sharedUniforms.uAmbientTint
+      },
+      side: THREE.FrontSide
+    });
+  }
+
+  // --------------------------------------------------------------------------
+  // 4. Scene, Camera, Renderer
+  // --------------------------------------------------------------------------
+  var container = document.getElementById('canvas-wrap');
+  var scene = new THREE.Scene();
+  scene.background = new THREE.Color('#081120');
+  scene.fog = new THREE.FogExp2('#081120', 0.042);
+
+  var camera = new THREE.PerspectiveCamera(46, container.clientWidth / container.clientHeight, 0.1, 100);
+  var renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+  renderer.setSize(container.clientWidth, container.clientHeight);
+  container.appendChild(renderer.domElement);
+
+  // --------------------------------------------------------------------------
+  // 5. Cozy Cutaway 3D Room (Open Front at +Z)
+  // --------------------------------------------------------------------------
+  var roomW = 9.0;
+  var roomH = 5.6;
+  var roomD = 7.4;
+  var wallThick = 0.28;
+
+  var roomGroup = new THREE.Group();
+  scene.add(roomGroup);
+
+  var matFloor = createVoxelMaterial(idxTexFloor, 16.0, 0.34, 0.05);
+  var matWall = createVoxelMaterial(idxTexWall, 16.0, 0.38, 0.08);
+  var matCeiling = createVoxelMaterial(idxTexCeiling, 16.0, 0.36, 0.18);
+  var matPlaqueBody = createVoxelMaterial(idxTexPlaque, 16.0, 0.65, 0.16);
+  var matCube = createVoxelMaterial(idxTexCube, 16.0, 0.95, 0.22);
+
+  // Floor
+  var floorMesh = new THREE.Mesh(new THREE.BoxGeometry(roomW + wallThick * 2, wallThick, roomD + wallThick), matFloor);
+  floorMesh.position.set(0, -roomH / 2 - wallThick / 2, -wallThick / 2);
+  roomGroup.add(floorMesh);
+
+  // Ceiling
+  var ceilMesh = new THREE.Mesh(new THREE.BoxGeometry(roomW + wallThick * 2, wallThick, roomD + wallThick), matCeiling);
+  ceilMesh.position.set(0, roomH / 2 + wallThick / 2, -wallThick / 2);
+  roomGroup.add(ceilMesh);
+
+  // North (Back) Wall
+  var backWall = new THREE.Mesh(new THREE.BoxGeometry(roomW + wallThick * 2, roomH, wallThick), matWall);
+  backWall.position.set(0, 0, -roomD / 2 - wallThick / 2);
+  roomGroup.add(backWall);
+
+  // West (Left) Wall
+  var leftWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, roomH, roomD), matWall);
+  leftWall.position.set(-roomW / 2 - wallThick / 2, 0, 0);
+  roomGroup.add(leftWall);
+
+  // East (Right) Wall
+  var rightWall = new THREE.Mesh(new THREE.BoxGeometry(wallThick, roomH, roomD), matWall);
+  rightWall.position.set(roomW / 2 + wallThick / 2, 0, 0);
+  roomGroup.add(rightWall);
+
+  // Cozy architectural corner beams / trim framing the cutaway box
+  var trimMat = new THREE.MeshStandardMaterial({
+    color: 0x10223b,
+    metalness: 0.45,
+    roughness: 0.4,
+    emissive: 0x0b1a30
+  });
+  var pillarGeo = new THREE.BoxGeometry(0.32, roomH + 0.36, 0.32);
+  [
+    [-roomW / 2, -roomD / 2],
+    [ roomW / 2, -roomD / 2],
+    [-roomW / 2,  roomD / 2 - 0.14],
+    [ roomW / 2,  roomD / 2 - 0.14]
+  ].forEach(function (pos) {
+    var p = new THREE.Mesh(pillarGeo, trimMat);
+    p.position.set(pos[0], 0, pos[1]);
+    roomGroup.add(p);
+  });
+
+  // Subtle ambient & rim lights for the architectural trim and sign cables
+  var trimAmbient = new THREE.AmbientLight(0x4a6b94, 0.75);
+  scene.add(trimAmbient);
+
+  // Corner pedestal / cozy voxel rune crates on the floor
+  var plinthGeo = new THREE.BoxGeometry(1.1, 0.75, 1.1);
+  var plinthLeft = new THREE.Mesh(plinthGeo, matFloor);
+  plinthLeft.position.set(-2.95, -roomH / 2 + 0.375, -1.75);
+  roomGroup.add(plinthLeft);
+
+  var plinthRight = new THREE.Mesh(plinthGeo, matFloor);
+  plinthRight.position.set(2.95, -roomH / 2 + 0.375, -1.75);
+  roomGroup.add(plinthRight);
+
+  // Helper: Crisp architectural label plaque using CanvasTexture
+  function makeLabelPlane(text, subText, width, height, accentHex) {
+    var cw = 512;
+    var ch = 128;
+    var canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    var ctx = canvas.getContext('2d');
+
+    ctx.fillStyle = 'rgba(10, 22, 42, 0.92)';
+    ctx.fillRect(0, 0, cw, ch);
+
+    ctx.strokeStyle = accentHex;
+    ctx.lineWidth = 6;
+    ctx.strokeRect(5, 5, cw - 10, ch - 10);
+
+    // Corner pixel ticks
+    ctx.fillStyle = '#F5C518';
+    ctx.fillRect(14, 14, 12, 12);
+    ctx.fillRect(cw - 26, 14, 12, 12);
+    ctx.fillRect(14, ch - 26, 12, 12);
+    ctx.fillRect(cw - 26, ch - 26, 12, 12);
+
+    ctx.fillStyle = '#F2EFEA';
+    ctx.font = 'bold 34px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(text, cw / 2, subText ? ch * 0.42 : ch * 0.5);
+
+    if (subText) {
+      ctx.fillStyle = accentHex;
+      ctx.font = '600 20px ui-monospace, SFMono-Regular, Menlo, Consolas, monospace';
+      ctx.fillText(subText, cw / 2, ch * 0.74);
+    }
+
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    var mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true });
+    var mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), mat);
+    return mesh;
+  }
+
+  // Architectural wall labels requested by user
+  var lblNorth = makeLabelPlane('NORTH: ROW 4-5 ARCH', 'SLATE · AZURE · BRASS LUT', 3.4, 0.85, '#4FD1E8');
+  lblNorth.position.set(0, 1.98, -roomD / 2 + 0.04);
+  roomGroup.add(lblNorth);
+
+  var lblFloor = makeLabelPlane('FLOOR: ROW 0-3 TERRAIN', 'QUANTIZED STONE + SEAMS', 3.1, 0.78, '#6EE7B7');
+  lblFloor.rotation.x = -Math.PI / 2;
+  lblFloor.position.set(0, -roomH / 2 + 0.04, 1.95);
+  roomGroup.add(lblFloor);
+
+  var lblCeiling = makeLabelPlane('CEILING: ROW 7 CYCLE', '8-STEP ANIMATED RAMP', 3.1, 0.78, '#F5C518');
+  lblCeiling.rotation.x = Math.PI / 2;
+  lblCeiling.position.set(0, roomH / 2 - 0.04, 0.4);
+  roomGroup.add(lblCeiling);
+
+  var lblUVGrid = makeLabelPlane('OBJECT-SPACE UV GRID', 'STICKY TRIPLANAR VOXELS', 2.8, 0.72, '#F09CA5');
+  lblUVGrid.rotation.y = Math.PI / 2;
+  lblUVGrid.position.set(-roomW / 2 + 0.04, -0.1, 0.25);
+  roomGroup.add(lblUVGrid);
+
+  // Subtle helper grid on the floor for spatial orientation
+  var floorGrid = new THREE.GridHelper(roomW - 0.5, 12, 0x4fd1e8, 0x1c2e4a);
+  floorGrid.position.set(0, -roomH / 2 + 0.02, 0);
+  floorGrid.material.opacity = 0.25;
+  floorGrid.material.transparent = true;
+  roomGroup.add(floorGrid);
+
+  // Subtle object-space UV reference panel on the right wall
+  var lblUVRight = makeLabelPlane('WORLD vs OBJECT', 'TOGGLE IN HUD BELOW', 2.6, 0.68, '#F5B971');
+  lblUVRight.rotation.y = -Math.PI / 2;
+  lblUVRight.position.set(roomW / 2 - 0.04, -0.1, 0.25);
+  roomGroup.add(lblUVRight);
+
+  // --------------------------------------------------------------------------
+  // 6. Hanging / Floating 3D Voxel Plaque:
+  //    "Celestial Hearts 2: The Heliotrope Enterprise"
+  // --------------------------------------------------------------------------
+  var plaqueGroup = new THREE.Group();
+  plaqueGroup.position.set(0, 0.25, -0.2);
+  scene.add(plaqueGroup);
+
+  // Solid chunky voxel plaque backing painted with PainterAdeptRydia's shader
+  var plaqueW = 5.4;
+  var plaqueH = 1.68;
+  var plaqueD = 0.44;
+  var plaqueMesh = new THREE.Mesh(new THREE.BoxGeometry(plaqueW, plaqueH, plaqueD), matPlaqueBody);
+  plaqueGroup.add(plaqueMesh);
+
+  // Crisp glowing inner bezel around front/back
+  var bezelGeo = new THREE.BoxGeometry(plaqueW - 0.22, plaqueH - 0.22, plaqueD + 0.04);
+  var bezelMat = new THREE.MeshBasicMaterial({ color: 0x091322 });
+  var bezelMesh = new THREE.Mesh(bezelGeo, bezelMat);
+  plaqueGroup.add(bezelMesh);
+
+  // Crisp high-res CanvasTexture text face (double-sided front & back)
+  function createTitleFaceTexture() {
+    var cw = 1024;
+    var ch = 320;
+    var canvas = document.createElement('canvas');
+    canvas.width = cw;
+    canvas.height = ch;
+    var ctx = canvas.getContext('2d');
+
+    // Deep indigo pixel card background with subtle scanlines
+    ctx.fillStyle = '#0C1A30';
+    ctx.fillRect(0, 0, cw, ch);
+
+    ctx.fillStyle = 'rgba(79, 209, 232, 0.05)';
+    for (var sy = 0; sy < ch; sy += 6) {
+      ctx.fillRect(0, sy, cw, 2);
+    }
+
+    // Crisp retro double border
+    ctx.strokeStyle = '#4FD1E8';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(10, 10, cw - 20, ch - 20);
+    ctx.strokeStyle = '#F5C518';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(20, 20, cw - 40, ch - 40);
+
+    // Corner star pixels
+    var corners = [[28, 28], [cw - 42, 28], [28, ch - 42], [cw - 42, ch - 42]];
+    ctx.fillStyle = '#F5B971';
+    corners.forEach(function (pt) { ctx.fillRect(pt[0], pt[1], 14, 14); });
+
+    // Main title line 1
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = '900 58px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillStyle = '#23262E';
+    ctx.fillText('Celestial Hearts 2:', cw / 2 + 4, ch * 0.36 + 4);
+    ctx.fillStyle = '#F2EFEA';
+    ctx.fillText('Celestial Hearts 2:', cw / 2, ch * 0.36);
+
+    // Main title line 2
+    ctx.font = '800 52px ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif';
+    ctx.fillStyle = '#10223B';
+    ctx.fillText('The Heliotrope Enterprise', cw / 2 + 4, ch * 0.67 + 4);
+    ctx.fillStyle = '#4FD1E8';
+    ctx.fillText('The Heliotrope Enterprise', cw / 2, ch * 0.67);
+
+    // Small subtitle accent bar
+    ctx.fillStyle = '#E86F74';
+    ctx.fillRect(cw / 2 - 140, ch * 0.82, 280, 5);
+
+    var tex = new THREE.CanvasTexture(canvas);
+    tex.magFilter = THREE.LinearFilter;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    return tex;
+  }
+
+  var titleTex = createTitleFaceTexture();
+  var titleFaceMat = new THREE.MeshBasicMaterial({ map: titleTex });
+  var titleGeo = new THREE.PlaneGeometry(plaqueW - 0.38, plaqueH - 0.36);
+
+  var titleFront = new THREE.Mesh(titleGeo, titleFaceMat);
+  titleFront.position.set(0, 0, plaqueD / 2 + 0.032);
+  plaqueGroup.add(titleFront);
+
+  var titleBack = new THREE.Mesh(titleGeo, titleFaceMat);
+  titleBack.rotation.y = Math.PI;
+  titleBack.position.set(0, 0, -plaqueD / 2 - 0.032);
+  plaqueGroup.add(titleBack);
+
+  // Floating decorative voxel rune cubes orbiting/flanking the sign
+  // These make Object-Space (sticky) vs World-Space (sliding) immediately obvious!
+  var cubeGeo = new THREE.BoxGeometry(0.72, 0.72, 0.72);
+  var runeCubeLeft = new THREE.Mesh(cubeGeo, matCube);
+  runeCubeLeft.position.set(-2.95, -0.8, -1.75);
+  scene.add(runeCubeLeft);
+
+  var runeCubeRight = new THREE.Mesh(cubeGeo, matCube);
+  runeCubeRight.position.set(2.95, -0.8, -1.75);
+  scene.add(runeCubeRight);
+
+  // Subtle hanging cable guides above plaque
+  var cableGeo = new THREE.CylinderGeometry(0.025, 0.025, 1.8, 6);
+  var cableMat = new THREE.MeshBasicMaterial({ color: 0x4fd1e8, transparent: true, opacity: 0.45 });
+  var cableL = new THREE.Mesh(cableGeo, cableMat);
+  cableL.position.set(-1.9, plaqueH / 2 + 0.88, 0);
+  plaqueGroup.add(cableL);
+  var cableR = new THREE.Mesh(cableGeo, cableMat);
+  cableR.position.set(1.9, plaqueH / 2 + 0.88, 0);
+  plaqueGroup.add(cableR);
+
+  // --------------------------------------------------------------------------
+  // 7. Sweeping Dynamic Light Orb
+  // --------------------------------------------------------------------------
+  var orbGroup = new THREE.Group();
+  var orbCore = new THREE.Mesh(
+    new THREE.OctahedronGeometry(0.18, 0),
+    new THREE.MeshBasicMaterial({ color: 0xf5c518 })
+  );
+  var orbHalo = new THREE.Mesh(
+    new THREE.SphereGeometry(0.36, 12, 12),
+    new THREE.MeshBasicMaterial({ color: 0xf5b971, transparent: true, opacity: 0.22, blending: THREE.AdditiveBlending, depthWrite: false })
+  );
+  orbGroup.add(orbCore);
+  orbGroup.add(orbHalo);
+  scene.add(orbGroup);
+
+  var realLight = new THREE.PointLight(0xf5b971, 1.5, 14);
+  orbGroup.add(realLight);
+
+  // --------------------------------------------------------------------------
+  // 8. Interactive Orbit Controls (mouse/touch drag + scroll zoom)
+  // --------------------------------------------------------------------------
+  var camYaw = 0.28;
+  var camPitch = 0.14;
+  var camDist = 9.4;
+  var targetYaw = camYaw;
+  var targetPitch = camPitch;
+  var targetDist = camDist;
+  var isDragging = false;
+  var lastX = 0;
+  var lastY = 0;
+  var lastInteractTime = -10;
+
+  function onPointerDown(e) {
+    isDragging = true;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    lastInteractTime = performance.now() * 0.001;
+  }
+  function onPointerMove(e) {
+    if (!isDragging) return;
+    var dx = e.clientX - lastX;
+    var dy = e.clientY - lastY;
+    lastX = e.clientX;
+    lastY = e.clientY;
+    targetYaw -= dx * 0.0065;
+    targetPitch += dy * 0.0055;
+    // Clamp inside pleasant viewing arc looking into the cutaway room
+    targetYaw = Math.max(-1.05, Math.min(1.05, targetYaw));
+    targetPitch = Math.max(-0.42, Math.min(0.62, targetPitch));
+    lastInteractTime = performance.now() * 0.001;
+  }
+  function onPointerUp() {
+    isDragging = false;
+  }
+  function onWheel(e) {
+    e.preventDefault();
+    targetDist += e.deltaY * 0.006;
+    targetDist = Math.max(4.6, Math.min(13.5, targetDist));
+    lastInteractTime = performance.now() * 0.001;
+  }
+
+  renderer.domElement.addEventListener('pointerdown', onPointerDown);
+  window.addEventListener('pointermove', onPointerMove);
+  window.addEventListener('pointerup', onPointerUp);
+  renderer.domElement.addEventListener('wheel', onWheel, { passive: false });
+
+  // Resize handling
+  function handleResize() {
+    var w = container.clientWidth || window.innerWidth;
+    var h = container.clientHeight || window.innerHeight;
+    camera.aspect = w / h;
+    camera.updateProjectionMatrix();
+    renderer.setSize(w, h);
+  }
+  window.addEventListener('resize', handleResize);
+
+  // --------------------------------------------------------------------------
+  // 9. HUD Control Wiring & Live Palette Pulse
+  // --------------------------------------------------------------------------
+  var isPlaying = true;
+  var useWorldSpace = false;
+  var cycleFps = 5.0;
+  var simTime = 0.0;
+  var lastFrameMs = performance.now();
+  var prevActiveCol = -1;
+
+  var btnSpace = document.getElementById('btn-space');
+  var spaceLabel = document.getElementById('space-label');
+  var spaceIcon = document.getElementById('space-icon');
+  var modeIndicator = document.getElementById('mode-indicator');
+  var btnPlay = document.getElementById('btn-play');
+  var playLabel = document.getElementById('play-label');
+  var playIcon = document.getElementById('play-icon');
+  var fpsSlider = document.getElementById('fps-slider');
+  var fpsReadout = document.getElementById('fps-readout');
+  var colReadout = document.getElementById('col-readout');
+
+  function updateSpaceUI() {
+    sharedUniforms.uUseWorldSpace.value = useWorldSpace ? 1.0 : 0.0;
+    if (useWorldSpace) {
+      btnSpace.classList.remove('active-object');
+      btnSpace.classList.add('active-world');
+      spaceLabel.textContent = 'World-Space (Sliding)';
+      spaceIcon.textContent = '◇';
+      modeIndicator.classList.add('world-mode');
+      modeIndicator.innerHTML = '<span>UV: WORLD-SPACE (SLIDING)</span>';
+    } else {
+      btnSpace.classList.remove('active-world');
+      btnSpace.classList.add('active-object');
+      spaceLabel.textContent = 'Object-Space (Sticky)';
+      spaceIcon.textContent = '◈';
+      modeIndicator.classList.remove('world-mode');
+      modeIndicator.innerHTML = '<span>UV: OBJECT-SPACE (STICKY)</span>';
+    }
+  }
+
+  btnSpace.addEventListener('click', function () {
+    useWorldSpace = !useWorldSpace;
+    updateSpaceUI();
+  });
+
+  btnPlay.addEventListener('click', function () {
+    isPlaying = !isPlaying;
+    if (isPlaying) {
+      btnPlay.classList.remove('paused');
+      playIcon.textContent = '❚❚';
+      playLabel.textContent = 'Pause';
+    } else {
+      btnPlay.classList.add('paused');
+      playIcon.textContent = '▶';
+      playLabel.textContent = 'Play';
+    }
+  });
+
+  fpsSlider.addEventListener('input', function () {
+    cycleFps = parseFloat(fpsSlider.value);
+    sharedUniforms.uFps.value = cycleFps;
+    fpsReadout.textContent = cycleFps + ' FPS';
+  });
+
+  function updatePalettePulse(t) {
+    var activeCol = Math.floor(t * cycleFps) % 8;
+    if (activeCol !== prevActiveCol) {
+      row7SwatchEls.forEach(function (el, idx) {
+        if (idx === activeCol) {
+          el.classList.add('active-col');
+        } else {
+          el.classList.remove('active-col');
+        }
+      });
+      colReadout.textContent = 'ROW-7 COL: ' + activeCol + ' / 7';
+      prevActiveCol = activeCol;
+    }
+  }
+
+  // --------------------------------------------------------------------------
+  // 10. Main Render Loop
+  // --------------------------------------------------------------------------
+  function animate(nowMs) {
+    requestAnimationFrame(animate);
+    var dt = Math.min((nowMs - lastFrameMs) * 0.001, 0.05);
+    lastFrameMs = nowMs;
+
+    if (isPlaying) {
+      simTime += dt;
+    }
+    sharedUniforms.uTime.value = simTime;
+    updatePalettePulse(simTime);
+
+    // Gentle autonomous camera sway inside/looking into the cutaway room when idle
+    var nowSec = nowMs * 0.001;
+    if (!isDragging && (nowSec - lastInteractTime > 3.0) && isPlaying) {
+      targetYaw = Math.sin(simTime * 0.28) * 0.38;
+      targetPitch = 0.14 + Math.sin(simTime * 0.19) * 0.06;
+    }
+
+    camYaw += (targetYaw - camYaw) * Math.min(1, dt * 6);
+    camPitch += (targetPitch - camPitch) * Math.min(1, dt * 6);
+    camDist += (targetDist - camDist) * Math.min(1, dt * 6);
+
+    camera.position.set(
+      Math.sin(camYaw) * Math.cos(camPitch) * camDist,
+      Math.sin(camPitch) * camDist + 0.15,
+      Math.cos(camYaw) * Math.cos(camPitch) * camDist
+    );
+    camera.lookAt(0, 0.05, -0.5);
+
+    // Plaque gentle bob & rotation (showcases sticky vs sliding voxels!)
+    plaqueGroup.position.y = 0.3 + Math.sin(simTime * 1.15) * 0.16;
+    plaqueGroup.rotation.y = Math.sin(simTime * 0.65) * 0.36;
+    plaqueGroup.rotation.x = Math.cos(simTime * 0.85) * 0.08;
+    plaqueGroup.rotation.z = Math.sin(simTime * 0.5) * 0.04;
+
+    // Flanking rune cubes continuously spin & bob
+    runeCubeLeft.position.y = -0.78 + Math.sin(simTime * 1.5) * 0.18;
+    runeCubeLeft.rotation.y = simTime * 0.9;
+    runeCubeLeft.rotation.x = simTime * 0.45;
+
+    runeCubeRight.position.y = -0.78 + Math.cos(simTime * 1.5) * 0.18;
+    runeCubeRight.rotation.y = -simTime * 0.85;
+    runeCubeRight.rotation.z = simTime * 0.4;
+
+    // Sweeping dynamic light orb gliding across the room
+    var lx = Math.sin(simTime * 0.85) * 3.1;
+    var ly = 0.85 + Math.sin(simTime * 1.7) * 1.05;
+    var lz = 0.5 + Math.cos(simTime * 0.85) * 1.9;
+    orbGroup.position.set(lx, ly, lz);
+    orbCore.rotation.y = simTime * 2.2;
+    orbCore.rotation.x = simTime * 1.5;
+
+    // Subtle color shift on light orb between Lantern Amber & Electric Cyan
+    var mixAmt = 0.5 + 0.5 * Math.sin(simTime * 0.45);
+    var lightCol = sharedUniforms.uLightColor.value;
+    lightCol.setRGB(
+      0.96 * (1 - mixAmt) + 0.31 * mixAmt,
+      0.73 * (1 - mixAmt) + 0.82 * mixAmt,
+      0.44 * (1 - mixAmt) + 0.91 * mixAmt
+    );
+    orbCore.material.color.copy(lightCol);
+    orbHalo.material.color.copy(lightCol);
+    realLight.color.copy(lightCol);
+    sharedUniforms.uLightPos.value.set(lx, ly, lz);
+
+    renderer.render(scene, camera);
+  }
+
+  // Initial palette state & kick off loop
+  updateSpaceUI();
+  updatePalettePulse(0);
+  requestAnimationFrame(animate);
+})();
+</script>
+</body>
+</html>

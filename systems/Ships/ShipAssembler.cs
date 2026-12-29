@@ -23,6 +23,15 @@ public static class ShipAssembler
 
         root.AddChild(new MeshInstance3D { Mesh = coreMesh, MaterialOverride = hullMat, RotationDegrees = new Vector3(90, 0, 0) });
 
+        // Hook for opting into the shared 8x8 object-space voxel shader (rydia_surface.gdshader).
+        if (config.FidelityTier == VisualFidelityTier.Pixel16Bit || config.FidelityTier == VisualFidelityTier.Pixel8Bit)
+        {
+            var voxelMat = PainterAdeptRydia.CreateVoxelSurfaceMaterial(ctx, useObjectSpace: true, gridRes: 16.0f, cycleFps: 6.0f);
+            foreach (Node child in root.GetChildren())
+                if (child is GeometryInstance3D geo)
+                    PainterAdeptRydia.ApplyVoxelSurface(geo, voxelMat, config.Seed);
+        }
+
         if (config.EquippedParts.ContainsKey(ShipPartSlot.Wings))
             root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(2.4f, 0.14f, 0.7f) * s }, MaterialOverride = hullMat });
         if (config.EquippedParts.ContainsKey(ShipPartSlot.Prow))

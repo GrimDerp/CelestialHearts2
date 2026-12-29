@@ -16,8 +16,12 @@ public sealed class TerrainDeltaRegistry
 {
     private readonly Dictionary<Vector2I, List<TerrainEditStamp>> _chunkStamps = new();
 
+    /// <summary>Monotonically incremented on every edit stamp for off-thread snapshot validation.</summary>
+    public long Version { get; private set; }
+
     public IEnumerable<Vector2I> ApplyStamp(TerrainEditStamp stamp, float chunkWorldSize)
     {
+        Version++;
         // Find every chunk whose XZ bounds overlap the stamp's sphere
         int minX = Mathf.FloorToInt((stamp.WorldCenter.X - stamp.Radius) / chunkWorldSize);
         int maxX = Mathf.FloorToInt((stamp.WorldCenter.X + stamp.Radius) / chunkWorldSize);

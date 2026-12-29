@@ -166,8 +166,12 @@ public partial class SkylineScatter : Node3D
 		// Beacon is a child of the scaled Box, so local Y=0.5 is the top face.
 		slot.Beacon.Position = new Vector3(0f, 0.5f + (1f / Mathf.Max(height, 0.1f)), 0f);
 
-		slot.Box.Visible = true;
-		_active[cell] = slot;
+        slot.Box.Visible = true;
+        _active[cell] = slot;
+
+        // Read-only herringbone Wang tile log (no layout mutation yet).
+        HerringboneTileInfo hb = HerringboneTileSelector.GetTileForCell(_worldSeed, _zoneId, cell);
+        GD.Print($"[Herringbone] cell={cell} origin={hb.Origin} orient={hb.Orientation} half={hb.HalfIndex} edges(N:{hb.NorthEdgeA}/{hb.NorthEdgeB} S:{hb.SouthEdgeA}/{hb.SouthEdgeB} W:{hb.WestEdgeA}/{hb.WestEdgeB} E:{hb.EastEdgeA}/{hb.EastEdgeB})");
     }
 
     private void ReleaseScatter(Vector2I cell)

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("CelestialHearts2.Tests")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+87aa937ec564346e6c0a601f1e9db664692952c1")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+12aac1d2a8b40034447670fea48b94b0fa75aea5")]
 [assembly: System.Reflection.AssemblyProductAttribute("CelestialHearts2.Tests")]
 [assembly: System.Reflection.AssemblyTitleAttribute("CelestialHearts2.Tests")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

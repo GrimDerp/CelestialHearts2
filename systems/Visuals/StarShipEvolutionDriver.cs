@@ -166,6 +166,10 @@ public partial class StarShipEvolutionDriver : Node
         };
         _activeMaterial.SetShaderParameter("evolution_t", (float)stage);
 
+        // Force object-space UVs on any rydia_surface material so SubViewport bakes stay position-independent.
+        if (_activeMaterial.Shader?.ResourcePath?.Contains("rydia_surface") == true)
+            _activeMaterial.SetShaderParameter("use_object_space", true);
+
         vp.AddChild(quad);
         AddChild(vp);
 

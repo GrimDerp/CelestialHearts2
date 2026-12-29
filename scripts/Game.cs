@@ -560,12 +560,32 @@ public partial class Game : Node3D
 			_statusLabel.Text = $"Approaching {zm.Name}. Zone transition lands in phase 2b.";
 	}
 
+	private const float RydiaCycleFps = 4.0f;
+	private float _rydiaCycleAccum;
+	private int _rydiaCycleFrame;
+
 	public override void _Process(double delta)
 	{
+		float dt = (float)delta;
 		if (!GetTree().Paused)
-			_playtimeSeconds += (float)delta;
+		{
+			_playtimeSeconds += dt;
 
-		UpdateStarfallSequence((float)delta);
+			// Wrapped integer accumulator prevents long-session float TIME drift in shaders.
+			float step = 1.0f / RydiaCycleFps;
+			_rydiaCycleAccum += dt;
+			while (_rydiaCycleAccum >= step)
+			{
+				_rydiaCycleAccum -= step;
+				_rydiaCycleFrame = (_rydiaCycleFrame + 1) & 7; // 0..7 modulo 8
+				RenderingServer.GlobalShaderParameterSet("rydia_cycle_frame", _rydiaCycleFrame);
+			}
+		}
+
+		if (_avatar != null && IsInstanceValid(_avatar))
+			RenderingServer.GlobalShaderParameterSet("player_world_pos", _avatar.GlobalPosition);
+
+		UpdateStarfallSequence(dt);
 	}
 
 	public void UpdateStarfallSequence(float delta)

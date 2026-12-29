@@ -14,18 +14,20 @@ public static class GroundMicroScatter
 	public const int MaxChebyshevDistance = 2;
 
 	private static PrismMesh _sharedMesh;
-	private static StandardMaterial3D _sharedMaterial;
+	private static ShaderMaterial _sharedMaterial;
 
 	private static PrismMesh GetSharedMesh()
 	{
 		if (_sharedMesh == null)
 		{
-			_sharedMaterial = new StandardMaterial3D
-			{
-				VertexColorUseAsAlbedo = true,
-				ShadingMode = BaseMaterial3D.ShadingModeEnum.PerVertex,
-				Roughness = 0.85f
-			};
+			var scatterShader = GD.Load<Shader>("res://shaders/rydia_scatter.gdshader");
+			_sharedMaterial = new ShaderMaterial { Shader = scatterShader };
+			_sharedMaterial.SetShaderParameter("use_vertex_color", true);
+			_sharedMaterial.SetShaderParameter("awaken_color", new Color("#4FD1E8"));
+			_sharedMaterial.SetShaderParameter("wake_radius", 10.0f);
+			_sharedMaterial.SetShaderParameter("breathe_amplitude", 0.28f);
+			_sharedMaterial.SetShaderParameter("emissive_base", 0.05f);
+			_sharedMaterial.SetShaderParameter("emissive_boost", 1.35f);
 
 			_sharedMesh = new PrismMesh
 			{

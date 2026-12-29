@@ -16,5 +16,6 @@
     <Compile Include="..\systems\Entitlements\BootKeyValidator.cs" Link="BootKeyValidator.cs" />
     <Compile Include="..\systems\Ships\ShipAiDefinition.cs" Link="ShipAiDefinition.cs" />
     <Compile Include="..\systems\Ships\ShipAiFactory.cs" Link="ShipAiFactory.cs" />
+    <Compile Include="..\systems\SpitefulCartography\DualSpeedPocketMesher.cs" Link="DualSpeedPocketMesher.cs" />
   </ItemGroup>
 </Project>

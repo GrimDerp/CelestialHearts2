@@ -126,3 +126,22 @@ grenade={
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+
+[shader_globals]
+
+player_world_pos={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+rydia_cycle_frame={
+"type": "int",
+"value": 0
+}
+rydia_beacon_count={
+"type": "int",
+"value": 0
+}
+rydia_reactivity={
+"type": "float",
+"value": 1.0
+}

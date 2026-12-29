@@ -606,6 +606,54 @@ public static class SubterraneanPocketForge
         return shape;
     }
 
+    /// <summary>
+    /// Commits a DualSpeedPocketMesher result (Tier A culled or Tier B greedy) into a Godot ArrayMesh.
+    /// MUST be called on the main thread.
+    /// </summary>
+    public static ArrayMesh? CommitPocketBuildMainThread(PocketMeshBuildResult result)
+    {
+        if (result == null || result.Vertices.Length < 3 || result.Indices.Length < 3)
+            return null;
+
+        var verts = new Vector3[result.Vertices.Length];
+        var norms = new Vector3[result.Normals.Length];
+        for (int i = 0; i < result.Vertices.Length; i++)
+        {
+            var v = result.Vertices[i];
+            var n = result.Normals[i];
+            verts[i] = new Vector3(v.X, v.Y, v.Z);
+            norms[i] = new Vector3(n.X, n.Y, n.Z);
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = verts;
+        arrays[(int)Mesh.ArrayType.Normal] = norms;
+        arrays[(int)Mesh.ArrayType.Index] = result.Indices;
+
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
+    /// <summary>
+    /// Applies a DualSpeedPocketMesher collision face array to a ConcavePolygonShape3D.
+    /// MUST be called on the main thread.
+    /// </summary>
+    public static void ApplyCollisionFacesMainThread(ConcavePolygonShape3D shape, System.Numerics.Vector3[] faces)
+    {
+        if (shape == null || faces == null || faces.Length < 3)
+            return;
+
+        var godotFaces = new Vector3[faces.Length];
+        for (int i = 0; i < faces.Length; i++)
+        {
+            var f = faces[i];
+            godotFaces[i] = new Vector3(f.X, f.Y, f.Z);
+        }
+        shape.SetFaces(godotFaces);
+    }
+
 
     private static void EmitSanitizedQuad(
         List<Vector3> triVerts, List<Vector3> verts,

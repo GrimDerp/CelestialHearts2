@@ -15,6 +15,7 @@ public partial class SettingsManager : Node
 	public bool InvertMouseX { get; set; } = false;
 	public bool InvertMouseY { get; set; } = false;
 	public float CameraOffsetX { get; set; } = -1.0f;
+	public float ProximityReactivity { get; set; } = 1.0f;
 
 	public event System.Action SettingsChanged;
 
@@ -24,7 +25,13 @@ public partial class SettingsManager : Node
 	{
 		_instance = this;
 		LoadSettings();
+		ApplyShaderGlobals();
 		CallDeferred(nameof(RegisterCapabilities));
+	}
+
+	private void ApplyShaderGlobals()
+	{
+		RenderingServer.GlobalShaderParameterSet("rydia_reactivity", Mathf.Clamp(ProximityReactivity, 0.0f, 3.0f));
 	}
 
 	private void RegisterCapabilities()
@@ -62,7 +69,8 @@ public partial class SettingsManager : Node
 			["mouse_sensitivity"] = MouseSensitivity,
 			["invert_mouse_x"] = InvertMouseX,
 			["invert_mouse_y"] = InvertMouseY,
-			["camera_offset_x"] = CameraOffsetX
+			["camera_offset_x"] = CameraOffsetX,
+			["proximity_reactivity"] = ProximityReactivity
 		};
 
 		string json = Json.Stringify(settings);
@@ -72,6 +80,7 @@ public partial class SettingsManager : Node
 				file.StoreString(json);
 		}
 
+		ApplyShaderGlobals();
 		SettingsChanged?.Invoke();
 	}
 
@@ -100,5 +109,6 @@ public partial class SettingsManager : Node
 		if (data.ContainsKey("invert_mouse_x")) InvertMouseX = data["invert_mouse_x"].AsBool();
 		if (data.ContainsKey("invert_mouse_y")) InvertMouseY = data["invert_mouse_y"].AsBool();
 		if (data.ContainsKey("camera_offset_x")) CameraOffsetX = data["camera_offset_x"].AsSingle();
+		if (data.ContainsKey("proximity_reactivity")) ProximityReactivity = Mathf.Clamp(data["proximity_reactivity"].AsSingle(), 0.0f, 3.0f);
 	}
 }

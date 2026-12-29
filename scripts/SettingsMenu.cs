@@ -10,6 +10,7 @@ public partial class SettingsMenu : Control
 	private HSlider _cameraOffsetXSlider;
 	private CheckButton _invertMouseYToggle;
 	private CheckButton _invertMouseXToggle;
+	private HSlider _reactivitySlider;
 	private Button _backButton;
 
 	/// <summary>When true, SettingsMenu was opened as a modal overlay over a paused scene.</summary>
@@ -64,11 +65,15 @@ public partial class SettingsMenu : Control
 		_invertMouseXToggle = EnsureToggleRow(
 			vbox, "InvertMouseXRow", "Invert Mouse X",
 			SettingsManager.Instance.InvertMouseX);
+		_reactivitySlider = EnsureSliderRow(
+			vbox, "ProximityReactivityRow", "Terrain Reactivity",
+			0.0, 3.0, 0.1, SettingsManager.Instance.ProximityReactivity);
 
 		_mouseSensitivitySlider.ValueChanged += OnMouseSensitivityChanged;
 		_cameraOffsetXSlider.ValueChanged += OnCameraOffsetXChanged;
 		_invertMouseYToggle.Toggled += OnInvertMouseYToggled;
 		_invertMouseXToggle.Toggled += OnInvertMouseXToggled;
+		_reactivitySlider.ValueChanged += OnReactivityChanged;
 
 		_backButton.GrabFocus();
 	}
@@ -118,6 +123,12 @@ public partial class SettingsMenu : Control
 	private void OnInvertMouseXToggled(bool pressed)
 	{
 		SettingsManager.Instance.InvertMouseX = pressed;
+		SettingsManager.Instance.SaveSettings();
+	}
+
+	private void OnReactivityChanged(double value)
+	{
+		SettingsManager.Instance.ProximityReactivity = Mathf.Clamp((float)value, 0.0f, 3.0f);
 		SettingsManager.Instance.SaveSettings();
 	}
 

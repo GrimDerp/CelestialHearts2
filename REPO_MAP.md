@@ -38,19 +38,32 @@
 - L333: `public ConstellationCapability GetCapability(string topic) =>`
 
 ## .\autoloads\SaveManager.cs
-- L3: `public partial class SaveManager : Node`
-- L15: `public override void _Ready()`
-- L21: `private void RegisterCapabilities()`
-- L57: `public bool HasSave()`
-- L62: `public void NewGame()`
-- L88: `public void SaveProgress(float playtimeSeconds)`
-- L96: `public string GetSelectedShipCodename()`
-- L108: `public void SetSelectedShipCodename(string codename)`
-- L116: `public Godot.Collections.Array GetUnlockedBootKeys()`
-- L125: `public bool AddUnlockedBootKey(string entitlementId)`
-- L147: `private static void EnsureDefaults(Godot.Collections.Dictionary save)`
-- L159: `private Godot.Collections.Dictionary LoadRaw()`
-- L183: `private void WriteSave(Godot.Collections.Dictionary save)`
+- L7: `public partial class SaveManager : Node`
+- L35: `public static SaveManager Instance =>`
+- L41: `public override void _Ready()`
+- L48: `private void RegisterCapabilities()`
+- L88: `public Godot.Collections.Array GetUnlockedBootKeys()`
+- L97: `public bool AddUnlockedBootKey(string entitlementId)`
+- L121: `private Godot.Collections.Dictionary LoadProfileRaw()`
+- L137: `public string GetMostRecentSlotId()`
+- L143: `public List<SaveSlotMetadata> ListSlots()`
+- L198: `public void NewGame()`
+- L225: `public void SaveProgress(float playtimeSeconds)`
+- L235: `public void SaveSlot(`
+- L286: `public bool LoadSlot(string slotId)`
+- L307: `public bool DeleteSlot(string slotId)`
+- L333: `public string GetSelectedShipCodename()`
+- L340: `public void SetSelectedShipCodename(string codename)`
+- L355: `private static void EnsureSavesDirectory()`
+- L362: `private static void EnsureSaveDefaults(Godot.Collections.Dictionary save)`
+- L374: `private static Godot.Collections.Dictionary LoadSlotRaw(string slotId)`
+- L381: `private static (Godot.Collections.Dictionary Data, bool UsedBackup) LoadJsonWithBackup(string path)`
+- L393: `private static bool TryReadJsonDict(string path, out Godot.Collections.Dictionary result)`
+- L415: `private static void WriteAtomic(string path, Godot.Collections.Dictionary data)`
+- L448: `private static string ReadString(Godot.Collections.Dictionary d, string key, string fallback) =>`
+- L451: `private static int ReadInt(Godot.Collections.Dictionary d, string key, int fallback) =>`
+- L454: `private static float ReadFloat(Godot.Collections.Dictionary d, string key, float fallback) =>`
+- L457: `private static double ReadDouble(Godot.Collections.Dictionary d, string key, double fallback) =>`
 
 ## .\autoloads\SceneManager.cs
 - L5: `public partial class SceneManager : Node`
@@ -207,42 +220,43 @@
 - L119: `public static readonly string[] GmInteractFallbacks = {`
 - L136: `public static void BootWorld()`
 - L150: `public override void _Ready()`
-- L247: `public void Ready_StarfallSetup()`
-- L332: `public void PlaceMarker(string name, string kind, Vector3 position)`
-- L340: `public void OnShipLanded()`
-- L382: `public void StartHandoffTween()`
-- L400: `public void FinishHandoff()`
-- L435: `public void DeliverGmStatusMessage()`
-- L442: `public float SmoothStep(float t)`
-- L447: `public void OnGmSpoke(string line)`
-- L454: `public void SetStreamTarget(Node3D target)`
-- L462: `public void OnInteractPressed()`
-- L491: `public void OnKeyTabPressed()`
-- L537: `private List<ITargetable> GetTargetsInRange(float range)`
-- L553: `public void OnMarkerEntered(Node3D marker)`
-- L564: `public override void _Process(double delta)`
-- L572: `public void UpdateStarfallSequence(float delta)`
-- L603: `public void UpdateOrbit(float delta)`
-- L632: `public void UpdateStarfallIntro(float delta)`
-- L684: `public void UpdateStarfallHandoff(float delta)`
-- L689: `public void UpdateGameplayCamera(float delta)`
-- L698: `public void OnResumePressed()`
-- L703: `public void OnSavePressed()`
-- L711: `private void OnEscapeWhenPaused()`
-- L719: `public void OnSettingsPressed()`
-- L746: `public void OnMainMenuPressed()`
-- L752: `public void OnQuitPressed()`
-- L757: `public override void _UnhandledInput(InputEvent @event)`
-- L819: `private void TogglePause()`
-- L827: `private void SetPause(bool paused)`
-- L844: `public void LogCameraState()`
-- L863: `public void OnNewGame()`
-- L885: `private void SpawnInitialChunks()`
-- L944: `private void SetupMonsters()`
-- L1017: `private void OnBattleEncounterFinished(EncounterResult result)`
-- L1033: `private void StartOrbitSequence()`
-- L1040: `private void SpawnShip()`
-- L1059: `private void LockCameraToShip()`
+- L246: `public void Ready_StarfallSetup()`
+- L331: `public void PlaceMarker(string name, string kind, Vector3 position)`
+- L339: `public void OnShipLanded()`
+- L381: `public void StartHandoffTween()`
+- L399: `public void FinishHandoff()`
+- L434: `public void DeliverGmStatusMessage()`
+- L441: `public float SmoothStep(float t)`
+- L446: `public void OnGmSpoke(string line)`
+- L453: `public void SetStreamTarget(Node3D target)`
+- L461: `public void OnInteractPressed()`
+- L490: `public void OnKeyTabPressed()`
+- L536: `private List<ITargetable> GetTargetsInRange(float range)`
+- L552: `public void OnMarkerEntered(Node3D marker)`
+- L563: `public override void _Process(double delta)`
+- L571: `public void UpdateStarfallSequence(float delta)`
+- L602: `public void UpdateOrbit(float delta)`
+- L631: `public void UpdateStarfallIntro(float delta)`
+- L683: `public void UpdateStarfallHandoff(float delta)`
+- L688: `public void UpdateGameplayCamera(float delta)`
+- L697: `public void OnResumePressed()`
+- L702: `public void OnSavePressed()`
+- L724: `private void ApplyActiveSave()`
+- L771: `private void OnEscapeWhenPaused()`
+- L779: `public void OnSettingsPressed()`
+- L806: `public void OnMainMenuPressed()`
+- L812: `public void OnQuitPressed()`
+- L817: `public override void _UnhandledInput(InputEvent @event)`
+- L879: `private void TogglePause()`
+- L887: `private void SetPause(bool paused)`
+- L904: `public void LogCameraState()`
+- L923: `public void OnNewGame()`
+- L945: `private void SpawnInitialChunks()`
+- L1004: `private void SetupMonsters()`
+- L1077: `private void OnBattleEncounterFinished(EncounterResult result)`
+- L1093: `private void StartOrbitSequence()`
+- L1100: `private void SpawnShip()`
+- L1119: `private void LockCameraToShip()`
 
 ## .\scripts\IntroCameraRig.cs
 - L3: `public partial class IntroCameraRig : Camera3D`
@@ -266,6 +280,20 @@
 - L173: `public void TriggerShake(float duration, float intensity)`
 - L179: `private void ApplyCameraShake(float dt)`
 
+## .\scripts\LoadGamePanel.cs
+- L10: `public partial class LoadGamePanel : Control`
+- L12: `[Export] public PackedScene SaveSlotItemScene { get; set; }`
+- L13: `[Export] private VBoxContainer _slotListContainer;`
+- L14: `[Export] private Label _emptyLabel;`
+- L15: `[Export] private Button _backButton;`
+- L17: `public bool IsModalOverlay { get; set; }`
+- L20: `public override void _Ready()`
+- L36: `public override void _UnhandledInput(InputEvent @event)`
+- L45: `public void RefreshSlots()`
+- L74: `private void OnLoadRequested(string slotId)`
+- L86: `private void OnDeleteRequested(string slotId)`
+- L92: `private void OnBackPressed()`
+
 ## .\scripts\LoadingScreen.cs
 - L6: `public partial class LoadingScreen : Control`
 - L8: `[Export] private float LoadDuration = 2.5f;`
@@ -282,13 +310,14 @@
 
 ## .\scripts\MainMenu.cs
 - L4: `public partial class MainMenu : Control`
-- L12: `public override void _Ready()`
-- L33: `private void UpdateContinueState()`
-- L40: `private void OnNewGamePressed()`
-- L48: `private void OnContinuePressed()`
-- L55: `private void OnSettingsPressed()`
-- L60: `private void OnCreditsPressed()`
-- L65: `private void OnQuitPressed()`
+- L16: `public override void _Ready()`
+- L40: `private void UpdateContinueState()`
+- L50: `private void OnNewGamePressed()`
+- L57: `private void OnContinuePressed()`
+- L70: `private void OnLoadGamePressed()`
+- L93: `private void OnSettingsPressed()`
+- L98: `private void OnCreditsPressed()`
+- L103: `private void OnQuitPressed()`
 
 ## .\scripts\MmoPlayerCameraRig.cs
 - L3: `public partial class MmoPlayerCameraRig : SpringArm3D`
@@ -845,6 +874,35 @@
 - L178: `private static string Base32Encode(ReadOnlySpan<byte> data)`
 - L200: `private static byte[]? Base32Decode(string input, int expectedByteLength)`
 - L222: `private static Dictionary<uint, string> BuildReverseCampaignMap()`
+
+## .\systems\Saves\SaveSlotItem.cs
+- L6: `public partial class SaveSlotItem : PanelContainer`
+- L8: `[Signal] public delegate void LoadRequestedEventHandler(string slotId);`
+- L9: `[Signal] public delegate void DeleteRequestedEventHandler(string slotId);`
+- L11: `[Export] private TextureRect? _thumbnail;`
+- L12: `[Export] private Label? _titleLabel;`
+- L13: `[Export] private Label? _metaLabel;`
+- L14: `[Export] private Label? _badgeLabel;`
+- L15: `[Export] private Button? _loadButton;`
+- L16: `[Export] private Button? _deleteButton;`
+- L20: `public override void _Ready()`
+- L29: `public void Bind(SaveSlotMetadata meta)`
+- L58: `private void LoadThumbnail(string? userPath)`
+
+## .\systems\Saves\SaveSlotMetadata.cs
+- L10: `public sealed class SaveSlotMetadata`
+- L12: `public required string SlotId { get; init; }          // e.g., "autosave", "slot_01"`
+- L13: `public required string DisplayTitle { get; init; }    // e.g., "KEEL-0 // Home World"`
+- L14: `public required string ShipCodename { get; init; }    // Resolved via ShipAiFactory`
+- L15: `public required string ZoneId { get; init; }          // e.g., "origin_planet"`
+- L16: `public required string ZoneName { get; init; }        // e.g., "Home World"`
+- L17: `public required int WorldSeed { get; init; }`
+- L18: `public required int SchemaVersion { get; init; }`
+- L19: `public required DateTime SavedAtUtc { get; init; }`
+- L20: `public required TimeSpan PlayTime { get; init; }`
+- L21: `public string? ThumbnailPath { get; init; }           // e.g., "user://saves/slot_01.png"`
+- L22: `public bool IsAutoSave { get; init; }`
+- L23: `public bool UsedBackupRecovery { get; init; }         // True if loaded from .bak`
 
 ## .\systems\Ships\ShipAiDefinition.cs
 - L18: `public enum ShipAiOriginTag`
