@@ -221,6 +221,43 @@ public partial class Game : Node3D
 		AddChild(new CelestialHearts2.Systems.TerminalGui.GmDebugDeck { Name = "GmDebugDeck" });
 		StarLight.Instance?.Subscribe<ActionEventPayload>(StarLight.TopicActionEmitted, OnGameActionEvent);
 
+		// M3 MarchingHexField & CubeController starter test rig (conservative, leaves MmoPlayerController / PlayerAvatar intact).
+		var cubeAvatar = new CelestialHearts2.Scripts.CubeController
+		{
+			Name = "CubeAvatarProbe",
+			StarLightActionSink = (actionId, pos, hex) =>
+			{
+				StarLight.Instance?.EmitAction(
+					actionId,
+					"CubeController",
+					new System.Collections.Generic.Dictionary<string, string>
+					{
+						["q"] = hex.Q.ToString(),
+						["r"] = hex.R.ToString(),
+						["x"] = pos.X.ToString("F1"),
+						["z"] = pos.Z.ToString("F1")
+					});
+			}
+		};
+		var cubeSeed = new CelestialHearts2.Systems.Ships.CubeHullSeed(
+			"STARTER-CUBE",
+			CelestialHearts2.Systems.SpitefulCartography.CartographerMath.CombineSeed64(1337UL, "starter_cube"),
+			new Color("#223A5E"),
+			new Color("#4FD1E8"));
+		var cubeVisual = CelestialHearts2.Systems.Ships.ShipYardCubeBuilder.BuildStarterCubeHull(cubeSeed);
+		cubeVisual.Name = "CubeVisual";
+		cubeAvatar.AddChild(cubeVisual);
+		cubeAvatar.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1.6f, 1.6f, 1.6f) } });
+		AddChild(cubeAvatar);
+		cubeAvatar.Position = ShipDropEnd + new Vector3(6f, 1.2f, 0f);
+
+		var marchingHex = new CelestialHearts2.Systems.MarchingHex.MarchingHexField
+		{
+			Name = "MarchingHexField",
+			TargetPath = _avatar != null ? new NodePath($"../{_avatar.Name}") : new NodePath("../CubeAvatarProbe")
+		};
+		AddChild(marchingHex);
+
 		// Procedural audio rig (non-autoload, routed through /root/StarLight & AudioManager buses).
 		var musicConductor = new CelestialHearts2.Systems.Audio.CelestialMusicConductor
 		{
