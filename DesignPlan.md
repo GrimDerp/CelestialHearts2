@@ -395,4 +395,54 @@ All changes compile cleanly with `dotnet build` (`0 Error(s)`), **41/41** headle
 
 ---
 
-*Last updated: 2026-12-30 — Saves, ShipAI, SpitefulCartography integration, GmBrain/commands, procedural audio, Rydia shader polish, and Phases 1–3 documented (§19).*
+## 20. Post-§19 Updates (2026-12-30)
+
+### Multi-Controller Rig, ShipBay & Buster Seams
+- **Live controller switching (`Game.cs`, `MmoPlayerCameraRig.cs`, `ShipController.cs`, `CubeController.cs`):**
+  - `ActiveControlMode { Humanoid, ShipCapsule, Cube }` with exclusive physics/unhandled-input ownership and dynamic `"player"` group transfer so `OverworldMonsterNpc`, `EncounterTriggerBridge`, and `ZoneMarker` always track the active body.
+  - Preserved `ship.control_mode`, `ship.hull`, and `ship.flux` across `ApplyActiveSave()` when returning from `ShipBay`.
+  - Fixed `CubeController` turning with camera-relative `wishDir` and smooth yaw alignment toward movement direction.
+  - Added `BusterEmitter` + `_UnhandledInput` (`shoot`, `alt_fire`, `grenade`) to `ShipController`, `CubeController`, and every assembled hull in `ShipAssembler.BuildHull(...)`, and converted `BusterEmitter` + `BusterProjectile` to reuse pooled projectiles instead of allocating per shot.
+  - Muted all overworld controllers during combat (`OnBattleEncounterStarted`) and restored `SetActiveController(ControlMode)` on `OnBattleEncounterFinished`.
+
+### Tactical Aero-Cyber & FFX Frosted-Glass UI
+- **`ui/theme/ffx_cyber_glass.gdshader` + `ui/theme/AeroCyberPanel.cs` + `TerminalUi.ApplyGlassFrame(...)`:**
+  - Frosted `hint_screen_texture` (`textureLod`) + `#0A1A30` tint, puffy chamfered cyan/amber/crimson wire border, subtle scanlines, `glitch_amount` tear/RGB split, and always-visible translucent azure `StyleBoxFlat` fallback base.
+  - Fixed `PanelContainer` edge-to-edge backdrop sizing (`FitChildInRect` on `NotificationSortChildren` / `SortChildren` + `Resized`) and added `BackBufferCopy` (`CopyMode = Viewport`) on `BattleHudController`, `CharacterSheetPanel`, and `GmDebugDeck`.
+- **`ui/battle/BattleHudController.cs` + `ui/battle/LimbCalloutCard.cs`:**
+  - Wrapped `CtbEncounterPrototype` directly (no duplicate DTOs) in a `CommandSelect -> LimbSelect -> Executing` state machine, wired inside `SetupHud()`, with 3D-projected limb callout cards and CTB turn-order preview.
+- **`data/progression_trees.json` + `ui/progression/ProgressionTreeController.cs`:**
+  - Contained FFX glass perk tree with 45° elbow circuit connectors, **0.55s hold-to-unlock**, and `ProgressionPerkSource : IModifierSource` registered directly into `CharacterSheetManager.Instance` (`SheetMath.Evaluate`). Toggleable from F9 `GmDebugDeck`.
+
+### Combat Arena Stability, GM Spawning & Progression Loop
+- **`systems/Combat/CtbEncounterPrototype.cs` + `systems/MarchingHex/MarchingHexField.cs`:**
+  - Disabled battle arena colliders while idle (`SetArenaActive(false)`) and during height raycasts so arenas never create invisible platforms at spawn or stack taller each fight.
+  - Reduced battle hex `SkirtDepthMeters` (`2.4f` → `0.45f`), `ElevationScaleMeters` (`0.18f` → `0.08f`), and gave `BattleHexArena` a calm matte dark slate-glass material (`#121A26`).
+  - Guarded `AdvanceCtb()` against empty `alive` lists and cancelled stale `_turnSequenceId` tweens/timers across consecutive battles.
+  - Enemies now bounce-drop from `y = 3.2f` down to `y = 1.05f` clearance on battle start (ready for future limbed animation rigs).
+- **Periodic GM spawning (`autoloads/GmBrain.cs`, `MonsterNpcPool.cs`, `Game.cs`):**
+  - Cooldown-gated `SpawnIntervalSeconds = 25f` timer (`MaxActiveRoamingEnemies = 8`), paused during combat/menus/ShipBay, spawning packs in an `18f..32f` ring around the active body; F9 **Force Tag Spawn** button.
+- **XP / Level / Perk Points (`CharacterSheetManager.cs`):**
+  - `Xp`, `Level` (`1`), `PerkPoints` (`1`), `AwardXp(int)` (`level * 100` threshold, `player_leveled_up` event, `WorldBlackboard` mirrors), `+60 XP` on battle victory, and F9 **+100 XP** button.
+
+### World Sites, Rydia Palettes & Zone Transitions
+- **Doubled site/structure scales:** `WorldSiteDirector` (`siteCount = 12`, 3-tier Medium/Large/Gargantuan radius), `HerringboneWangBlueprint` (`DefaultMaxClusterAnchors = 12`, `DefaultMaxAnomalyPoints = 16`, `0.75f` ratio), `OvergrownVaultBuilder` (`0.85f` ratio), `CartographySettings` defaults, and `ContourExtrusionForge.MaxDebrisCap = 48`.
+- **Rydia tag flow & new recipes (`PixelPaletteForge.cs`, `SpitefulCartographer.cs`, `Game.cs`):**
+  - Fixed missing `PrimaryTag` / `FluxAbilityName` / `Description` propagation from `ZoneManager.CurrentZone` into `PainterAdeptRydia.CreateBiomeMaterial(...)` and monster evolution materials.
+  - Added `defender` (muted phosphor / obsidian-glass), `lunar`, `solar`, `fungal`, `corrupted`, `oceanic`, and `copper` palette recipes.
+- **Zone-exit monoliths & fade transition (`ZoneMarker.cs`, `GmBrain.cs`, `Game.cs`):**
+  - Moved `EastRidgeExit` and `NorthCragExit` ~100–120m out and scaled `zone_exit` beacons 5× taller / 2× wider.
+  - Wired `TransitionToZone(...)` with `#081120` fade out/in (`0.35s` / `0.45s`), `GmBrain.DeriveNextZoneTags()`, `MonsterNpcPool.ReleaseAll()`, `SpitefulCartographer.RebuildForZone(...)`, safe grounding, and Friday announcements.
+
+### Procedural Main Theme ("Heliotrope Strut") & Final Fixes
+- **`systems/Audio/CelestialMusicConductor.cs` + `MainMenu.cs` + `Game.cs`:**
+  - Added original 8–16-bit space-bebop leitmotif (`MainThemeLead`, `MainThemeBass`) with swing timing (`SwingAmount = 0.22f`), deterministic seed/zone remixing (`_motifShift`, `_motifInvert`), overworld/combat/boss tempo & octave variations, Friday speech leitmotif quotes, and `TriggerMainThemeQuote()`.
+  - Added `RestartThemeWithFade(...)` and `FadeOut(...)`: fades in on `LoadingScreen` → `MainMenu`, fades out on `NewGame` / `Continue` / `Load`, and restarts cleanly with fade-in when entering `Game`.
+- **Godot 4 runtime hygiene & battle hex centering:**
+  - `TerminalUi.ApplyGlassFrame(...)`: switched `GlassBackdrop` to `LayoutPreset.TopLeft` to eliminate the opposite-anchor size override warning.
+  - `BusterShot.cs`: switched `Monitoring` changes in `Finish()` / `Reactivate(...)` to `SetDeferred(Area3D.PropertyName.Monitoring, ...)` to fix the physics signal-lock error.
+  - `MarchingHexField.RebuildVisibleHexes()`: calls `RefreshStreamWindow(forceCenterUpdate: true)` and `ProcessBuildBudget()` so `BattleHexArena` always spawns centered on the active battle location.
+
+---
+
+*Last updated: 2026-12-30 — Saves, ShipAI, SpitefulCartography integration, GmBrain/commands, procedural audio & "Heliotrope Strut" main theme, Rydia shader polish, Phases 1–3, Tactical Aero-Cyber UI, multi-controller/ShipBay fixes, XP/Perk loop, and GM-tagged zone transitions documented (§20).*

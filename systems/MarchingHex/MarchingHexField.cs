@@ -172,6 +172,8 @@ public partial class MarchingHexField : Node3D
     public void RebuildVisibleHexes()
     {
         ClampTuning();
+        RefreshStreamWindow(forceCenterUpdate: true);
+        ProcessBuildBudget();
         var activeCoords = new List<HexCoord>(_activeCells.Keys);
         foreach (var coord in activeCoords)
         {

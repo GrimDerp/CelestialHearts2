@@ -113,10 +113,35 @@ public partial class CubeController : CharacterBody3D
         float dt = (float)delta;
         Vector2 input = ReadMoveInput();
 
-        Vector3 wishDir = new(input.X, 0f, -input.Y);
+        // Camera-relative movement so turning the camera turns forward/strafe direction cleanly.
+        Vector3 wishDir;
+        Camera3D? cam = GetViewport()?.GetCamera3D();
+        if (cam != null && IsInstanceValid(cam))
+        {
+            Vector3 fwd = -cam.GlobalBasis.Z;
+            fwd.Y = 0f;
+            Vector3 right = cam.GlobalBasis.X;
+            right.Y = 0f;
+            fwd = fwd.LengthSquared() > 1e-6f ? fwd.Normalized() : Vector3.Forward;
+            right = right.LengthSquared() > 1e-6f ? right.Normalized() : Vector3.Right;
+            wishDir = right * input.X + fwd * input.Y;
+        }
+        else
+        {
+            wishDir = new(input.X, 0f, -input.Y);
+        }
+
         if (wishDir.LengthSquared() > 1f)
         {
             wishDir = wishDir.Normalized();
+        }
+
+        // Smoothly yaw-align cube body toward movement direction.
+        if (wishDir.LengthSquared() > 0.01f)
+        {
+            float targetYaw = Mathf.Atan2(-wishDir.X, -wishDir.Z);
+            float nextYaw = Mathf.LerpAngle(Rotation.Y, targetYaw, Mathf.Clamp(dt * 10f, 0f, 1f));
+            Rotation = new Vector3(Rotation.X, nextYaw, Rotation.Z);
         }
 
         Vector3 vel = Velocity;

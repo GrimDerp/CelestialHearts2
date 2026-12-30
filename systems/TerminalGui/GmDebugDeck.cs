@@ -39,6 +39,12 @@ public partial class GmDebugDeck : CanvasLayer
 	{
 		Layer = 115;
 
+		AddChild(new BackBufferCopy
+		{
+			Name = "DeckBackBuffer",
+			CopyMode = BackBufferCopy.CopyModeEnum.Viewport
+		});
+
 		_panel = new PanelContainer
 		{
 			Name = "GmDebugDeckPanel",
@@ -48,6 +54,7 @@ public partial class GmDebugDeck : CanvasLayer
 			Position = new Vector2(20f, 120f),
 			CustomMinimumSize = new Vector2(310f, 0f)
 		};
+		TerminalUi.ApplyGlassFrame(_panel, borderState: 0, chamferSize: 10f);
 
 		var vbox = new VBoxContainer();
 		vbox.AddThemeConstantOverride("separation", 6);

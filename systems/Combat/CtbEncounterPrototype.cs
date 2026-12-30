@@ -307,7 +307,14 @@ private void SetupBattleArena()
 _battleRoot = new Node3D { Name = "BattleRoot", Visible = false };
 AddChild(_battleRoot);
 
-// Battle-scoped marching-hex arena (CW front-facing winding, +Y normals, deep skirts).
+// Battle-scoped marching-hex arena (CW front-facing winding, +Y normals, sleek thin tactical tiles).
+var arenaMat = new StandardMaterial3D
+{
+    AlbedoColor = new Color("#121A26"), // calm dark slate-glass
+    Metallic = 0.25f,
+    Roughness = 0.55f,
+    EmissionEnabled = false
+};
 _battleHexField = new MarchingHexField
 {
     Name = "BattleHexArena",
@@ -316,11 +323,12 @@ _battleHexField = new MarchingHexField
     MaxCellsBuiltPerFrame = 37,
     HexRadiusMeters = 2.0f,
     VerticalOffsetMeters = 0.0f,
-    SkirtDepthMeters = 2.4f,
-    ElevationScaleMeters = 0.18f,
+    SkirtDepthMeters = 0.45f,
+    ElevationScaleMeters = 0.08f,
     WaveAmplitudeMeters = 0.0f,
     AnimateMarchingWave = false,
-    CreateCollisionShapes = true
+    CreateCollisionShapes = true,
+    SurfaceMaterialOverride = arenaMat
 };
 _battleRoot.AddChild(_battleHexField);
 
@@ -363,7 +371,8 @@ public void StageArenaAt(Vector3 centerWorldPos)
     GlobalPosition = centerWorldPos;
     if (_battleHexField != null && IsInstanceValid(_battleHexField))
     {
-        _battleHexField.GlobalPosition = centerWorldPos;
+        _battleHexField.SetTargetNode(null);
+        _battleHexField.Position = Vector3.Zero;
         _battleHexField.RefreshPaletteForCurrentZone();
     }
     PositionBattleArenaSafely(centerWorldPos);
@@ -374,6 +383,10 @@ private void PositionBattleArenaSafely(Vector3 centerWorldPos)
 {
     if (_battleHexField == null || !IsInstanceValid(_battleHexField))
         return;
+
+    // Disable arena colliders while raycasting so probes never hit a previous battle's floor.
+    bool wasActive = !_battleHexField.AreCollidersDisabled;
+    _battleHexField.SetArenaActive(false);
 
     float maxY = centerWorldPos.Y;
     var space = GetWorld3D()?.DirectSpaceState;
@@ -397,6 +410,8 @@ private void PositionBattleArenaSafely(Vector3 centerWorldPos)
 
     _battleHexField.VerticalOffsetMeters = maxY + 0.04f - GlobalPosition.Y;
     _battleHexField.RebuildVisibleHexes();
+    if (wasActive)
+        _battleHexField.SetArenaActive(true);
 }
 
 private void RestorePrimaryTerrain()
@@ -571,6 +586,11 @@ if (seq == _turnSequenceId && _battleRoot.Visible) ExitBattle();
 return;
 }
 var alive = _combatants.Where(c => c.Hp > 0).OrderBy(c => c.Av).ToList();
+if (alive.Count == 0)
+{
+    ExitBattle();
+    return;
+}
 var current = alive[0];
 float dt = current.Av;
 foreach (var c in alive)
@@ -804,10 +824,16 @@ private async void EnterBattleFromRequest(EncounterRequest request)
     {
         var eData = request.Enemies[idx];
         var enemy = new Combatant(eData.Id, eData.Name, "enemy", eData.Speed, eData.Hp, eData.ActiveTags);
-        var eRoot = new Node3D { Position = new Vector3(idx * 3.0f, 0, -2.0f) };
+        // Drop enemies in from above so placeholder geometries settle cleanly above the hex floor.
+        var eRoot = new Node3D { Position = new Vector3(idx * 3.0f, 3.2f, -2.0f) };
         _battleRoot.AddChild(eRoot);
         _spawnedEntities.Add(eRoot);
         enemy.RootEntity = eRoot;
+
+        var dropTween = CreateTween();
+        dropTween.TweenProperty(eRoot, "position:y", 1.05f, 0.38f)
+            .SetTrans(Tween.TransitionType.Bounce)
+            .SetEase(Tween.EaseType.Out);
         foreach (var zData in eData.Zones)
         {
             Mesh mesh = zData.MeshType == "sphere"

@@ -308,6 +308,7 @@ public partial class Game : Node3D
 			FoleyEnginePath = new NodePath("../CelestialFoleyEngine")
 		};
 		AddChild(musicConductor);
+		musicConductor.RestartThemeWithFade(1.1f);
 		AddChild(foleyEngine);
 		AddChild(audioBridge);
 
@@ -338,8 +339,18 @@ public partial class Game : Node3D
 		}
 		else
 		{
+			// Preserve ShipBay selections before ApplyActiveSave() clears WorldBlackboard.Flags.
+			string preShipMode = WorldBlackboard.Instance?.GetFlag("ship.control_mode", "") ?? "";
+			string preShipHull = WorldBlackboard.Instance?.GetFlag("ship.hull", "") ?? "";
+			string preShipFlux = WorldBlackboard.Instance?.GetFlag("ship.flux", "") ?? "";
+
 			// Skip Starfall intro when returning from menus, settings, ShipBay, or Continue/Load.
 			ApplyActiveSave();
+
+			if (!string.IsNullOrEmpty(preShipMode)) WorldBlackboard.Instance?.SetFlag("ship.control_mode", preShipMode);
+			if (!string.IsNullOrEmpty(preShipHull)) WorldBlackboard.Instance?.SetFlag("ship.hull", preShipHull);
+			if (!string.IsNullOrEmpty(preShipFlux)) WorldBlackboard.Instance?.SetFlag("ship.flux", preShipFlux);
+
 			if (_ship != null && IsInstanceValid(_ship))
 			{
 				_shipSpawned = true;
@@ -352,7 +363,9 @@ public partial class Game : Node3D
 			FinishHandoff();
 
 			// Apply any ShipBay control mode selection saved in WorldBlackboard, or infer from codename.
-			string modeFlag = WorldBlackboard.Instance?.GetFlag("ship.control_mode", "") ?? "";
+			string modeFlag = !string.IsNullOrEmpty(preShipMode)
+				? preShipMode
+				: (WorldBlackboard.Instance?.GetFlag("ship.control_mode", "") ?? "");
 			ActiveControlMode savedMode;
 			if (!System.Enum.TryParse(modeFlag, true, out savedMode))
 			{
@@ -702,6 +715,107 @@ public partial class Game : Node3D
 	}
 
 	private float _zoneTransitionCooldown;
+	private bool _isZoneTransitioning;
+	private CanvasLayer _fadeLayer;
+	private ColorRect _fadeRect;
+
+	private void EnsureFadeOverlay()
+	{
+		if (_fadeLayer != null && IsInstanceValid(_fadeLayer))
+			return;
+
+		_fadeLayer = new CanvasLayer { Name = "ZoneTransitionFade", Layer = 200 };
+		_fadeRect = new ColorRect
+		{
+			Name = "FadeRect",
+			Color = new Color("#081120"),
+			Modulate = new Color(1f, 1f, 1f, 0f),
+			MouseFilter = Control.MouseFilterEnum.Ignore
+		};
+		_fadeRect.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+		_fadeLayer.AddChild(_fadeRect);
+		AddChild(_fadeLayer);
+	}
+
+	private async void TransitionToZone(Zone nextZone, List<string> derivedTags)
+	{
+		if (_isZoneTransitioning || nextZone == null)
+			return;
+
+		_isZoneTransitioning = true;
+		_zoneTransitionCooldown = 3.0f;
+		EnsureFadeOverlay();
+
+		// Lock active controller input during fade.
+		if (_avatar != null && IsInstanceValid(_avatar))
+		{
+			_avatar.InputLocked = true;
+			_avatar.SetPhysicsProcess(false);
+		}
+		if (_shipController != null && IsInstanceValid(_shipController))
+			_shipController.SetPhysicsProcess(false);
+		if (_cubeAvatar != null && IsInstanceValid(_cubeAvatar))
+			_cubeAvatar.SetPhysicsProcess(false);
+
+		var fadeOut = CreateTween();
+		fadeOut.TweenProperty(_fadeRect, "modulate:a", 1f, 0.35f)
+			.SetTrans(Tween.TransitionType.Cubic)
+			.SetEase(Tween.EaseType.In);
+		await ToSignal(fadeOut, Tween.SignalName.Finished);
+
+		// While black: swap zone, release old roaming monsters, rebuild chunks & palette.
+		ZoneManager.Instance?.OnActiveZoneChanged(nextZone);
+		var tagArray = new Godot.Collections.Array<string>();
+		foreach (var t in derivedTags)
+			tagArray.Add(t);
+		StarLight.Instance?.PublishZoneChanged(nextZone.Id, tagArray, nextZone.Description ?? string.Empty, nextZone.DerivedPaletteSeed);
+
+		_monsterPool?.ReleaseAll();
+
+		Vector3 arrival = Vector3.Zero;
+		_cartographer?.RebuildForZone(nextZone, arrival);
+
+		float groundY = GetTerrainHeightAt(arrival.X, arrival.Z);
+		Vector3 safePos = new Vector3(arrival.X, groundY + 2.0f, arrival.Z);
+
+		if (_ship != null && IsInstanceValid(_ship))
+			_ship.GlobalPosition = new Vector3(arrival.X + 4f, groundY + 1.0f, arrival.Z - 6f);
+
+		var east = GetNodeOrNull<ZoneMarker>("EastRidgeExit");
+		if (east != null && IsInstanceValid(east))
+			east.GlobalPosition = new Vector3(112f, GetTerrainHeightAt(112f, 16f), 16f);
+		var north = GetNodeOrNull<ZoneMarker>("NorthCragExit");
+		if (north != null && IsInstanceValid(north))
+			north.GlobalPosition = new Vector3(-28f, GetTerrainHeightAt(-28f, -118f), -118f);
+
+		CharacterBody3D active = ControlMode switch
+		{
+			ActiveControlMode.ShipCapsule => _shipController,
+			ActiveControlMode.Cube => _cubeAvatar,
+			_ => _avatar
+		};
+		if (active != null && IsInstanceValid(active))
+		{
+			active.GlobalPosition = safePos;
+			active.Velocity = Vector3.Zero;
+		}
+
+		string tagList = string.Join(", ", derivedTags);
+		GD.Print($"[ZoneTransition] Rebuilt chunks with seed={nextZone.DerivedTerrainSeed}, palette={nextZone.DerivedPaletteSeed}, tags=[{tagList}]");
+
+		var fadeIn = CreateTween();
+		fadeIn.TweenProperty(_fadeRect, "modulate:a", 0f, 0.45f)
+			.SetTrans(Tween.TransitionType.Cubic)
+			.SetEase(Tween.EaseType.Out);
+		await ToSignal(fadeIn, Tween.SignalName.Finished);
+
+		SetActiveController(ControlMode);
+		WorldBlackboard.Instance?.Announce($"Entering {nextZone.Name} — tags: {tagList} (derived from Cradle history).");
+		if (_statusLabel != null)
+			_statusLabel.Text = $"Zone: {nextZone.Name} [{tagList}]";
+
+		_isZoneTransitioning = false;
+	}
 
 	public void WarpToEastExit()
 	{
@@ -735,14 +849,12 @@ public partial class Game : Node3D
 			return;
 		}
 
-		if (zm.MarkerKind != "zone_exit" || _zoneTransitionCooldown > 0f)
+		if (zm.MarkerKind != "zone_exit" || _zoneTransitionCooldown > 0f || _isZoneTransitioning)
 			return;
 
 		var zoneMgr = ZoneManager.Instance;
 		if (zoneMgr == null)
 			return;
-
-		_zoneTransitionCooldown = 3.0f;
 
 		Vector3 dir = (zm.GlobalPosition - ShipDropEnd).Normalized();
 		var derivedTags = GmBrain.Instance?.DeriveNextZoneTags() ?? new List<string> { "frontier", "quiet" };
@@ -751,30 +863,7 @@ public partial class Game : Node3D
 		if (nextZone.PrimaryTag != null)
 			nextZone.PrimaryTag.TagId = derivedTags[0];
 
-		zoneMgr.OnActiveZoneChanged(nextZone);
-
-		var tagArray = new Godot.Collections.Array<string>();
-		foreach (var t in derivedTags)
-			tagArray.Add(t);
-		StarLight.Instance?.PublishZoneChanged(nextZone.Id, tagArray, nextZone.Description ?? string.Empty, nextZone.DerivedPaletteSeed);
-
-		CharacterBody3D active = ControlMode switch
-		{
-			ActiveControlMode.ShipCapsule => _shipController,
-			ActiveControlMode.Cube => _cubeAvatar,
-			_ => _avatar
-		};
-		if (active != null && IsInstanceValid(active))
-		{
-			float groundY = GetTerrainHeightAt(active.GlobalPosition.X, active.GlobalPosition.Z);
-			active.GlobalPosition = new Vector3(active.GlobalPosition.X, groundY + 2.0f, active.GlobalPosition.Z);
-			active.Velocity = Vector3.Zero;
-		}
-
-		string tagList = string.Join(", ", derivedTags);
-		WorldBlackboard.Instance?.Announce($"Entering {nextZone.Name} — tags: {tagList} (derived from Cradle history).");
-		if (_statusLabel != null)
-			_statusLabel.Text = $"Zone: {nextZone.Name} [{tagList}]";
+		TransitionToZone(nextZone, derivedTags);
 	}
 
 	private const float RydiaCycleFps = 4.0f;
@@ -1555,7 +1644,8 @@ public partial class Game : Node3D
 		if (activeBody == null || !IsInstanceValid(activeBody))
 			return;
 
-		// Only the active body runs physics/input/unhandled input (prevents LMB shoot leak).
+		// Only the active body runs physics/input/unhandled input and holds the "player" group
+		// so OverworldMonsterNpc / EncounterTriggerBridge / ZoneMarker always track the live body.
 		if (_avatar != null && IsInstanceValid(_avatar))
 		{
 			bool on = mode == ActiveControlMode.Humanoid;
@@ -1563,6 +1653,8 @@ public partial class Game : Node3D
 			_avatar.SetPhysicsProcess(on);
 			_avatar.SetProcessUnhandledInput(on);
 			_avatar.Visible = on;
+			if (on) { if (!_avatar.IsInGroup("player")) _avatar.AddToGroup("player"); }
+			else { if (_avatar.IsInGroup("player")) _avatar.RemoveFromGroup("player"); }
 		}
 		if (_shipController != null && IsInstanceValid(_shipController))
 		{
@@ -1570,6 +1662,8 @@ public partial class Game : Node3D
 			_shipController.SetPhysicsProcess(on);
 			_shipController.SetProcessUnhandledInput(on);
 			_shipController.Visible = on;
+			if (on) { if (!_shipController.IsInGroup("player")) _shipController.AddToGroup("player"); }
+			else { if (_shipController.IsInGroup("player")) _shipController.RemoveFromGroup("player"); }
 		}
 		if (_cubeAvatar != null && IsInstanceValid(_cubeAvatar))
 		{
@@ -1577,6 +1671,8 @@ public partial class Game : Node3D
 			_cubeAvatar.SetPhysicsProcess(on);
 			_cubeAvatar.SetProcessUnhandledInput(on);
 			_cubeAvatar.Visible = on;
+			if (on) { if (!_cubeAvatar.IsInGroup("player")) _cubeAvatar.AddToGroup("player"); }
+			else { if (_cubeAvatar.IsInGroup("player")) _cubeAvatar.RemoveFromGroup("player"); }
 		}
 
 		// Zero downward Y spike on swap.

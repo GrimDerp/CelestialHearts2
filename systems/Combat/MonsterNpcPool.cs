@@ -100,6 +100,14 @@ namespace CelestialHearts.Combat
         /// <summary>
         /// Releases all active NPCs belonging to a specific unloaded chunk or dungeon instance.
         /// </summary>
+        /// <summary>Recycles every active roaming NPC back into the pool (e.g., on zone transition).</summary>
+        public void ReleaseAll()
+        {
+            var toRelease = new List<OverworldMonsterNpc>(_active);
+            foreach (var npc in toRelease)
+                Release(npc);
+        }
+
         public void ReleaseAllForDungeon(string dungeonInstanceId)
         {
             var toRelease = new List<OverworldMonsterNpc>();

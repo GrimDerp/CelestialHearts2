@@ -379,6 +379,50 @@ public partial class SpitefulCartographer : Node3D
     /// <summary>
     /// Instantiate (or recycle from pool) a chunk at the given grid cell.
     /// </summary>
+    /// <summary>
+    /// Recycles all active chunks, swaps seeds &amp; manifest for the new zone, and spawns the arrival chunk immediately.
+    /// </summary>
+    public void RebuildForZone(CelestialHearts2.Systems.Zones.Zone zone, Vector3 arrivalWorldPos)
+    {
+        if (zone == null) return;
+
+        foreach (var cell in _activeChunks.Keys.ToList())
+            RecycleChunk(cell);
+        _spawnedPocketSites.Clear();
+
+        _zoneSeed = zone.DerivedPaletteSeed;
+        _terrainBaseSeed = zone.DerivedTerrainSeed;
+
+        float chunkWorldSize = ChunkGridSize * ChunkCellSize;
+        if (ZoneManager.AetherWeave != null)
+        {
+            Manifest = WorldSiteDirector.BuildZoneManifest(
+                _terrainBaseSeed,
+                zone.Id,
+                (wx, wz) => LithoForgeBasalt.SampleWorldHeight(_terrainBaseSeed, wx, wz),
+                ZoneManager.AetherWeave,
+                chunkWorldSize);
+        }
+
+        var originCell = new Vector2I(
+            Mathf.FloorToInt(arrivalWorldPos.X / chunkWorldSize),
+            Mathf.FloorToInt(arrivalWorldPos.Z / chunkWorldSize));
+        var originData = LithoForgeBasalt.Forge(
+            _terrainBaseSeed,
+            new Vector2(originCell.X * chunkWorldSize, originCell.Y * chunkWorldSize),
+            (int)ChunkGridSize,
+            ChunkCellSize,
+            padRadius: 12f,
+            activeSites: Manifest?.GetSitesInBounds(new Rect2(
+                originCell.X * chunkWorldSize,
+                originCell.Y * chunkWorldSize,
+                chunkWorldSize,
+                chunkWorldSize)).ToList(),
+            buildCollision: true);
+        SpawnChunk(originCell, originData);
+        RefreshPocketsForActiveChunks();
+    }
+
     public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)
     {
         if (_activeChunks.ContainsKey(cell))

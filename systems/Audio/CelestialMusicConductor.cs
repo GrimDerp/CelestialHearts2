@@ -20,6 +20,19 @@ namespace CelestialHearts2.Systems.Audio
         [Export] public NodePath SkyboxPath { get; set; } = new();
         [Export] public float StarBreathCycleSeconds { get; set; } = 12.0f;
         [Export(PropertyHint.Range, "0,1")] public float RhythmGrooveVolume { get; set; } = 0.28f;
+        [Export] public bool EnableMainThemeMotif { get; set; } = true;
+        [Export(PropertyHint.Range, "0,0.4")] public float SwingAmount { get; set; } = 0.22f;
+
+        // Original 8-16bit space-bebop main theme ("Heliotrope Strut"):
+        // Syncopated minor-blues/dorian lead riff (-1 = rest) + walking bebop bassline.
+        private static readonly int[] MainThemeLead =
+            { 0, -1, 3, -1, 5, 6, 5, 3, 0, -1, 10, 7, 6, 5, 3, -1 };
+        private static readonly int[] MainThemeBass =
+            { 0, 3, 5, 6, 7, 10, 7, 5 };
+
+        private int _motifShift;
+        private bool _motifInvert;
+        private int _motifBarCounter;
 
         private AudioStreamGeneratorPlayback? _playback;
         private StarfieldSkybox? _skybox;
@@ -93,6 +106,9 @@ namespace CelestialHearts2.Systems.Audio
 
         public void UpdateZoneContext(int derivedSeed, IReadOnlyCollection<string> tags, string tracerySummary)
         {
+            _motifShift = Math.Abs(derivedSeed) % MainThemeLead.Length;
+            _motifInvert = (Math.Abs(derivedSeed) & 1) == 1;
+            _motifBarCounter = 0;
             _currentSeed = derivedSeed;
             string joinedTags = string.Join(" ", tags);
 
@@ -139,10 +155,63 @@ namespace CelestialHearts2.Systems.Audio
         {
             _stingerSemitones = Array.Empty<int>();
             int hash = Math.Abs(line.GetHashCode());
-            float ratio = PentatonicRatios[(hash + _gmNoteStep++) % PentatonicRatios.Length];
-            _freqs[3] = _freqs[0] * 2.0f * ratio;
+            if (EnableMainThemeMotif)
+            {
+                // Quote the remixed main theme so Friday speaks in leitmotif.
+                int idx = (hash + _motifShift + _gmNoteStep++) % MainThemeLead.Length;
+                int semi = MainThemeLead[idx];
+                if (semi < 0) semi = MainThemeBass[idx % MainThemeBass.Length];
+                if (_motifInvert) semi = -semi;
+                _freqs[3] = SemitoneToHz(_baseRootHz * 2.0f, semi);
+            }
+            else
+            {
+                float ratio = PentatonicRatios[(hash + _gmNoteStep++) % PentatonicRatios.Length];
+                _freqs[3] = _freqs[0] * 2.0f * ratio;
+            }
             _chimeDecay = 1.0f;
             _phases[3] = 0f;
+        }
+
+        /// <summary>Cues a short brassy 8-16bit quote of the current zone's remixed main theme.</summary>
+        private Tween _fadeTween;
+
+        /// <summary>Restarts the procedural theme from bar 0/step 0 and fades volume smoothly in.</summary>
+        public void RestartThemeWithFade(float fadeInSeconds = 1.2f)
+        {
+            _rhythmStepIndex = 0;
+            _rhythmStepTimer = 0f;
+            _motifBarCounter = 0;
+            _arpStep = 0;
+            _chordIndex = 0;
+            _fadeTween?.Kill();
+            VolumeDb = -32f;
+            _fadeTween = CreateTween();
+            _fadeTween.TweenProperty(this, "volume_db", 0f, Mathf.Max(0.05f, fadeInSeconds))
+                .SetTrans(Tween.TransitionType.Cubic)
+                .SetEase(Tween.EaseType.Out);
+        }
+
+        /// <summary>Smoothly fades the music down before a scene change.</summary>
+        public void FadeOut(float fadeOutSeconds = 0.35f)
+        {
+            _fadeTween?.Kill();
+            _fadeTween = CreateTween();
+            _fadeTween.TweenProperty(this, "volume_db", -36f, Mathf.Max(0.05f, fadeOutSeconds))
+                .SetTrans(Tween.TransitionType.Cubic)
+                .SetEase(Tween.EaseType.In);
+        }
+
+        public void TriggerMainThemeQuote()
+        {
+            _stingerSemitones = new[]
+            {
+                MainThemeLead[_motifShift % MainThemeLead.Length] < 0 ? 0 : MainThemeLead[_motifShift % MainThemeLead.Length],
+                3, 5, 6, 10
+            };
+            _stingerIdx = 0;
+            _stingerStepTimer = 0f;
+            PlayNextStingerNote();
         }
 
         public void TriggerReactionStinger(ReactionSignature sig)
@@ -283,17 +352,47 @@ namespace CelestialHearts2.Systems.Audio
                 }
             }
 
-            // Advance 16-Step Generative Rhythm / Boss Drum Sequencer
-            float stepTime = _isBossEncounter
-                ? Mathf.Lerp(0.125f, 0.08f, _combatTension)
-                : (_inCombat ? Mathf.Lerp(0.15f, 0.095f, _combatTension) : 0.22f);
+            // Advance 16-Step Generative Rhythm / Boss Drum Sequencer with bebop swing feel
+            float baseStepTime = _isBossEncounter
+                ? Mathf.Lerp(0.115f, 0.075f, _combatTension)
+                : (_inCombat ? Mathf.Lerp(0.14f, 0.095f, _combatTension) : 0.175f);
+            float swingOffset = ((_rhythmStepIndex & 1) == 1) ? (1f + SwingAmount) : (1f - SwingAmount * 0.65f);
+            float stepTime = MathF.Max(0.055f, baseStepTime * swingOffset);
 
             _rhythmStepTimer += dt;
             if (_rhythmStepTimer >= stepTime)
             {
                 _rhythmStepTimer -= stepTime;
-                byte hit = _rhythmPattern[_rhythmStepIndex];
-                _rhythmStepIndex = (_rhythmStepIndex + 1) & 15;
+                int curStep = _rhythmStepIndex;
+                byte hit = _rhythmPattern[curStep];
+                _rhythmStepIndex = (curStep + 1) & 15;
+                if (_rhythmStepIndex == 0) _motifBarCounter++;
+
+                // Drive walking bebop bass + syncopated main theme quotes across zones/actions.
+                if (EnableMainThemeMotif)
+                {
+                    // Walk the blues-bebop bassline every 2 steps (Ch0).
+                    if ((curStep & 1) == 0)
+                    {
+                        int bassSemi = MainThemeBass[((curStep >> 1) + _motifShift) % MainThemeBass.Length];
+                        if (_motifInvert && _inCombat) bassSemi = (bassSemi + 5) % 12;
+                        _freqs[0] = SemitoneToHz(_baseRootHz * 0.5f, bassSemi);
+                    }
+
+                    // Quote the catchy lead riff in combat, boss fights, or every other overworld bar.
+                    bool playLeadQuote = _inCombat || _isBossEncounter || ((_motifBarCounter & 1) == 0);
+                    if (playLeadQuote)
+                    {
+                        int leadIdx = (curStep + _motifShift) % MainThemeLead.Length;
+                        int leadSemi = MainThemeLead[leadIdx];
+                        if (leadSemi >= 0)
+                        {
+                            if (_motifInvert) leadSemi = (12 - leadSemi) % 12;
+                            float octave = _isBossEncounter ? 2.0f : (_inCombat ? 1.5f : 1.0f);
+                            _freqs[2] = SemitoneToHz(_baseRootHz * octave, leadSemi);
+                        }
+                    }
+                }
 
                 if (hit > 0)
                 {

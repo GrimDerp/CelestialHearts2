@@ -189,7 +189,7 @@ public partial class BusterProjectile : Area3D
 		IsPooled = false;
 		GlobalPosition = origin;
 		Visible = true;
-		Monitoring = true;
+		SetDeferred(Area3D.PropertyName.Monitoring, true);
 		SetPhysicsProcess(true);
 	}
 
@@ -199,7 +199,7 @@ public partial class BusterProjectile : Area3D
 		_finished = true;
 		IsPooled = true;
 		Visible = false;
-		Monitoring = false;
+		SetDeferred(Area3D.PropertyName.Monitoring, false);
 		SetPhysicsProcess(false);
 		_onDone?.Invoke();
 	}

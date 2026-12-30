@@ -48,8 +48,25 @@ public partial class CharacterSheetPanel : Control
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(center);
 
+        AddChild(new BackBufferCopy
+        {
+            Name = "SheetBackBuffer",
+            CopyMode = BackBufferCopy.CopyModeEnum.Viewport
+        });
+
+        var frame = new PanelContainer { Name = "SheetGlassFrame" };
+        center.AddChild(frame);
+        CelestialHearts2.Systems.TerminalGui.TerminalUi.ApplyGlassFrame(frame, borderState: 0, chamferSize: 12f);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 16);
+        margin.AddThemeConstantOverride("margin_right", 16);
+        margin.AddThemeConstantOverride("margin_top", 12);
+        margin.AddThemeConstantOverride("margin_bottom", 12);
+        frame.AddChild(margin);
+
         var column = new VBoxContainer { CustomMinimumSize = new Vector2(PanelWidth, 0) };
-        center.AddChild(column);
+        margin.AddChild(column);
 
         var titleRow = new HBoxContainer();
         column.AddChild(titleRow);

@@ -70,6 +70,13 @@ public partial class BattleHudController : CanvasLayer
 
     private void BuildUi()
     {
+        // One Viewport BackBufferCopy so overlapping frosted glass panels sample live scene/HUD cleanly.
+        AddChild(new BackBufferCopy
+        {
+            Name = "GlassBackBuffer",
+            CopyMode = BackBufferCopy.CopyModeEnum.Viewport
+        });
+
         _calloutLayer = new Control
         {
             Name = "LimbCalloutLayer",
