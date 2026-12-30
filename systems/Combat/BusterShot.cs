@@ -175,11 +175,32 @@ public partial class BusterProjectile : Area3D
 			Finish();
 	}
 
+	public bool IsPooled { get; private set; }
+
+	/// <summary>Re-arms a pooled projectile without allocating a new Node/Mesh/Shape.</summary>
+	public void Reactivate(Vector3 origin, Vector3 direction, ShotConfig config, Node3D shooter, System.Action onDone)
+	{
+		_config = config ?? ShotConfig.BasicBuster;
+		_direction = direction.LengthSquared() > 0.0001f ? direction.Normalized() : Vector3.Forward;
+		_shooter = shooter;
+		_onDone = onDone;
+		_age = 0f;
+		_finished = false;
+		IsPooled = false;
+		GlobalPosition = origin;
+		Visible = true;
+		Monitoring = true;
+		SetPhysicsProcess(true);
+	}
+
 	private void Finish()
 	{
 		if (_finished) return;
 		_finished = true;
+		IsPooled = true;
+		Visible = false;
+		Monitoring = false;
+		SetPhysicsProcess(false);
 		_onDone?.Invoke();
-		QueueFree();
 	}
 }

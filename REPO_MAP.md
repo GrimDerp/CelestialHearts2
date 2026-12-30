@@ -45,12 +45,12 @@
 - L39: `public override void _Ready()`
 - L60: `public override void _ExitTree()`
 - L73: `public GmCommandResult ExecuteCommand(IGmCommand command)`
-- L133: `public bool TrySpeak(`
-- L166: `private bool TrySpeakInternal(string tag, string line, double tagCooldownSeconds, bool ignoreCooldown)`
-- L192: `public Dictionary<string, string> GetSnapshot() => new()`
-- L200: `private void OnActionEmitted(ActionEventPayload evt)`
-- L223: `private void OnZoneChanged(ZoneChangedEvent evt)`
-- L244: `private void SyncMoodToBlackboard()`
+- L157: `public bool TrySpeak(`
+- L190: `private bool TrySpeakInternal(string tag, string line, double tagCooldownSeconds, bool ignoreCooldown)`
+- L216: `public Dictionary<string, string> GetSnapshot() => new()`
+- L224: `private void OnActionEmitted(ActionEventPayload evt)`
+- L279: `private void OnZoneChanged(ZoneChangedEvent evt)`
+- L300: `private void SyncMoodToBlackboard()`
 
 ## .\autoloads\SaveManager.cs
 - L7: `public partial class SaveManager : Node`
@@ -226,6 +226,37 @@
 - L7: `public override void _Ready()`
 - L14: `private void OnBackPressed()`
 
+## .\scripts\CubeController.cs
+- L17: `public partial class CubeController : CharacterBody3D`
+- L19: `[Signal]`
+- L22: `[Signal]`
+- L26: `[Export] public float MoveSpeedMetersPerSec { get; set; } = 6.5f;`
+- L27: `[Export] public float Acceleration { get; set; } = 24.0f;`
+- L28: `[Export] public float Deceleration { get; set; } = 28.0f;`
+- L29: `[Export] public float Gravity { get; set; } = 20.0f;`
+- L30: `[Export] public float JumpVelocity { get; set; } = 7.5f;`
+- L31: `[Export] public float HexRadiusMeters { get; set; } = HexCoord.DefaultRadiusMeters;`
+- L34: `[Export] public string MoveLeftAction { get; set; } = "move_left";`
+- L35: `[Export] public string MoveRightAction { get; set; } = "move_right";`
+- L36: `[Export] public string MoveForwardAction { get; set; } = "move_forward";`
+- L37: `[Export] public string MoveBackAction { get; set; } = "move_back";`
+- L38: `[Export] public string JumpAction { get; set; } = "ui_accept";`
+- L41: `[Export] public NodePath CubeVisualPath { get; set; } = new();`
+- L42: `[Export] public float PulseAmplitude { get; set; } = 0.08f;`
+- L43: `[Export] public float PulseFrequencyHz { get; set; } = 3.2f;`
+- L44: `[Export] public float SpinSpeedRadians { get; set; } = 2.6f;`
+- L45: `[Export] public bool AlignToSurfaceNormal { get; set; } = true;`
+- L46: `[Export] public NodePath HexFieldPath { get; set; } = new();`
+- L47: `[Export] public float AvatarHalfHeight { get; set; } = 0.8f;`
+- L49: `public HexCoord CurrentHex { get; private set; }`
+- L50: `public bool IsMoving { get; private set; }`
+- L55: `public Action<string, Vector3, HexCoord>? StarLightActionSink { get; set; }`
+- L62: `public override void _Ready()`
+- L91: `public override void _PhysicsProcess(double delta)`
+- L147: `private void TrackHexCrossing()`
+- L163: `private void UpdateCubeVisual(float dt, Vector3 horizVel)`
+- L211: `private Vector2 ReadMoveInput()`
+
 ## .\scripts\Game.cs
 - L15: `public partial class Game : Node3D`
 - L32: `public enum StarfallState { Orbit, Intro, Handoff, Gameplay }`
@@ -236,49 +267,59 @@
 - L56: `public static readonly Vector3 AvatarSpawnOffset = new(3f, 24.0f, 2f); // +2.5f clearance like intro camera`
 - L59: `public float GetTerrainHeightAt(float x, float z)`
 - L73: `public void SetupCameraAnchors()`
-- L95: `public const float OrbitDuration = 9.0f; // Slow, high vulture circle`
-- L113: `public static readonly string[] GmStatusMessages = {`
-- L119: `public static readonly string[] GmInteractFallbacks = {`
-- L136: `public static void BootWorld()`
-- L150: `public override void _Ready()`
-- L278: `public void Ready_StarfallSetup()`
-- L366: `public void PlaceMarker(string name, string kind, Vector3 position)`
-- L374: `public void OnShipLanded()`
-- L416: `public void StartHandoffTween()`
-- L434: `public void FinishHandoff()`
-- L469: `public void DeliverGmStatusMessage()`
-- L480: `public float SmoothStep(float t)`
-- L485: `public void OnGmSpoke(string line)`
-- L491: `public override void _ExitTree()`
-- L497: `public void SetStreamTarget(Node3D target)`
-- L505: `public void OnInteractPressed()`
-- L534: `public void OnKeyTabPressed()`
-- L580: `private List<ITargetable> GetTargetsInRange(float range)`
-- L596: `public void OnMarkerEntered(Node3D marker)`
-- L611: `public override void _Process(double delta)`
-- L635: `public void UpdateStarfallSequence(float delta)`
-- L666: `public void UpdateOrbit(float delta)`
-- L695: `public void UpdateStarfallIntro(float delta)`
-- L747: `public void UpdateStarfallHandoff(float delta)`
-- L752: `public void UpdateGameplayCamera(float delta)`
-- L761: `public void OnResumePressed()`
-- L766: `public void OnSavePressed()`
-- L788: `private void ApplyActiveSave()`
-- L835: `private void OnEscapeWhenPaused()`
-- L843: `public void OnSettingsPressed()`
-- L870: `public void OnMainMenuPressed()`
-- L876: `public void OnQuitPressed()`
-- L881: `public override void _UnhandledInput(InputEvent @event)`
-- L943: `private void TogglePause()`
-- L951: `private void SetPause(bool paused)`
-- L968: `public void LogCameraState()`
-- L987: `public void OnNewGame()`
-- L1009: `private void SpawnInitialChunks()`
-- L1068: `private void SetupMonsters()`
-- L1141: `private void OnBattleEncounterFinished(EncounterResult result)`
-- L1157: `private void StartOrbitSequence()`
-- L1164: `private void SpawnShip()`
-- L1183: `private void LockCameraToShip()`
+- L95: `[Export] public bool QuickStartInDebug { get; set; } = false;`
+- L96: `public const float OrbitDuration = 9.0f; // Slow, high vulture circle`
+- L114: `public static readonly string[] GmStatusMessages = {`
+- L120: `public static readonly string[] GmInteractFallbacks = {`
+- L137: `public static void BootWorld()`
+- L151: `public override void _Ready()`
+- L325: `public void Ready_StarfallSetup()`
+- L413: `public void PlaceMarker(string name, string kind, Vector3 position)`
+- L421: `public void OnShipLanded()`
+- L463: `public void StartHandoffTween()`
+- L481: `public void FinishHandoff()`
+- L516: `public void DeliverGmStatusMessage()`
+- L527: `public float SmoothStep(float t)`
+- L532: `public void OnGmSpoke(string line)`
+- L538: `public override void _ExitTree()`
+- L545: `public void SetStreamTarget(Node3D target)`
+- L553: `public void OnInteractPressed()`
+- L582: `public void OnKeyTabPressed()`
+- L628: `private List<ITargetable> GetTargetsInRange(float range)`
+- L644: `public void OnMarkerEntered(Node3D marker)`
+- L659: `public override void _Process(double delta)`
+- L696: `public void UpdateStarfallSequence(float delta)`
+- L727: `public void UpdateOrbit(float delta)`
+- L756: `public void UpdateStarfallIntro(float delta)`
+- L808: `public void UpdateStarfallHandoff(float delta)`
+- L813: `public void UpdateGameplayCamera(float delta)`
+- L822: `public void OnResumePressed()`
+- L827: `public void OnSavePressed()`
+- L849: `private void ApplyActiveSave()`
+- L896: `private void OnEscapeWhenPaused()`
+- L904: `public void OnSettingsPressed()`
+- L931: `public void OnMainMenuPressed()`
+- L937: `public void OnQuitPressed()`
+- L942: `public override void _UnhandledInput(InputEvent @event)`
+- L1004: `private void TogglePause()`
+- L1012: `private void SetPause(bool paused)`
+- L1029: `public void LogCameraState()`
+- L1048: `public void OnNewGame()`
+- L1070: `private void SpawnInitialChunks()`
+- L1129: `private void SetupMonsters()`
+- L1202: `private void OnBattleEncounterFinished(EncounterResult result)`
+- L1225: `public void SwapActiveShip(string codename, bool emitEvent = true)`
+- L1262: `public void SwapActiveIdentity(GameEntity next)`
+- L1270: `public void WarpToActiveHook()`
+- L1282: `private void OnGameActionEvent(ActionEventPayload evt)`
+- L1313: `private sealed partial class HookBeaconTarget : StaticBody3D, CelestialHearts2.Systems.Combat.IBusterTarget`
+- L1315: `public void OnBusterHit(CelestialHearts2.Systems.Combat.BusterHitContext hit)`
+- L1324: `private void SetupDioramaAtmosphere()`
+- L1356: `private bool ShouldQuickStart()`
+- L1374: `private void RunQuickStartBypass()`
+- L1393: `private void StartOrbitSequence()`
+- L1400: `private void SpawnShip()`
+- L1420: `private void LockCameraToShip()`
 
 ## .\scripts\IntroCameraRig.cs
 - L3: `public partial class IntroCameraRig : Camera3D`
@@ -428,6 +469,38 @@
 - L235: `private void ApplyAndSave()`
 - L242: `public void CloseOverlay()`
 - L248: `private void OnBackPressed()`
+
+## .\scripts\ShipController.cs
+- L9: `public enum ShipFlightMode`
+- L24: `public partial class ShipController : CharacterBody3D`
+- L26: `[Signal]`
+- L29: `[Signal]`
+- L32: `[Signal]`
+- L36: `[Export] public NodePath LegacyControllerPath { get; set; } = new();`
+- L37: `[Export] public bool MirrorLegacyTransform { get; set; } = true;`
+- L40: `[Export] public float BaseHoverSpeed { get; set; } = 8.0f;`
+- L41: `[Export] public float CruiseSpeed { get; set; } = 16.0f;`
+- L42: `[Export] public float BoostMultiplier { get; set; } = 1.75f;`
+- L43: `[Export] public float Acceleration { get; set; } = 18.0f;`
+- L44: `[Export] public float Gravity { get; set; } = 18.0f;`
+- L47: `[Export] public NodePath VisualRootPath { get; set; } = new();`
+- L48: `[Export] public string MoveLeftAction { get; set; } = "move_left";`
+- L49: `[Export] public string MoveRightAction { get; set; } = "move_right";`
+- L50: `[Export] public string MoveForwardAction { get; set; } = "move_forward";`
+- L51: `[Export] public string MoveBackAction { get; set; } = "move_back";`
+- L52: `[Export] public string BoostAction { get; set; } = "sprint";`
+- L62: `public Action<string, Vector3>? StarLightEmitter { get; set; }`
+- L64: `public override void _Ready()`
+- L77: `public override void _PhysicsProcess(double delta)`
+- L129: `public void SetFlightMode(ShipFlightMode nextMode)`
+- L143: `protected void EmitStarLightEvent(string actionName, Vector3 worldPos)`
+- L149: `private Vector2 ReadMoveInput()`
+- L156: `private static float ReadAxis(string negativeAction, string positiveAction)`
+- L164: `private void UpdateFlightMode(Vector2 input, bool boosting)`
+- L185: `private float ComputeTargetSpeed(bool boosting)`
+- L197: `protected virtual void OnAfterLegacySync(float delta) { }`
+- L198: `protected virtual void OnPostPhysicsStep(float delta, Vector3 desiredDirection, bool boosting) { }`
+- L199: `protected virtual void OnFlightModeChanged(ShipFlightMode previous, ShipFlightMode next)`
 
 ## .\scripts\ShipLandingController.cs
 - L3: `public partial class ShipLandingController : Node3D`
@@ -854,7 +927,7 @@
 - L126: `public interface IGmCommandSink`
 - L134: `public static class GmCommandAllowlist`
 - L140: `public static bool IsAllowed(IGmCommand? command, out string reason)`
-- L177: `public static string TruncateBark(string line) =>`
+- L178: `public static string TruncateBark(string line) =>`
 
 ## .\systems\CreativeSeed\FrioFusionGlyphView.cs
 - L11: `public partial class FrioFusionGlyphView : Control`
@@ -970,6 +1043,71 @@
 - L200: `private static byte[]? Base32Decode(string input, int expectedByteLength)`
 - L222: `private static Dictionary<uint, string> BuildReverseCampaignMap()`
 
+## .\systems\MarchingHex\CubeGridSpec.cs
+- L10: `public sealed class CubeGridSpec`
+- L16: `public float VoxelScaleMeters { get; }`
+- L19: `public CubeGridSpec(float voxelScaleMeters = 1.0f)`
+- L24: `public static bool InBounds(int x, int y, int z) =>`
+- L29: `public byte Get(int x, int y, int z) =>`
+- L32: `public void Set(int x, int y, int z, byte materialIndex)`
+- L38: `public void FillBox(int x0, int y0, int z0, int x1, int y1, int z1, byte materialIndex)`
+- L56: `public void RotateLayerY90(int y, bool clockwise = true)`
+
+## .\systems\MarchingHex\HexCoord.cs
+- L14: `public readonly struct HexCoord : IEquatable<HexCoord>`
+- L19: `public static readonly HexCoord[] NeighborOffsets =`
+- L29: `public int Q { get; }`
+- L30: `public int R { get; }`
+- L33: `public HexCoord(int q, int r)`
+- L49: `public HexCoord GetNeighbor(int directionIndex)`
+- L55: `public int DistanceTo(HexCoord other)`
+- L66: `public Vector3 ToWorld(float radiusMeters = DefaultRadiusMeters, float y = 0f)`
+- L76: `public static HexCoord FromWorld(Vector3 worldPosition, float radiusMeters = DefaultRadiusMeters)`
+- L84: `private static HexCoord RoundAxial(float fq, float fr)`
+- L111: `public IEnumerable<HexCoord> Ring(int radius)`
+- L135: `public ulong HashWithSeed(ulong seed)`
+- L141: `public static ulong SplitMix64(ulong state)`
+
+## .\systems\MarchingHex\MarchingHexField.cs
+- L17: `public partial class MarchingHexField : Node3D`
+- L20: `[Export] public NodePath TargetPath { get; set; } = new();`
+- L21: `[Export] public int ActiveRadiusHex { get; set; } = 4;`
+- L22: `[Export] public int RecycleRadiusHex { get; set; } = 6;`
+- L23: `[Export] public int MaxCellsBuiltPerFrame { get; set; } = 4;`
+- L24: `[Export] public float HexRadiusMeters { get; set; } = HexCoord.DefaultRadiusMeters;`
+- L27: `[Export] public ulong WorldSeed { get; set; } = 133742UL;`
+- L28: `[Export] public float VerticalOffsetMeters { get; set; } = -100.0f; // Offset below existing non-hex terrain`
+- L29: `[Export] public float ElevationScaleMeters { get; set; } = 0.65f;`
+- L30: `[Export] public float SkirtDepthMeters { get; set; } = 1.6f;`
+- L31: `[Export] public float WaveAmplitudeMeters { get; set; } = 0.22f;`
+- L32: `[Export] public float WaveSpeed { get; set; } = 1.4f;`
+- L33: `[Export] public bool AnimateMarchingWave { get; set; } = true;`
+- L34: `[Export] public bool CreateCollisionShapes { get; set; } = true;`
+- L37: `[Export] public Material? SurfaceMaterialOverride { get; set; }`
+- L38: `[Export] public string SurfaceShaderPath { get; set; } = "res://shaders/rydia_surface.gdshader";`
+- L40: `private sealed class HexCellSlot`
+- L42: `public required MeshInstance3D MeshNode { get; init; }`
+- L43: `public StaticBody3D? ColliderBody { get; init; }`
+- L44: `public CollisionShape3D? ColliderShape { get; init; }`
+- L45: `public HexCoord? AssignedHex { get; set; }`
+- L61: `public override void _Ready()`
+- L73: `public override void _Process(double delta)`
+- L86: `private void RefreshStreamWindow(bool forceCenterUpdate)`
+- L134: `private void ProcessBuildBudget()`
+- L161: `public void ClampTuning()`
+- L171: `public void RebuildVisibleHexes()`
+- L182: `private void UpdateMarchingWaveOffsets()`
+- L209: `private HexCellSlot AcquireSlot()`
+- L247: `private void RecycleSlot(HexCoord coord)`
+- L263: `private void PopulateHexSlot(HexCellSlot slot, HexCoord coord)`
+- L282: `private ArrayMesh BuildMarchingTriangleHexMesh(HexCoord coord)`
+- L366: `private static void AddSkirtVertex(SurfaceTool st, Vector3 pos, Vector3 normal, Color color, Vector2 uv)`
+- L375: `public float SampleHexHeight(HexCoord coord)`
+- L383: `public float SampleHexHeightAtWorld(Vector3 worldPos) =>`
+- L386: `private float SampleDeterministicElevation(HexCoord coord)`
+- L393: `private float SampleVertexJitter(HexCoord coord, int cornerIndex)`
+- L400: `private Material ResolveSurfaceMaterial()`
+
 ## .\systems\Saves\SaveSlotItem.cs
 - L6: `public partial class SaveSlotItem : PanelContainer`
 - L8: `[Signal] public delegate void LoadRequestedEventHandler(string slotId);`
@@ -1070,6 +1208,14 @@
 - L32: `public static CreativeSeedDescriptor ToDescriptor(this FrioFusionSeed seed, EntityKind kind = EntityKind.Player) =>`
 - L51: `public static ShipConfig BuildFromDescriptor(CreativeSeedDescriptor desc, int? worldSeedOverride = null)`
 - L81: `public static ShipConfig InstallPart(ShipConfig ship, ShipPartSlot slot, CharItem partItem, string meshStyle = "upgraded")`
+
+## .\systems\Ships\ShipYardCubeBuilder.cs
+- L14: `public readonly record struct CubeHullSeed(`
+- L25: `public static class ShipYardCubeBuilder`
+- L32: `public static CubeGridSpec BuildCubeGridSpec(CubeHullSeed seed, float voxelScaleMeters = 1.0f)`
+- L63: `public static MeshInstance3D BuildStarterCubeHull(`
+- L133: `private static void EmitQuad(SurfaceTool st, Vector3 origin, Vector3 uVec, Vector3 vVec, Vector3 normal, Color color)`
+- L151: `private static void AddVertex(SurfaceTool st, Vector3 pos, Vector3 normal, Color color, Vector2 uv)`
 
 ## .\systems\SpitefulCartography\AetherCrystalSpawner.cs
 - L6: `public static class AetherCrystalSpawner`
@@ -1532,6 +1678,19 @@
 - L111: `private void OnAnnounced(string line)`
 - L131: `private void OnActionEmitted(ActionEventPayload evt)`
 
+## .\systems\TerminalGui\GmDebugDeck.cs
+- L12: `public partial class GmDebugDeck : CanvasLayer`
+- L21: `private int _gridResIdx = 2; // Default 16`
+- L32: `public override void _Ready()`
+- L159: `public override void _UnhandledInput(InputEvent @event)`
+- L175: `public override void _Process(double delta)`
+- L187: `private void Dispatch(IGmCommand cmd)`
+- L203: `private void RefreshStatus()`
+- L219: `private string NextId(string prefix)`
+- L225: `private void ApplyRydiaShaderParam(string paramName, Variant value)`
+- L236: `private static void ApplyParamRecursive(Node node, string paramName, Variant value, ref int updated)`
+- L248: `private static void AddBtn(VBoxContainer parent, string text, System.Action onPressed)`
+
 ## .\systems\TerminalGui\TerminalUi.cs
 - L9: `public static class TerminalUi`
 - L24: `public static Theme GetTheme()`
@@ -1555,7 +1714,7 @@
 - L14: `public static class TraceryGmResponder`
 - L18: `public static IReadOnlyList<IGmCommand> Respond(`
 - L67: `private static string ResolveLine(`
-- L91: `private static Dictionary<string, StoryNode> BuildTrees()`
+- L93: `private static Dictionary<string, StoryNode> BuildTrees()`
 
 ## .\systems\Tracery\TracerySeedRegistry.cs
 - L9: `public static class TracerySeedRegistry`
@@ -1644,6 +1803,10 @@
 - L51: `public void PoolSlotConservation_200StepWalk_ZeroLeaks()`
 - L95: `public void DouglasPeucker_ReducesVertexCountOver50Percent()`
 - L111: `private static int Classify(int seed, string zoneId, int x, int z)`
+
+## .\tests\CubeGridSpecTests.cs
+- L6: `public sealed class CubeGridSpecTests`
+- L9: `public void FillBox_And_RotateLayerY90_WorkWithinBounds_WithoutExceptions()`
 
 ## .\tests\DirtyAndCheckerboardTests.cs
 - L9: `public sealed class DirtyAndCheckerboardTests`

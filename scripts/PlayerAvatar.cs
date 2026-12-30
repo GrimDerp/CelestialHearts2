@@ -58,9 +58,8 @@ public partial class PlayerAvatar : CharacterBody3D
 		_cameraRig.IsGameplayActive = true;
 		AddChild(_cameraRig);
 
-		// Initialize camera rig with dead-center framing (no horizontal offset) and shoulder-height pivot.
-		_cameraRig.CameraOffsetX = 0.0f;
-		_cameraRig.Position = new Vector3(0f, 1.5f, 4.0f); // Upper-chest/shoulder height, pulled back
+		// Initialize camera rig with shoulder-height pivot (CameraOffsetX comes from SettingsManager).
+		_cameraRig.Position = new Vector3(_cameraRig.CameraOffsetX, 1.5f, 4.0f); // Upper-chest/shoulder height, pulled back
 		_cameraRig.Pitch = -12f * (Mathf.Pi / 180f); // Initial downward angle (~-12°)
 
 		// Attach reusable buster emitter (basic MegaMan-style shot; swap ShotConfig for mining/upgrades).

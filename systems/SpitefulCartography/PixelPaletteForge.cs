@@ -185,9 +185,16 @@ public static class PixelPaletteForge
             "volcanic" => ApplyVolcanicTheme(c, profile),
             "frost"    => ApplyFrostTheme(c, profile),
             "arid"     => ApplyAridTheme(c, profile),
-            "aether"   => ApplyAetherTheme(c, profile),
-            "ruin"     => ApplyRuinTheme(c, profile),
-            _          => c
+            "aether"    => ApplyAetherTheme(c, profile),
+            "ruin"      => ApplyRuinTheme(c, profile),
+            "defender"  => ApplyDefenderTheme(c, profile),
+            "lunar"     => ApplyLunarTheme(c),
+            "solar"     => ApplySolarTheme(c),
+            "fungal"    => ApplyFungalTheme(c),
+            "corrupted" => ApplyCorruptedTheme(c),
+            "oceanic"   => ApplyOceanicTheme(c),
+            "copper"    => ApplyCopperTheme(c),
+            _           => c
         };
     }
 
@@ -286,6 +293,75 @@ public static class PixelPaletteForge
         return c;
     }
 
+    private static Color[] ApplyDefenderTheme(Color[] c, StyleProfile profile)
+    {
+        // Disciplined 4-color palette: Obsidian, dark glass, and restrained cyan/slate accents.
+        var obsidian = new Color("#0B0E17");
+        var glass = new Color("#22364C");
+        var glassLight = new Color("#2F4966");
+        var accent = new Color("#3B7A8C");
+
+        c[0] = obsidian; c[1] = obsidian; c[2] = glass; c[3] = glassLight;
+        c[4] = obsidian; c[5] = glass; c[6] = glass; c[7] = glassLight;
+        c[8] = accent; c[9] = glassLight; c[10] = accent; c[11] = glass;
+        c[12] = obsidian; c[13] = obsidian; c[14] = glass; c[15] = accent.Darkened(0.35f);
+        return c;
+    }
+
+    private static Color[] ApplyLunarTheme(Color[] c)
+    {
+        c[0] = new Color("#5A6275"); c[1] = new Color("#6E778C"); c[2] = new Color("#848FA6"); c[3] = new Color("#A2ACC2");
+        c[4] = new Color("#2A3040"); c[5] = new Color("#384054"); c[6] = new Color("#475069"); c[7] = new Color("#586380");
+        c[8] = new Color("#9EC5E6"); c[9] = new Color("#C8D8E8"); c[10] = new Color("#6B88A8"); c[11] = new Color("#E2ECFA");
+        c[12] = new Color("#141824"); c[13] = new Color("#1C2233"); c[14] = new Color("#252C40"); c[15] = new Color("#303850");
+        return c;
+    }
+
+    private static Color[] ApplySolarTheme(Color[] c)
+    {
+        c[0] = new Color("#8A6238"); c[1] = new Color("#A67844"); c[2] = new Color("#C29256"); c[3] = new Color("#D9B273");
+        c[4] = new Color("#4D2E1E"); c[5] = new Color("#663D26"); c[6] = new Color("#824E30"); c[7] = new Color("#9E643C");
+        c[8] = new Color("#E6A832"); c[9] = new Color("#D9712B"); c[10] = new Color("#F2CB6B"); c[11] = new Color("#B85028");
+        c[12] = new Color("#26150E"); c[13] = new Color("#331C12"); c[14] = new Color("#452618"); c[15] = new Color("#593320");
+        return c;
+    }
+
+    private static Color[] ApplyFungalTheme(Color[] c)
+    {
+        c[0] = new Color("#3E3252"); c[1] = new Color("#4F3F69"); c[2] = new Color("#644F80"); c[3] = new Color("#7D669C");
+        c[4] = new Color("#221C30"); c[5] = new Color("#2E2640"); c[6] = new Color("#3D3252"); c[7] = new Color("#4D4066");
+        c[8] = new Color("#3DA89B"); c[9] = new Color("#9E5490"); c[10] = new Color("#64B888"); c[11] = new Color("#C97FB8");
+        c[12] = new Color("#120E1A"); c[13] = new Color("#1A1526"); c[14] = new Color("#241D33"); c[15] = new Color("#302742");
+        return c;
+    }
+
+    private static Color[] ApplyCorruptedTheme(Color[] c)
+    {
+        c[0] = new Color("#241D2E"); c[1] = new Color("#30253D"); c[2] = new Color("#3D2E4D"); c[3] = new Color("#4F3B61");
+        c[4] = new Color("#15111C"); c[5] = new Color("#1E1829"); c[6] = new Color("#292038"); c[7] = new Color("#362B47");
+        c[8] = new Color("#A83268"); c[9] = new Color("#6E38A8"); c[10] = new Color("#C23A4A"); c[11] = new Color("#8A4DC2");
+        c[12] = new Color("#0A080E"); c[13] = new Color("#120D1A"); c[14] = new Color("#1A1324"); c[15] = new Color("#241A33");
+        return c;
+    }
+
+    private static Color[] ApplyOceanicTheme(Color[] c)
+    {
+        c[0] = new Color("#23505E"); c[1] = new Color("#2D6675"); c[2] = new Color("#3A7D8C"); c[3] = new Color("#4C96A6");
+        c[4] = new Color("#132C36"); c[5] = new Color("#1B3C47"); c[6] = new Color("#244E5C"); c[7] = new Color("#2F6270");
+        c[8] = new Color("#5CC2B8"); c[9] = new Color("#4099A8"); c[10] = new Color("#8AD6CC"); c[11] = new Color("#2D738A");
+        c[12] = new Color("#0A181F"); c[13] = new Color("#0F232C"); c[14] = new Color("#16303B"); c[15] = new Color("#1E3E4C");
+        return c;
+    }
+
+    private static Color[] ApplyCopperTheme(Color[] c)
+    {
+        c[0] = new Color("#3E6960"); c[1] = new Color("#4F8075"); c[2] = new Color("#64968B"); c[3] = new Color("#7DAD9F");
+        c[4] = new Color("#523629"); c[5] = new Color("#694534"); c[6] = new Color("#805540"); c[7] = new Color("#99684E");
+        c[8] = new Color("#B87E49"); c[9] = new Color("#D49E5A"); c[10] = new Color("#4D9E8E"); c[11] = new Color("#8C5636");
+        c[12] = new Color("#1F1510"); c[13] = new Color("#2B1D16"); c[14] = new Color("#38261D"); c[15] = new Color("#473125");
+        return c;
+    }
+
     private static string ResolveDominantTheme(
         IReadOnlyCollection<string> aetherTags,
         IReadOnlyCollection<string> traceryDescriptors)
@@ -305,6 +381,20 @@ public static class PixelPaletteForge
                 return "aether";
             if (t.Contains("ruin") || t.Contains("dungeon") || t.Contains("temple") || t.Contains("crypt"))
                 return "ruin";
+            if (t.Contains("defender") || t.Contains("arcade") || t.Contains("phosphor"))
+                return "defender";
+            if (t.Contains("lunar") || t.Contains("moon"))
+                return "lunar";
+            if (t.Contains("solar") || t.Contains("sun"))
+                return "solar";
+            if (t.Contains("fung") || t.Contains("spore") || t.Contains("mycel"))
+                return "fungal";
+            if (t.Contains("corrupt") || t.Contains("blight") || t.Contains("miasma"))
+                return "corrupted";
+            if (t.Contains("ocean") || t.Contains("abyss") || t.Contains("reef") || t.Contains("sea"))
+                return "oceanic";
+            if (t.Contains("copper") || t.Contains("bronze") || t.Contains("verdigris") || t.Contains("brass"))
+                return "copper";
         }
         return "lush";
     }
@@ -380,13 +470,25 @@ public static class PixelPaletteForge
         c64[6 * 8 + 7] = hullAccent.Lightened(0.40f);       // specular rim
 
         // Row 7: 8-frame palette-cycling ramp (seamless sinusoidal energy loop anchored to zone accent).
-        Color cycleA = base16[2 * 4 + 2];
-        Color cycleB = hullAccent;
-        for (int col = 0; col < 8; col++)
+        if (themeTag == "defender")
         {
-            float phase = (col / 8f) * Mathf.Tau;
-            float wave = 0.5f + 0.5f * Mathf.Sin(phase);
-            c64[7 * 8 + col] = cycleA.Lerp(cycleB, wave).Lightened(0.15f * Mathf.Cos(phase));
+            var obsidian = new Color("#0B0E17");
+            var glass = new Color("#22364C");
+            var accent = new Color("#3B7A8C");
+            Color[] ramp = { obsidian, glass, accent, glass, obsidian, glass, accent, glass };
+            for (int col = 0; col < 8; col++)
+                c64[7 * 8 + col] = ramp[col];
+        }
+        else
+        {
+            Color cycleA = base16[2 * 4 + 2];
+            Color cycleB = hullAccent;
+            for (int col = 0; col < 8; col++)
+            {
+                float phase = (col / 8f) * Mathf.Tau;
+                float wave = 0.5f + 0.5f * Mathf.Sin(phase);
+                c64[7 * 8 + col] = cycleA.Lerp(cycleB, wave).Lightened(0.15f * Mathf.Cos(phase));
+            }
         }
 
         return c64;

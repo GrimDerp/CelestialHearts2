@@ -12,7 +12,7 @@ public static class ContourExtrusionForge
 {
 	public const int MaxChebyshevDistance = 1;
 	public const int MinDebrisCap = 0;
-	public const int MaxDebrisCap = 24;
+	public const int MaxDebrisCap = 48;
 
 	/// <summary>
 	/// Returns true when a chunk cell is inside the local 3x3 ring eligible for extruded silhouettes / debris.

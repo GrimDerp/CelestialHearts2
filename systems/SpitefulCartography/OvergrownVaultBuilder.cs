@@ -27,7 +27,7 @@ public static class OvergrownVaultBuilder
 	/// Independent gate on remaining cells NOT already assigned to full Wang-tile Ruin Blueprint mode.
 	/// At default ratio 0.50 uses (hash &amp; 1UL) == 0 for bit-exact parity.
 	/// </summary>
-	public static bool ShouldUseOvergrownVault(int worldSeed, string? zoneId, int cellX, int cellZ, float ratio = 0.50f)
+	public static bool ShouldUseOvergrownVault(int worldSeed, string? zoneId, int cellX, int cellZ, float ratio = 0.85f)
 	{
 		ulong baseSeed = CombineSeed64((ulong)(uint)worldSeed, $"{zoneId ?? ""}:vault_cell:{cellX}:{cellZ}");
 		ulong h = SplitMix64(baseSeed ^ VaultGateSalt);

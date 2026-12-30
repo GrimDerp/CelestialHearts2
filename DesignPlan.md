@@ -350,4 +350,49 @@ All changes compile cleanly with `dotnet build` (`0 Error(s)`):
 
 ---
 
-*Last updated: 2026-12-26 — Controls, interfaces, StarShipAI evolution, stability/terrain fixes, and SplitMix64 documented (§18).*
+## 19. Saves, ShipAI, Full SpitefulCartography, GmBrain, Procedural Audio & Phases 1–3 (2026-12-30)
+
+All changes compile cleanly with `dotnet build` (`0 Error(s)`), **41/41** headless unit tests pass (`tests/CelestialHearts2.Tests.csproj`), and Godot 4.7.2 headless smoke exits `0` with zero shader compilation errors.
+
+### Saves, Load Game UI, ShipAI & BootKeys
+- **Slot-based atomic saves (`autoloads/SaveManager.cs`):** run saves moved to `user://saves/<slot_id>.json` (`.tmp` → `.bak` rotation + recovery fallback); account-level `unlocked_boot_keys` split into `user://profile.json` so `NewGame()` never erases entitlements.
+- **Load Game Panel (`scripts/LoadGamePanel.cs`, `scenes/ui/LoadGamePanel.tscn`, `systems/Saves/`):** wired to `MainMenu.cs` and added `LoadGameButton` to `scenes/MainMenu.tscn`.
+- **ShipAI & BootKey scaffolding:** `data/ships/{core_v1,packs}`, `systems/Entitlements/BootKeyValidator.cs`, `systems/Ships/ShipAiDefinition.cs`, `ShipAiFactory.cs`, `tools/mint_boot_key.py`, and isolated `tests/` (`tests/.gdignore` + `<Compile Remove="tests\**" />`).
+
+### SpitefulCartography Full Integration
+- **8×8 Material-Aware Palette Table (`PaletteMaterialTable.cs`, `PixelPaletteForge.cs`, `PixelTileRecipeForge.cs`):**
+  - Preserved 4×4 terrain contract (`0..15`), added `BuildForTheme8x8` (64 entries covering terrain variants, architecture rows 4–5, StarShipAI hull bands row 6, and cycling ramp row 7) plus `BuildMaterialLutTexture8x8`. Fixed `GetSafe(...)` clamp to `table.Count - 1`.
+- **Proximity Collision, Dirty Rects & Dual-Speed 48³ Meshing:**
+  - `SpitefulCartographer.cs`: `PhysicsHullRadius` (lazy promotion/demotion + emergency zero-fall-through), dirty-rect skipping, `GroundMicroScatter.UpdateDirtyRect`, and `BusterShot` → `TerrainDeltaRegistry.TryApplyDelta(...)` with pooled `FifoDebrisPoolTracker<RigidBody3D>` debris bursts (zero player damage; `AddChild` before `GlobalPosition` fix).
+  - `DualSpeedPocketMesher.cs` (Tier A culled + Tier B 3-axis greedy) and `CheckerboardPocketScheduler.cs` (8-phase single-buffer).
+- **50 / 25 / 25 World-Gen Split & Additive Floating Layer:**
+  - `HerringboneWangBlueprint.cs` (50%, ratio-adjustable via `CartographySettings.RuinBlueprintRatio`) + activated `SkylineClusterSpawner.cs`.
+  - `OvergrownVaultBuilder.cs` / `OvergrownVaultPool.cs` (25% of remaining, ratio-adjustable via `VaultOvergrowthRatio`), pre-baked domed arches with carved `-Z` doorway + threshold crystals.
+  - `SpherifiedCubeMath.cs` / `SpherifiedCubeMeshForge.cs`: 6-face analytic spherified-cube monoliths & asteroids pre-baked once per zone, dedicated 16-slot `_floatingPool`.
+- **Guardrails, Settings & Debug (`TerrainGuardrails.cs`, `ContourExtrusionForge.cs`, `CartographySettings.cs`, `CartographyDebugOverlay.cs`):**
+  - Protected anchors, tool-tier gating, `TimedSiteEncounter` (`Prep` → `ActiveTimer` → `Resolved`), Ramer–Douglas–Peucker contour simplifier, persistent `user://cartography_settings.cfg` wired into `SettingsMenu.cs`, and `F3` debug overlay mounted in `Game.cs`.
+
+### Standardized Action Bus, GmBrain & Bounded GM Commands
+- **`autoloads/StarLight.cs`:** added `TopicActionEmitted` (`"action.emitted"`), `ActionEventPayload(ActionId, Source, Context)`, `event ActionEmitted`, and `EmitAction(...)`. Proof-of-life emitters wired in `CombatNarrativeBridge.cs` and `TerrainDeltaRegistry.cs` / `TerrainGuardrails.cs`.
+- **`autoloads/GmBrain.cs` & `autoloads/WorldBlackboard.cs`:** registered non-spatial `GmBrain` autoload (`project.godot`), added `WorldBlackboard.Announce(...)` + `GetCounter`/`IncrementCounter`, mood/patience tracking, per-tag cooldowns (`8s`) + global quiet window (`2.5s`), and kept `YouEntity` (Friday) purely diegetic.
+- **`systems/Core/Commands/GmToolCommands.cs`, `systems/Tracery/TraceryGmResponder.cs`, `systems/Bridge/IResonanceBridge.cs`:** bounded runtime allowlist (`AnnounceBarkCommand`, `GrantTagCommand`, `ShiftMoodCommand`, `TriggerMoodCueCommand`, `SeedExplorationHookCommand`), offline Tracery command responder, and `DispatchGmCommand` seam on `IResonanceBridge`.
+- **`systems/TerminalGui/GmAnnouncementOverlay.cs` & `autoloads/AudioManager.cs` & `MmoPlayerCameraRig.cs`:** mood-reactive toast styling (`ElectricCyan` / `FlareOrange` / coral), `AudioManager` chime/SFX hooks (`MoodJuiceMuted`), and subtle trauma-based spike shake.
+
+### Procedural Audio Pipeline (`CelestialHearts2.Systems.Audio`)
+- Mounted `CelestialMusicConductor`, `CelestialFoleyEngine`, `StarLightAudioBridge`, and `F8` `ProceduralAudioDebugDock` in `Game.cs` (zero new autoloads, null-safe `/root/StarLight` publishing everywhere).
+- Wired `PlayerLandedEvent` (velocity-scaled), `PlayerGroundMotionEvent` (footsteps/slides), `ElementalReactionEvent`, `CombatTensionEvent` (`IsBoss`), `TerrainCarveEvent`, `ZoneNarrativeEvent`, `"player.jumped"`, `"buster.fired"`, `"gm.spoke"`, `"combat.hit"`, and `"combat.zone_broken"`.
+- Fixed `StarLightAudioBridge` missing `using`s / signal signature / `zone.Description` and `CelestialFoleyEngine` `PhysicalMaterialType` mapping & `SynthesizeVoice`.
+
+### Shader Fixes & Visual Polish
+- **`shaders/retro_thruster.gdshader`:** removed stray `glsl` line 1 token.
+- **`shaders/rydia_surface.gdshader`:** added `: source_color` on `palette_tex`, removed dead `flipbook_fps * 0.0`, added **8% voxel inner bevel** (`cell_bevel_width = 0.08`, `cell_bevel_dark = 0.84`), **hard quantized specular glint** (`specular_threshold = 0.88`, `specular_strength = 0.55`), and shadow-proof **Row-7 rune emission** (`row7_emissive_boost = 1.45`).
+- **`scripts/Game.cs`:** added diorama contrast pass (`WorldEnvironment` `#081120` Midnight Indigo fog + lowered ambient + orbiting `DioramaOrbitLight` shifting `#F5B971` ↔ `#4FD1E8`).
+
+### Phases 1–3 Dev Shortcuts, Quest Loop & Easter Eggs
+- **Quick-start (`scripts/Game.cs`):** `--quick` CLI arg / `QuickStartInDebug` bypasses Starfall intro directly into `StarfallState.Gameplay`.
+- **`F9` GM Debug Deck (`systems/TerminalGui/GmDebugDeck.cs`):** live command buttons, mood/patience readout, live Rydia shader dials (`use_object_space`, `layout_mode`, `grid_res`), **Swap Ship**, **Swap Identity**, and **Warp to Hook**.
+- **Unified swaps & quest loop:** `SwapActiveShip`, `SwapActiveIdentity`, `WarpToActiveHook`, two-key `WorldBlackboard` quest tracking (`quest:hook_anomaly:state` / `progress`), shootable `HookBeaconTarget : IBusterTarget`, ship-swap Tracery roast, and `indecisive_admiral` gag.
+
+---
+
+*Last updated: 2026-12-30 — Saves, ShipAI, SpitefulCartography integration, GmBrain/commands, procedural audio, Rydia shader polish, and Phases 1–3 documented (§19).*

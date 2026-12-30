@@ -29,6 +29,7 @@ public partial class CharacterSheetManager : Node
     private readonly EquippedModuleSource _moduleSource = new();
     private readonly ZoneWeaveSource _zoneSource = new();
     private readonly DialogueTagSource _dialogueSource = new();
+    private readonly List<IModifierSource> _externalSources = new();
     private List<StatModifier> _synthesisMods;
     private List<string> _activeAbilities;
 
@@ -37,6 +38,47 @@ public partial class CharacterSheetManager : Node
 
     /// <summary>Flux abilities currently lit up by zone + story + synthesis.</summary>
     public IReadOnlyList<string> ActiveAbilities => _activeAbilities ?? new List<string>();
+
+    // Minimal XP / Level / Perk Points loop (mirrored to WorldBlackboard keys player.xp, player.level, player.perk_points).
+    public int Xp { get; private set; }
+    public int Level { get; private set; } = 1;
+    public int PerkPoints { get; private set; } = 1;
+    public int XpForNextLevel => Level * 100;
+
+    public void AwardXp(int amount)
+    {
+        if (amount <= 0) return;
+        Xp += amount;
+
+        while (Xp >= Level * 100)
+        {
+            Xp -= Level * 100;
+            Level++;
+            PerkPoints++;
+
+            WorldBlackboard.Instance?.Announce($"LEVEL UP! Reached LV {Level} (+1 Perk Point, {PerkPoints} available).");
+            StarLight.Instance?.EmitAction(
+                "player_leveled_up",
+                nameof(CharacterSheetManager),
+                new Dictionary<string, string>
+                {
+                    ["level"] = Level.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["perk_points"] = PerkPoints.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                });
+        }
+
+        SyncProgressionToBlackboard();
+        Changed?.Invoke();
+    }
+
+    private void SyncProgressionToBlackboard()
+    {
+        var bb = WorldBlackboard.Instance;
+        if (bb == null) return;
+        bb.SetFlag("player.xp", Xp.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        bb.SetFlag("player.level", Level.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        bb.SetFlag("player.perk_points", PerkPoints.ToString(System.Globalization.CultureInfo.InvariantCulture));
+    }
 
     public override void _Ready()
     {
@@ -123,6 +165,7 @@ public partial class CharacterSheetManager : Node
         GrantPrologueRelics();
 
         SyncZone();
+        SyncProgressionToBlackboard();
         Rebuild();
     }
 
@@ -217,6 +260,21 @@ public partial class CharacterSheetManager : Node
         }
     }
 
+    /// <summary>Registers an external modifier source (e.g., ProgressionPerkSource) into the live stat pipeline.</summary>
+    public void RegisterModifierSource(IModifierSource source)
+    {
+        if (source == null || _externalSources.Contains(source))
+            return;
+        _externalSources.Add(source);
+        Rebuild();
+    }
+
+    public void UnregisterModifierSource(IModifierSource source)
+    {
+        if (source != null && _externalSources.Remove(source))
+            Rebuild();
+    }
+
     public float GetStat(string name) => Sheet.Stats.TryGetValue(name, out var v) ? v : 0f;
 
     private void Rebuild()
@@ -233,6 +291,8 @@ public partial class CharacterSheetManager : Node
         context.AddRange(_zoneSource.GrantedTags);
         context.AddRange(_dialogueSource.GrantedTags);
         context.AddRange(_moduleSource.GrantedTags);
+        foreach (var ext in _externalSources)
+            context.AddRange(ext.GrantedTags);
 
         // Synthesis rules are their own source: tag combos become power.
         _synthesisMods = WeaveSynthesis.ResolveModifiers(context).ToList();
@@ -240,12 +300,20 @@ public partial class CharacterSheetManager : Node
         foreach (var ability in _zoneSource.GetGrantedAbilityIds(context))
             if (!abilities.Contains(ability))
                 abilities.Add(ability);
+        foreach (var ext in _externalSources)
+            foreach (var ability in ext.GetGrantedAbilityIds(context))
+                if (!abilities.Contains(ability))
+                    abilities.Add(ability);
         _activeAbilities = abilities;
 
         // The computed stats replace the display dict; the panel reads what's real.
         var allMods = new List<StatModifier>(_synthesisMods);
         foreach (var mod in _moduleSource.GetModifiers(context))
             allMods.Add(mod);
+        foreach (var ext in _externalSources)
+            foreach (var mod in ext.GetModifiers(context))
+                if (context.HasTag(mod.RequiredTag))
+                    allMods.Add(mod);
         Sheet.Stats = SheetMath.Evaluate(_baseStats, allMods);
 
         Changed?.Invoke();

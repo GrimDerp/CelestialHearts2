@@ -250,6 +250,42 @@ public partial class Game : Node3D
 		cubeAvatar.AddChild(new CollisionShape3D { Shape = new BoxShape3D { Size = new Vector3(1.6f, 1.6f, 1.6f) } });
 		AddChild(cubeAvatar);
 		cubeAvatar.Position = ShipDropEnd + new Vector3(6f, 1.2f, 0f);
+		cubeAvatar.SetPhysicsProcess(false);
+		cubeAvatar.SetProcessUnhandledInput(false);
+		cubeAvatar.Visible = false;
+		_cubeAvatar = cubeAvatar;
+
+		_shipController = new CelestialHearts2.Scripts.ShipController
+		{
+			Name = "ShipCapsuleController"
+		};
+		_shipController.AddChild(new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.55f, Height = 1.9f } });
+		AddChild(_shipController);
+		_shipController.Position = ShipDropEnd + new Vector3(-4f, 1.2f, 0f);
+		_shipController.SetPhysicsProcess(false);
+		_shipController.SetProcessUnhandledInput(false);
+		_shipController.Visible = false;
+
+		// ShipBay dock ZoneMarker near landed ship (guarded by post-load cooldown so returning doesn't re-enter).
+		double markerReadyAtSec = (Time.GetTicksMsec() / 1000.0) + 2.5;
+		var shipBayMarker = new ZoneMarker
+		{
+			Name = "ShipBayMarker",
+			MarkerKind = "ship_bay",
+			Position = ShipDropEnd + new Vector3(5.5f, 0.5f, 3.5f)
+		};
+		shipBayMarker.Entered += _ =>
+		{
+			if ((Time.GetTicksMsec() / 1000.0) < markerReadyAtSec)
+				return;
+			if (SceneManager.Instance != null)
+			{
+				SceneManager.Instance.PendingStarfallIntro = false;
+				SceneManager.Instance.GoTo(SceneManager.ShipBayPath);
+			}
+		};
+		AddChild(shipBayMarker);
+		_shipBayMarker = shipBayMarker;
 
 		var marchingHex = new CelestialHearts2.Systems.MarchingHex.MarchingHexField
 		{
@@ -302,9 +338,30 @@ public partial class Game : Node3D
 		}
 		else
 		{
-			// Skip Starfall intro when returning from menus, settings, or Continue/Load.
+			// Skip Starfall intro when returning from menus, settings, ShipBay, or Continue/Load.
 			ApplyActiveSave();
+			if (_ship != null && IsInstanceValid(_ship))
+			{
+				_shipSpawned = true;
+				_ship.GlobalPosition = ShipDropEnd;
+				_ship.Visible = true;
+				_ship.SetPhysicsProcess(false);
+			}
+			string savedCodename = SaveManager.Instance?.GetSelectedShipCodename() ?? "KEEL-0";
+			SwapActiveShip(savedCodename, emitEvent: false);
 			FinishHandoff();
+
+			// Apply any ShipBay control mode selection saved in WorldBlackboard, or infer from codename.
+			string modeFlag = WorldBlackboard.Instance?.GetFlag("ship.control_mode", "") ?? "";
+			ActiveControlMode savedMode;
+			if (!System.Enum.TryParse(modeFlag, true, out savedMode))
+			{
+				savedMode = savedCodename.Contains("CAP")
+					? ActiveControlMode.ShipCapsule
+					: (savedCodename.Contains("CUBE") ? ActiveControlMode.Cube : ActiveControlMode.Humanoid);
+			}
+			SetActiveController(savedMode);
+			ApplySpawnClearanceGuard();
 		}
 
 		LogCameraState();
@@ -403,8 +460,8 @@ public partial class Game : Node3D
 		// (handled in _UnhandledInput below)
 
 		PlaceMarker("ShipDock", "ship_entry", new Vector3(4f, 4.5f, -6f));
-		PlaceMarker("EastRidgeExit", "zone_exit", new Vector3(28f, 0.5f, 4f));
-		PlaceMarker("NorthCragExit", "zone_exit", new Vector3(-10f, 0.5f, -24f));
+		PlaceMarker("EastRidgeExit", "zone_exit", new Vector3(112f, GetTerrainHeightAt(112f, 16f), 16f));
+		PlaceMarker("NorthCragExit", "zone_exit", new Vector3(-28f, GetTerrainHeightAt(-28f, -118f), -118f));
 
 		// Cinematic runs in UpdateCamera: ~5s watching the drop, ~5s passing it.
 		_ship.Position = ShipDropStart;
@@ -511,6 +568,8 @@ public partial class Game : Node3D
 		_starfallState = StarfallState.Gameplay;
 		if (SceneManager.Instance != null)
 			SceneManager.Instance.PendingStarfallIntro = false;
+		SetActiveController(ControlMode);
+		LogControllerTrace("FinishHandoff");
 	}
 
 	public void DeliverGmStatusMessage()
@@ -552,6 +611,7 @@ public partial class Game : Node3D
 
 	public void OnInteractPressed()
 	{
+		LogControllerTrace("OnInteractPressed");
 		// Check if we have a current target within range and interact with it
 		if (_currentTarget != null && _avatar != null)
 		{
@@ -641,15 +701,80 @@ public partial class Game : Node3D
 		return targets;
 	}
 
+	private float _zoneTransitionCooldown;
+
+	public void WarpToEastExit()
+	{
+		var east = GetNodeOrNull<ZoneMarker>("EastRidgeExit");
+		Vector3 dest = east != null
+			? east.GlobalPosition + new Vector3(0f, 2.0f, 0f)
+			: new Vector3(112f, GetTerrainHeightAt(112f, 16f) + 2.0f, 16f);
+
+		CharacterBody3D active = ControlMode switch
+		{
+			ActiveControlMode.ShipCapsule => _shipController,
+			ActiveControlMode.Cube => _cubeAvatar,
+			_ => _avatar
+		};
+		if (active != null && IsInstanceValid(active))
+		{
+			active.GlobalPosition = dest;
+			active.Velocity = Vector3.Zero;
+		}
+	}
+
 	public void OnMarkerEntered(Node3D marker)
 	{
-		if (marker is not ZoneMarker zm || _statusLabel == null)
+		if (marker is not ZoneMarker zm)
 			return;
 
 		if (zm.MarkerKind == "ship_entry")
-			_statusLabel.Text = "Ship dock reached. Boarding sequence lands in phase 2b.";
-		else
-			_statusLabel.Text = $"Approaching {zm.Name}. Zone transition lands in phase 2b.";
+		{
+			if (_statusLabel != null)
+				_statusLabel.Text = "Ship dock reached. Boarding sequence lands in phase 2b.";
+			return;
+		}
+
+		if (zm.MarkerKind != "zone_exit" || _zoneTransitionCooldown > 0f)
+			return;
+
+		var zoneMgr = ZoneManager.Instance;
+		if (zoneMgr == null)
+			return;
+
+		_zoneTransitionCooldown = 3.0f;
+
+		Vector3 dir = (zm.GlobalPosition - ShipDropEnd).Normalized();
+		var derivedTags = GmBrain.Instance?.DeriveNextZoneTags() ?? new List<string> { "frontier", "quiet" };
+		var nextZone = zoneMgr.GenerateNextZone(zm.Name, dir.X, dir.Y, dir.Z);
+		nextZone.Description = $"{nextZone.Description} [{string.Join(", ", derivedTags)}]";
+		if (nextZone.PrimaryTag != null)
+			nextZone.PrimaryTag.TagId = derivedTags[0];
+
+		zoneMgr.OnActiveZoneChanged(nextZone);
+
+		var tagArray = new Godot.Collections.Array<string>();
+		foreach (var t in derivedTags)
+			tagArray.Add(t);
+		StarLight.Instance?.PublishZoneChanged(nextZone.Id, tagArray, nextZone.Description ?? string.Empty, nextZone.DerivedPaletteSeed);
+
+		CharacterBody3D active = ControlMode switch
+		{
+			ActiveControlMode.ShipCapsule => _shipController,
+			ActiveControlMode.Cube => _cubeAvatar,
+			_ => _avatar
+		};
+		if (active != null && IsInstanceValid(active))
+		{
+			float groundY = GetTerrainHeightAt(active.GlobalPosition.X, active.GlobalPosition.Z);
+			active.GlobalPosition = new Vector3(active.GlobalPosition.X, groundY + 2.0f, active.GlobalPosition.Z);
+			active.Velocity = Vector3.Zero;
+		}
+
+		string tagList = string.Join(", ", derivedTags);
+		WorldBlackboard.Instance?.Announce($"Entering {nextZone.Name} — tags: {tagList} (derived from Cradle history).");
+		if (_statusLabel != null)
+			_statusLabel.Text = $"Zone: {nextZone.Name} [{tagList}]";
 	}
 
 	private const float RydiaCycleFps = 4.0f;
@@ -662,6 +787,8 @@ public partial class Game : Node3D
 		if (!GetTree().Paused)
 		{
 			_playtimeSeconds += dt;
+			if (_zoneTransitionCooldown > 0f)
+				_zoneTransitionCooldown = Mathf.Max(0f, _zoneTransitionCooldown - dt);
 
 			// Wrapped integer accumulator prevents long-session float TIME drift in shaders.
 			float step = 1.0f / RydiaCycleFps;
@@ -853,6 +980,7 @@ public partial class Game : Node3D
 		{
 			if (_avatar != null)
 				_avatar.GlobalPosition = ShipDropEnd + new Vector3(0f, 1.0f, 0f);
+			LogControllerTrace("ApplyActiveSave");
 			return;
 		}
 
@@ -889,6 +1017,7 @@ public partial class Game : Node3D
 			if (data.TryGetValue("avatar_yaw", out Variant ay))
 				_avatar.Rotation = new Vector3(_avatar.Rotation.X, ay.AsSingle(), _avatar.Rotation.Z);
 		}
+		LogControllerTrace("ApplyActiveSave");
 	}
 
 	private SettingsMenu _settingsOverlay;
@@ -948,6 +1077,9 @@ public partial class Game : Node3D
 			switch (key.Keycode)
 			{
 				case Key.Escape:
+					// Let active combat prototype handle Escape to exit battle cleanly.
+					if (_battleSystem != null && _battleSystem.Visible)
+						break;
 					// Escape closes the sheet first (it's modal); only when no sheet is
 					// open does it toggle the pause menu. Previously a bare TogglePause()
 					// fired even with the sheet up, pausing the game behind an open panel.
@@ -957,6 +1089,8 @@ public partial class Game : Node3D
 						TogglePause();
 					break;
 				case Key.Tab:
+					if (_battleSystem != null && _battleSystem.Visible)
+						break;
 					OnKeyTabPressed();
 					break;
 				case Key.I:
@@ -1133,9 +1267,15 @@ public partial class Game : Node3D
 		_battleSystem = new CtbEncounterPrototype
 		{
 			Name = "CtbEncounterPrototype",
-			EmbeddedInOverworld = true
+			EmbeddedInOverworld = true,
+			SetPrimaryTerrainVisible = visible =>
+			{
+				if (_cartographer != null && IsInstanceValid(_cartographer))
+					_cartographer.Visible = visible;
+			}
 		};
 		AddChild(_battleSystem);
+		_battleSystem.OnEncounterStarted += OnBattleEncounterStarted;
 		_battleSystem.OnEncounterFinished += OnBattleEncounterFinished;
 
 		_encounterBridge = new EncounterTriggerBridge
@@ -1162,8 +1302,17 @@ public partial class Game : Node3D
 		AddChild(_monsterPool);
 
 		var zone = ZoneManager.Instance?.CurrentZone;
+		var zoneTags = new List<string>();
+		if (zone?.PrimaryTag?.TagId != null) zoneTags.Add(zone.PrimaryTag.TagId);
+		if (zone?.PrimaryTag?.FluxAbilityName != null) zoneTags.Add(zone.PrimaryTag.FluxAbilityName);
 		var zoneCtx = zone != null
-			? ZoneVisualContext.FromSeed(zone.DerivedPaletteSeed, zone.Id)
+			? new ZoneVisualContext
+			{
+				Seed = zone.DerivedPaletteSeed,
+				ZoneId = zone.Id,
+				AetherTags = zoneTags,
+				TraceryDescriptors = !string.IsNullOrEmpty(zone.Description) ? new[] { zone.Description } : System.Array.Empty<string>()
+			}
 			: ZoneVisualContext.FromSeed(1337, "origin_planet");
 
 		var archetypeList = new List<string>(_monsterFactory.ArchetypeIds);
@@ -1197,22 +1346,138 @@ public partial class Game : Node3D
 		}
 
 		GD.Print($"[Game] Spawned {spawnOffsets.Length} roaming monsters ({_monsterFactory.ArchetypeCount} archetypes loaded).");
+
+		if (GmBrain.Instance != null)
+		{
+			GmBrain.Instance.ActiveRoamingEnemyCountProvider = () =>
+				_monsterPool != null && IsInstanceValid(_monsterPool) ? _monsterPool.ActiveCount : 0;
+			GmBrain.Instance.IsInCombatOrMenuProvider = () =>
+				(_battleSystem != null && _battleSystem.Visible) ||
+				_starfallState != StarfallState.Gameplay ||
+				GetTree().Paused;
+			GmBrain.Instance.EncounterSpawnRequested -= OnGmEncounterSpawnRequested;
+			GmBrain.Instance.EncounterSpawnRequested += OnGmEncounterSpawnRequested;
+		}
+	}
+
+	private void OnGmEncounterSpawnRequested(SkeletonGreen.Core.Commands.SpawnEncounterCommand cmd)
+	{
+		if (_monsterPool == null || !IsInstanceValid(_monsterPool) || _encounterBridge == null || _monsterFactory == null)
+			return;
+
+		int cap = GmBrain.Instance?.MaxActiveRoamingEnemies ?? 8;
+		int remaining = cap - _monsterPool.ActiveCount;
+		if (remaining <= 0)
+			return;
+
+		var zone = ZoneManager.Instance?.CurrentZone;
+		var zoneTags = new List<string>();
+		if (zone?.PrimaryTag?.TagId != null) zoneTags.Add(zone.PrimaryTag.TagId);
+		if (zone?.PrimaryTag?.FluxAbilityName != null) zoneTags.Add(zone.PrimaryTag.FluxAbilityName);
+		var zoneCtx = zone != null
+			? new ZoneVisualContext
+			{
+				Seed = zone.DerivedPaletteSeed,
+				ZoneId = zone.Id,
+				AetherTags = zoneTags,
+				TraceryDescriptors = !string.IsNullOrEmpty(zone.Description) ? new[] { zone.Description } : System.Array.Empty<string>()
+			}
+			: ZoneVisualContext.FromSeed(1337, "origin_planet");
+		string fluxTag = zone?.PrimaryTag?.FluxAbilityName ?? "VoidFlux";
+
+		var archetypes = new List<string>(_monsterFactory.ArchetypeIds);
+		if (archetypes.Count == 0)
+			archetypes.Add("iron_sentinel");
+
+		Vector3 anchor = _avatar != null && IsInstanceValid(_avatar) ? _avatar.GlobalPosition : ShipDropEndBase;
+		if (ControlMode == ActiveControlMode.ShipCapsule && _shipController != null && IsInstanceValid(_shipController))
+			anchor = _shipController.GlobalPosition;
+		else if (ControlMode == ActiveControlMode.Cube && _cubeAvatar != null && IsInstanceValid(_cubeAvatar))
+			anchor = _cubeAvatar.GlobalPosition;
+
+		int toSpawn = Mathf.Min(remaining, 2);
+		var rng = new RandomNumberGenerator();
+		rng.Randomize();
+		for (int i = 0; i < toSpawn; i++)
+		{
+			float angle = rng.RandfRange(0f, Mathf.Tau);
+			float dist = rng.RandfRange(18f, 32f);
+			float wx = anchor.X + Mathf.Cos(angle) * dist;
+			float wz = anchor.Z + Mathf.Sin(angle) * dist;
+			float wy = GetTerrainHeightAt(wx, wz) + 0.2f;
+
+			string archetypeId = archetypes[rng.RandiRange(0, archetypes.Count - 1)];
+			int dangerTier = Mathf.Clamp(cmd.ThreatTier - 1, 0, 2);
+			var npc = _monsterPool.Acquire(
+				_encounterBridge,
+				new Vector3(wx, wy, wz),
+				archetypeId,
+				behavior: OverworldMonsterNpc.AiBehaviorMode.Wander);
+			var sharedMat = _monsterPool.GetOrCreateEvolutionMaterial(archetypeId, zoneCtx);
+			npc.ApplyEvolutionVisuals(zoneCtx, dangerTier, fluxTag: fluxTag, sharedMaterial: sharedMat);
+		}
+	}
+
+	private void OnBattleEncounterStarted()
+	{
+		// Stage battle arena at the active controller body's current world position.
+		Vector3 center = ShipDropEndBase;
+		if (ControlMode == ActiveControlMode.ShipCapsule && _shipController != null && IsInstanceValid(_shipController))
+			center = _shipController.GlobalPosition;
+		else if (ControlMode == ActiveControlMode.Cube && _cubeAvatar != null && IsInstanceValid(_cubeAvatar))
+			center = _cubeAvatar.GlobalPosition;
+		else if (_avatar != null && IsInstanceValid(_avatar))
+			center = _avatar.GlobalPosition;
+		if (_battleSystem != null && IsInstanceValid(_battleSystem))
+			_battleSystem.StageArenaAt(center);
+
+		// Mute all overworld controllers during combat so no body (capsule/ship/cube) can fire buster shots.
+		if (_avatar != null && IsInstanceValid(_avatar))
+		{
+			_avatar.InputLocked = true;
+			_avatar.SetPhysicsProcess(false);
+			_avatar.SetProcessUnhandledInput(false);
+		}
+		if (_shipController != null && IsInstanceValid(_shipController))
+		{
+			_shipController.SetPhysicsProcess(false);
+			_shipController.SetProcessUnhandledInput(false);
+		}
+		if (_cubeAvatar != null && IsInstanceValid(_cubeAvatar))
+		{
+			_cubeAvatar.SetPhysicsProcess(false);
+			_cubeAvatar.SetProcessUnhandledInput(false);
+		}
+		Input.MouseMode = Input.MouseModeEnum.Visible;
+		GetViewport()?.GuiReleaseFocus();
 	}
 
 	private void OnBattleEncounterFinished(EncounterResult result)
 	{
+		if (result != null && result.Victory)
+			CharacterSheetManager.Instance?.AwardXp(60);
+
 		if (_battleSystem != null)
 			_battleSystem.Visible = false;
+
+		if (_cartographer != null && IsInstanceValid(_cartographer))
+			_cartographer.Visible = true;
 
 		if (_camera != null)
 			_camera.Current = true;
 
-		if (_avatar != null)
-			_avatar.InputLocked = false;
+		SetActiveController(ControlMode);
 	}
 
 	// Trigger camera state logging (for MCP inspection or debugging)
 	public void InspectCameras() => LogCameraState();
+
+	public enum ActiveControlMode
+	{
+		Humanoid = 0,
+		ShipCapsule = 1,
+		Cube = 2
+	}
 
 	private OmniLight3D _dioramaOrbitLight;
 	private float _dioramaLightPhase;
@@ -1220,6 +1485,113 @@ public partial class Game : Node3D
 	private Node3D _hookBeaconNode;
 	private Vector3 _hookBeaconPos;
 	private bool _hasHookBeacon;
+	private CelestialHearts2.Scripts.CubeController _cubeAvatar;
+	private CelestialHearts2.Scripts.ShipController _shipController;
+	private ZoneMarker _shipBayMarker;
+	public ActiveControlMode ControlMode { get; private set; } = ActiveControlMode.Humanoid;
+
+	private void ApplySpawnClearanceGuard()
+	{
+		CharacterBody3D active = ControlMode switch
+		{
+			ActiveControlMode.ShipCapsule => _shipController,
+			ActiveControlMode.Cube => _cubeAvatar,
+			_ => _avatar
+		};
+		if (active == null || !IsInstanceValid(active))
+			return;
+
+		bool nearDock = _shipBayMarker != null && IsInstanceValid(_shipBayMarker) &&
+			active.GlobalPosition.DistanceTo(_shipBayMarker.GlobalPosition) < 2.5f;
+		bool nearShip = _ship != null && IsInstanceValid(_ship) &&
+			active.GlobalPosition.DistanceTo(_ship.GlobalPosition) < 2.5f;
+
+		if (nearDock || nearShip)
+		{
+			Vector3 nudged = active.GlobalPosition + new Vector3(0f, 0.5f, 3.5f);
+			active.GlobalPosition = nudged;
+			GD.Print($"[ControllerTrace] SpawnClearanceGuard nudged {active.Name} to {nudged}");
+		}
+	}
+
+	private void LogControllerTrace(string source)
+	{
+		string a = _avatar != null && IsInstanceValid(_avatar)
+			? $"vis={_avatar.Visible},phys={_avatar.IsPhysicsProcessing()},unh={_avatar.IsProcessingUnhandledInput()},lock={_avatar.InputLocked},pos={_avatar.GlobalPosition}"
+			: "null";
+		string s = _shipController != null && IsInstanceValid(_shipController)
+			? $"vis={_shipController.Visible},phys={_shipController.IsPhysicsProcessing()},unh={_shipController.IsProcessingUnhandledInput()},pos={_shipController.GlobalPosition}"
+			: "null";
+		string c = _cubeAvatar != null && IsInstanceValid(_cubeAvatar)
+			? $"vis={_cubeAvatar.Visible},phys={_cubeAvatar.IsPhysicsProcessing()},unh={_cubeAvatar.IsProcessingUnhandledInput()},pos={_cubeAvatar.GlobalPosition}"
+			: "null";
+		string rigBody = _avatar?.CameraRig?.PlayerBody?.Name ?? "null";
+		string shipCode = SaveManager.Instance?.GetSelectedShipCodename() ?? "null";
+		GD.Print($"[ControllerTrace:{source}] mode={ControlMode} rigBody={rigBody} savedShip={shipCode} | avatar=({a}) | ship=({s}) | cube=({c})");
+	}
+
+	public static ActiveControlMode ControlModeFromPrimitive(CelestialHearts2.ShipAi.PrimitiveGeometryType geometry) =>
+		geometry switch
+		{
+			CelestialHearts2.ShipAi.PrimitiveGeometryType.Capsule => ActiveControlMode.ShipCapsule,
+			CelestialHearts2.ShipAi.PrimitiveGeometryType.Cube => ActiveControlMode.Cube,
+			_ => ActiveControlMode.Humanoid
+		};
+
+	/// <summary>
+	/// Switches live movement ownership between Humanoid, ShipCapsule, and Cube,
+	/// retargeting the shared camera rig and stream target cleanly without fall spikes.
+	/// </summary>
+	public void SetActiveController(ActiveControlMode mode)
+	{
+		ControlMode = mode;
+
+		CharacterBody3D activeBody = mode switch
+		{
+			ActiveControlMode.ShipCapsule => _shipController,
+			ActiveControlMode.Cube => _cubeAvatar,
+			_ => _avatar
+		};
+		if (activeBody == null || !IsInstanceValid(activeBody))
+			return;
+
+		// Only the active body runs physics/input/unhandled input (prevents LMB shoot leak).
+		if (_avatar != null && IsInstanceValid(_avatar))
+		{
+			bool on = mode == ActiveControlMode.Humanoid;
+			_avatar.InputLocked = !on;
+			_avatar.SetPhysicsProcess(on);
+			_avatar.SetProcessUnhandledInput(on);
+			_avatar.Visible = on;
+		}
+		if (_shipController != null && IsInstanceValid(_shipController))
+		{
+			bool on = mode == ActiveControlMode.ShipCapsule;
+			_shipController.SetPhysicsProcess(on);
+			_shipController.SetProcessUnhandledInput(on);
+			_shipController.Visible = on;
+		}
+		if (_cubeAvatar != null && IsInstanceValid(_cubeAvatar))
+		{
+			bool on = mode == ActiveControlMode.Cube;
+			_cubeAvatar.SetPhysicsProcess(on);
+			_cubeAvatar.SetProcessUnhandledInput(on);
+			_cubeAvatar.Visible = on;
+		}
+
+		// Zero downward Y spike on swap.
+		if (activeBody.Velocity.Y < 0f)
+			activeBody.Velocity = new Vector3(activeBody.Velocity.X, 0f, activeBody.Velocity.Z);
+
+		SetStreamTarget(activeBody);
+		_avatar?.CameraRig?.RetargetBody(activeBody);
+
+		StarLight.Instance?.EmitAction(
+			"controller_swapped",
+			nameof(Game),
+			new System.Collections.Generic.Dictionary<string, string> { ["mode"] = mode.ToString() });
+		LogControllerTrace("SetActiveController");
+	}
 
 	/// <summary>Unified ship swap seam: persists codename, rebuilds hull via ShipAssembler, emits ship_swapped.</summary>
 	public void SwapActiveShip(string codename, bool emitEvent = true)

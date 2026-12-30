@@ -23,6 +23,7 @@ public partial class BusterEmitter : Node
 	private Node3D _owner3D;
 	private float _cooldownRemaining;
 	private int _activeShots;
+	private readonly System.Collections.Generic.Queue<BusterProjectile> _pool = new();
 
 	public override void _Ready()
 	{
@@ -69,18 +70,39 @@ public partial class BusterEmitter : Node
 		Vector3 aimDir = ResolveAimDirection(owner, directionOverride);
 		Vector3 origin = owner.GlobalPosition + new Vector3(0f, MuzzleHeightOffset, 0f) + aimDir * MuzzleForwardOffset;
 
-		var projectile = new BusterProjectile { Name = $"BusterShot_{cfg.Id}" };
-		Node spawnParent = GetTree()?.CurrentScene ?? owner.GetParent() ?? owner;
-		spawnParent.AddChild(projectile);
-
 		_activeShots++;
 		_cooldownRemaining = CooldownOverride >= 0f ? CooldownOverride : cfg.Cooldown;
 
-		projectile.Initialize(origin, aimDir, cfg, owner, () =>
+		BusterProjectile projectile = null;
+		while (_pool.Count > 0)
 		{
-			if (_activeShots > 0)
-				_activeShots--;
-		});
+			var candidate = _pool.Dequeue();
+			if (IsInstanceValid(candidate))
+			{
+				projectile = candidate;
+				break;
+			}
+		}
+
+		if (projectile != null)
+		{
+			projectile.Reactivate(origin, aimDir, cfg, owner, () =>
+			{
+				if (_activeShots > 0) _activeShots--;
+				if (IsInstanceValid(projectile)) _pool.Enqueue(projectile);
+			});
+		}
+		else
+		{
+			projectile = new BusterProjectile { Name = $"BusterShot_{cfg.Id}" };
+			Node spawnParent = GetTree()?.CurrentScene ?? owner.GetParent() ?? owner;
+			spawnParent.AddChild(projectile);
+			projectile.Initialize(origin, aimDir, cfg, owner, () =>
+			{
+				if (_activeShots > 0) _activeShots--;
+				if (IsInstanceValid(projectile)) _pool.Enqueue(projectile);
+			});
+		}
 
 		var evt = new ShotFiredEvent(origin, aimDir, cfg, owner);
 		ShotFired?.Invoke(evt);

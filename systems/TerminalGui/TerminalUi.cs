@@ -133,4 +133,21 @@ public static class TerminalUi
         parent.AddChild(layer);
         return layer;
     }
+
+    /// <summary>Returns the existing CrtOverlay on the target scene root, or mounts a new one if missing.</summary>
+    public static CanvasLayer EnsureCrtOverlay(Node sceneRoot)
+    {
+        if (sceneRoot == null)
+            return null;
+
+        var existing = sceneRoot.GetNodeOrNull<CanvasLayer>("CrtOverlay");
+        return existing ?? AddCrtOverlay(sceneRoot);
+    }
+
+    /// <summary>Returns the ShaderMaterial driving the scene's CrtOverlay, or null if absent.</summary>
+    public static ShaderMaterial GetCrtMaterial(Node sceneRoot)
+    {
+        var rect = sceneRoot?.GetNodeOrNull<ColorRect>("CrtOverlay/CrtRect");
+        return rect?.Material as ShaderMaterial;
+    }
 }

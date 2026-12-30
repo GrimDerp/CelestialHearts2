@@ -395,7 +395,17 @@ public partial class SpitefulCartographer : Node3D
         //      discarding all surrounding terrain geometry and rendering only the hole quads.
         // HOW: Bind data.Mesh directly and apply the biome shader material.
         pair.Mesh.Mesh = data.Mesh;
-        pair.Mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(_zoneSeed);
+        var terrainTags = new List<string>();
+        if (_zone?.PrimaryTag?.TagId != null) terrainTags.Add(_zone.PrimaryTag.TagId);
+        if (_zone?.PrimaryTag?.FluxAbilityName != null) terrainTags.Add(_zone.PrimaryTag.FluxAbilityName);
+        var terrainCtx = new ZoneVisualContext
+        {
+            Seed = _zone != null ? _zone.DerivedPaletteSeed : _zoneSeed,
+            ZoneId = _zone?.Id ?? "origin_planet",
+            AetherTags = terrainTags,
+            TraceryDescriptors = !string.IsNullOrEmpty(_zone?.Description) ? new[] { _zone.Description } : System.Array.Empty<string>()
+        };
+        pair.Mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(terrainCtx);
         
         // Position the Root node (which holds both Mesh and Body)
         float chunkWorldSize = ChunkGridSize * ChunkCellSize;

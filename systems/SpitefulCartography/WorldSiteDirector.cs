@@ -25,7 +25,7 @@ public static class WorldSiteDirector
 	// var introLines = CelestialHearts2.Systems.Tracery.TracerySimulator.Resolve(
 	// 	CelestialHearts2.Systems.Tracery.BuiltInScripts.LoadingIntro(), siteSeed);
 
-	int siteCount = 6;
+	int siteCount = 12;
 	for (int i = 0; i < siteCount; i++)
 	{
 		FeatureKind kind = (FeatureKind)(i % 5);
@@ -52,11 +52,18 @@ public static class WorldSiteDirector
 		string tagId =
 			$"tag_{kind.ToString().ToLowerInvariant()}_{i}";
 weaveRegistry.ApplyToEntity(siteId, tagId);
+float scaleTier = (i % 3) switch
+{
+	0 => 1.0f,  // Medium
+	1 => 1.35f, // Large
+	_ => 1.75f  // Gargantuan
+};
+float baseRadius = kind == FeatureKind.Dungeon ? 24f : 16f;
 manifest.RegisterSite(new WorldFeatureSite(
 SiteId: siteId,
 Kind: kind,
 WorldOrigin: new Vector3(wx, wy, wz),
-Radius: kind == FeatureKind.Dungeon ? 24f : 16f,
+Radius: baseRadius * scaleTier,
 EntranceRadius: (kind == FeatureKind.Cave || kind
 == FeatureKind.Dungeon) ? 5.5f : 0f,
 NarrativeTagId: tagId,

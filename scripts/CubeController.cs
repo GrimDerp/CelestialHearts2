@@ -3,6 +3,7 @@
 
 using Godot;
 using System;
+using CelestialHearts2.Systems.Combat;
 using CelestialHearts2.Systems.MarchingHex;
 
 namespace CelestialHearts2.Scripts;
@@ -56,8 +57,14 @@ public partial class CubeController : CharacterBody3D
 
     private Node3D? _cubeVisual;
     private MarchingHexField? _hexField;
+    private BusterEmitter? _buster;
     private Vector3 _baseVisualScale = Vector3.One;
     private float _pulsePhase;
+
+    public BusterEmitter? Buster => _buster;
+    public event Action<ShotFiredEvent>? ShotFired;
+    public event Action? AltFirePressed;
+    public event Action? GrenadePressed;
 
     public override void _Ready()
     {
@@ -86,6 +93,19 @@ public partial class CubeController : CharacterBody3D
             float hexY = _hexField.SampleHexHeight(CurrentHex);
             GlobalPosition = new Vector3(GlobalPosition.X, hexY + AvatarHalfHeight + 0.5f, GlobalPosition.Z);
         }
+
+        _buster = GetNodeOrNull<BusterEmitter>("BusterEmitter");
+        if (_buster == null)
+        {
+            _buster = new BusterEmitter
+            {
+                Name = "BusterEmitter",
+                MuzzleForwardOffset = 0.95f,
+                MuzzleHeightOffset = AvatarHalfHeight
+            };
+            AddChild(_buster);
+        }
+        _buster.ShotFired += evt => ShotFired?.Invoke(evt);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -206,6 +226,32 @@ public partial class CubeController : CharacterBody3D
                 }
             }
         }
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event.IsActionPressed("shoot"))
+            PlayerShoot();
+        else if (@event.IsActionPressed("alt_fire"))
+            PlayerAltFire();
+        else if (@event.IsActionPressed("grenade"))
+            PlayerGrenade();
+    }
+
+    /// <summary>Extensible shoot entry point shared across all cube/ship controllers.</summary>
+    public bool PlayerShoot(Vector3? directionOverride = null, ShotConfig? configOverride = null) =>
+        _buster != null && _buster.TryShoot(configOverride ?? _buster.ActiveConfig, directionOverride);
+
+    public bool PlayerAltFire()
+    {
+        AltFirePressed?.Invoke();
+        return false;
+    }
+
+    public bool PlayerGrenade()
+    {
+        GrenadePressed?.Invoke();
+        return false;
     }
 
     private Vector2 ReadMoveInput()

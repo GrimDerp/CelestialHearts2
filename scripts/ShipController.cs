@@ -3,6 +3,7 @@
 
 using Godot;
 using System;
+using CelestialHearts2.Systems.Combat;
 
 namespace CelestialHearts2.Scripts;
 
@@ -55,6 +56,12 @@ public partial class ShipController : CharacterBody3D
 
     private Node3D? _legacyController;
     private Node3D? _visualRoot;
+    private BusterEmitter? _buster;
+
+    public BusterEmitter? Buster => _buster;
+    public event Action<ShotFiredEvent>? ShotFired;
+    public event Action? AltFirePressed;
+    public event Action? GrenadePressed;
 
     /// <summary>
     /// Optional StarLight event sink (bind to StarLight.EmitAction in bootstrap or scene setup).
@@ -72,6 +79,19 @@ public partial class ShipController : CharacterBody3D
         {
             _visualRoot = GetNodeOrNull<Node3D>(VisualRootPath);
         }
+
+        _buster = GetNodeOrNull<BusterEmitter>("BusterEmitter");
+        if (_buster == null)
+        {
+            _buster = new BusterEmitter
+            {
+                Name = "BusterEmitter",
+                MuzzleForwardOffset = 1.25f,
+                MuzzleHeightOffset = 0.6f
+            };
+            AddChild(_buster);
+        }
+        _buster.ShotFired += evt => ShotFired?.Invoke(evt);
     }
 
     public override void _PhysicsProcess(double delta)
@@ -191,6 +211,32 @@ public partial class ShipController : CharacterBody3D
             ShipFlightMode.Cruise => CruiseSpeed,
             _ => boosting ? BaseHoverSpeed * BoostMultiplier : BaseHoverSpeed
         };
+    }
+
+    public override void _UnhandledInput(InputEvent @event)
+    {
+        if (@event.IsActionPressed("shoot"))
+            PlayerShoot();
+        else if (@event.IsActionPressed("alt_fire"))
+            PlayerAltFire();
+        else if (@event.IsActionPressed("grenade"))
+            PlayerGrenade();
+    }
+
+    /// <summary>Extensible shoot entry point shared across all ship controllers.</summary>
+    public bool PlayerShoot(Vector3? directionOverride = null, ShotConfig? configOverride = null) =>
+        _buster != null && _buster.TryShoot(configOverride ?? _buster.ActiveConfig, directionOverride);
+
+    public bool PlayerAltFire()
+    {
+        AltFirePressed?.Invoke();
+        return false;
+    }
+
+    public bool PlayerGrenade()
+    {
+        GrenadePressed?.Invoke();
+        return false;
     }
 
     // M3 Extension Seams

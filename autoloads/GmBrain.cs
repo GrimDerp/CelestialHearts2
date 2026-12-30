@@ -67,6 +67,98 @@ public partial class GmBrain : Node, IGmCommandSink
 		}
 	}
 
+	[Export] public float SpawnIntervalSeconds { get; set; } = 25f;
+	[Export] public int MaxActiveRoamingEnemies { get; set; } = 8;
+
+	public Func<int> ActiveRoamingEnemyCountProvider { get; set; }
+	public Func<bool> IsInCombatOrMenuProvider { get; set; }
+	public event Action<SpawnEncounterCommand> EncounterSpawnRequested;
+
+	private float _spawnTimer;
+
+	public override void _Process(double delta)
+	{
+		if (GetTree().Paused)
+			return;
+		if (IsInCombatOrMenuProvider != null && IsInCombatOrMenuProvider())
+			return;
+		if (ActiveRoamingEnemyCountProvider != null && ActiveRoamingEnemyCountProvider() >= MaxActiveRoamingEnemies)
+			return;
+
+		_spawnTimer += (float)delta;
+		if (_spawnTimer >= SpawnIntervalSeconds)
+		{
+			_spawnTimer = 0f;
+			ForceTagSpawnNow();
+		}
+	}
+
+	/// <summary>
+	/// Derives next-zone narrative/biome tags from accumulated Cradle history on WorldBlackboard.
+	/// </summary>
+	public List<string> DeriveNextZoneTags()
+	{
+		var tags = new List<string>();
+		var bb = WorldBlackboard.Instance;
+		if (bb != null)
+		{
+			bool combatHeavy =
+				bb.GetCounter("anomaly_blasted") > 0 ||
+				bb.GetCounter("kills") > 0 ||
+				bb.GetCounter("encounters") > 0;
+			if (combatHeavy)
+			{
+				tags.Add("volatile");
+				tags.Add("hunter_active");
+			}
+
+			bool shipFlux =
+				bb.GetCounter("ship_swapped") >= 2 ||
+				bb.GetFlag("gm.tag.gag:indecisive_admiral", "") == "1";
+			if (shipFlux)
+			{
+				tags.Add("flux_unstable");
+				tags.Add("chromatic");
+			}
+
+			if (bb.GetFlag("quest:hook_anomaly:state", "") == "done")
+			{
+				tags.Add("aether_awakened");
+				tags.Add("ruin_rich");
+			}
+		}
+
+		if (tags.Count == 0)
+		{
+			tags.Add("frontier");
+			tags.Add("quiet");
+		}
+		return tags;
+	}
+
+	/// <summary>Dispatches one zone/AetherWeave tag-driven SpawnEncounterCommand through ExecuteCommand.</summary>
+	public GmCommandResult ForceTagSpawnNow()
+	{
+		var zone = ZoneManager.Instance?.CurrentZone;
+		string sectorId = zone?.Id ?? "origin_planet";
+		string primaryTag = zone?.PrimaryTag?.TagId ?? "void_tag";
+		string fluxTag = zone?.PrimaryTag?.FluxAbilityName ?? "VoidFlux";
+		string encType = $"{primaryTag}_roam";
+		long tick = ++_commandTick;
+		int threat = Math.Clamp(1 + (int)(Math.Abs((1f - Patience)) * 2f), 1, 5);
+
+		return ExecuteCommand(new SpawnEncounterCommand(
+			$"gm_spawn:{tick}",
+			$"gm_spawn:{tick}:{sectorId}",
+			tick,
+			"Periodic zone/AetherWeave encounter check",
+			sectorId,
+			encType,
+			threat,
+			new[] { primaryTag, fluxTag },
+			300));
+	}
+
 	/// <summary>
 	/// Single bounded execution gate for both offline Tracery commands and future LLM agents.
 	/// </summary>
@@ -144,6 +236,34 @@ public partial class GmBrain : Node, IGmCommandSink
 				string objLine = $"Objective logged: inspect the {hook.PoiArchetype ?? "relay"} beacon ({hook.SignalSignature ?? "faint_harmonic"}).";
 				TrySpeakInternal($"quest.{questId}", objLine, tagCooldownSeconds: 0.0, ignoreCooldown: true);
 				return new GmCommandResult(true, hook.CommandId, "hook_seeded");
+			}
+
+			case SpawnEncounterCommand spawn:
+			{
+				if (IsInCombatOrMenuProvider != null && IsInCombatOrMenuProvider())
+					return new GmCommandResult(false, spawn.CommandId, "paused_in_combat_or_menu");
+				if (ActiveRoamingEnemyCountProvider != null && ActiveRoamingEnemyCountProvider() >= MaxActiveRoamingEnemies)
+					return new GmCommandResult(false, spawn.CommandId, "roaming_cap_reached");
+
+				EncounterSpawnRequested?.Invoke(spawn);
+				StarLight.Instance?.EmitAction(
+					"encounter_spawn_dispatched",
+					nameof(GmBrain),
+					new Dictionary<string, string>
+					{
+						["sector_id"] = spawn.SectorId ?? "origin_planet",
+						["encounter_type"] = spawn.EncounterType ?? "roam"
+					});
+
+				string tagSummary = (spawn.EntityTags != null && spawn.EntityTags.Length > 0)
+					? string.Join("/", spawn.EntityTags)
+					: "ambient";
+				TrySpeakInternal(
+					"gm.spawn_bark",
+					$"Sensors caught {tagSummary} signatures nearby. Don't say I didn't warn you.",
+					tagCooldownSeconds: 45.0,
+					ignoreCooldown: false);
+				return new GmCommandResult(true, spawn.CommandId, "encounter_spawned");
 			}
 
 			default:
