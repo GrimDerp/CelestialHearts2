@@ -47,6 +47,11 @@ custom_minimum_size = Vector2(320, 56)
 layout_mode = 2
 text = "Continue"
 
+[node name="LoadGameButton" type="Button" parent="CenterBox/VBox"]
+custom_minimum_size = Vector2(320, 56)
+layout_mode = 2
+text = "Load Game"
+
 [node name="SettingsButton" type="Button" parent="CenterBox/VBox"]
 custom_minimum_size = Vector2(320, 56)
 layout_mode = 2

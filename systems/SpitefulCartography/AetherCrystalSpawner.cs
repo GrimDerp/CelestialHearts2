@@ -20,15 +20,15 @@ public static class AetherCrystalSpawner
  {
  Size = new Vector3(0.45f, 1.8f, 0.45f)
  };
- var mat = new StandardMaterial3D
- {
- AlbedoColor = accentColor,
- EmissionEnabled = true,
- Emission = accentColor,
- EmissionEnergyMultiplier = 1.6f,
- Roughness = 0.25f,
- ShadingMode = BaseMaterial3D.ShadingModeEnum.PerVertex
- };
+ var scatterShader = GD.Load<Shader>("res://shaders/rydia_scatter.gdshader");
+ var mat = new ShaderMaterial { Shader = scatterShader };
+ mat.SetShaderParameter("use_vertex_color", false);
+ mat.SetShaderParameter("base_color", accentColor);
+ mat.SetShaderParameter("awaken_color", accentColor.Lightened(0.45f));
+ mat.SetShaderParameter("wake_radius", 12.0f);
+ mat.SetShaderParameter("breathe_amplitude", 0.45f);
+ mat.SetShaderParameter("emissive_base", 0.9f);
+ mat.SetShaderParameter("emissive_boost", 2.2f);
  shardMesh.Material = mat;
  var multiMesh = new MultiMesh
  {

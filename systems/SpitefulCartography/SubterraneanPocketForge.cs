@@ -41,6 +41,41 @@ public static class SubterraneanPocketForge
     }
 
     /// <summary>
+    /// Snaps (wx, wz) toward the nearest chunkWorldSize seam so the resulting point is within
+    /// maxSeamOffset (default 4.0m) of a chunk boundary and passes IsNearChunkSeam (<= 6.0m).
+    /// Call before sampling terrain height so Y stays grounded on the snapped coordinate.
+    /// </summary>
+    public static Vector2 SnapXZToNearestSeam(float wx, float wz, float chunkWorldSize, float maxSeamOffset = 4.0f)
+    {
+        if (chunkWorldSize <= 0f)
+            return new Vector2(wx, wz);
+
+        float safeOffset = Mathf.Clamp(maxSeamOffset, 0f, chunkWorldSize * 0.25f);
+        float localX = Mathf.PosMod(wx, chunkWorldSize);
+        float localZ = Mathf.PosMod(wz, chunkWorldSize);
+
+        float distX = Mathf.Min(localX, chunkWorldSize - localX);
+        float distZ = Mathf.Min(localZ, chunkWorldSize - localZ);
+
+        // Already within the target seam band.
+        if (distX <= safeOffset || distZ <= safeOffset)
+            return new Vector2(wx, wz);
+
+        if (distX <= distZ)
+        {
+            float snappedX = localX < chunkWorldSize * 0.5f
+                ? wx - localX + safeOffset
+                : wx + (chunkWorldSize - localX) - safeOffset;
+            return new Vector2(snappedX, wz);
+        }
+
+        float snappedZ = localZ < chunkWorldSize * 0.5f
+            ? wz - localZ + safeOffset
+            : wz + (chunkWorldSize - localZ) - safeOffset;
+        return new Vector2(wx, snappedZ);
+    }
+
+    /// <summary>
     /// Room node for procedural room graph generation.
     /// </summary>
     public readonly record struct RoomNode(Vector3 Center, float Radius, int ParentIndex);
@@ -166,12 +201,15 @@ public static class SubterraneanPocketForge
                 float field = bestClearance + warp;
                 if (site.Kind == FeatureKind.Cave || site.Kind == FeatureKind.Dungeon)
                 {
+                    float effectiveEntrance = site.EntranceRadius > 0.1f
+                        ? site.EntranceRadius
+                        : Mathf.Clamp(site.Radius * 0.35f, 4.0f, 8.0f);
                     float throatDist = new Vector2(
                         worldPos.X - site.WorldOrigin.X,
                         worldPos.Z - site.WorldOrigin.Z
                     ).Length();
-                    float throat = (worldPos.Y >= site.WorldOrigin.Y && throatDist < site.EntranceRadius)
-                        ? (site.EntranceRadius - throatDist) * 2.5f
+                    float throat = (worldPos.Y >= site.WorldOrigin.Y - 4.0f && throatDist < effectiveEntrance)
+                        ? (effectiveEntrance - throatDist) * 2.5f
                         : -10f;
                     density = Mathf.Max(groundDensity, Mathf.Max(field, throat));
                 }
@@ -200,8 +238,11 @@ public static class SubterraneanPocketForge
                     worldPos.Z - site.WorldOrigin.Z
                 ).Length();
 
-                float throat = (worldPos.Y >= site.WorldOrigin.Y && throatDist < site.EntranceRadius)
-                    ? (site.EntranceRadius - throatDist) * 2.5f
+                float effectiveEntrance = site.EntranceRadius > 0.1f
+                    ? site.EntranceRadius
+                    : Mathf.Clamp(site.Radius * 0.35f, 4.0f, 8.0f);
+                float throat = (worldPos.Y >= site.WorldOrigin.Y - 4.0f && throatDist < effectiveEntrance)
+                    ? (effectiveEntrance - throatDist) * 2.5f
                     : -10f;
 
                 density = Mathf.Max(groundDensity, Mathf.Max(chamber, throat));
@@ -262,7 +303,8 @@ public static class SubterraneanPocketForge
 
         float safeRadius = rooms.Length > 0 ? rooms[0].Radius * 2f : site.Radius;
         float voxelSize = Mathf.Max(Mathf.Max(0.5f, baseVoxelSize), (safeRadius * 2f) / 64f);
-        int dim = Mathf.Clamp(Mathf.CeilToInt((safeRadius * 2f) / voxelSize) + 2, 4, 66);
+        // Cap dim at 63 so the (dim + 1)^3 float density grid never exceeds 64x64x64 (1 MB).
+        int dim = Mathf.Clamp(Mathf.CeilToInt((safeRadius * 2f) / voxelSize) + 2, 4, 63);
 
         Vector3 minCorner = site.WorldOrigin - Vector3.One * (safeRadius + voxelSize);
         Vector3 maxCorner = site.WorldOrigin + Vector3.One * (safeRadius + voxelSize);
@@ -405,7 +447,8 @@ public static class SubterraneanPocketForge
 
         var rooms = BuildRoomGraph(site, out _);
 
-        int dim = Mathf.Clamp(Mathf.CeilToInt((safeRadius * 2f) / voxelSize) + 2, 4, 66);
+        // Cap dim at 63 so the (dim + 1)^3 float density grid never exceeds 64x64x64 (1 MB).
+        int dim = Mathf.Clamp(Mathf.CeilToInt((safeRadius * 2f) / voxelSize) + 2, 4, 63);
 
         Vector3 minCorner = site.WorldOrigin - Vector3.One * (safeRadius + voxelSize);
         Vector3 maxCorner = site.WorldOrigin + Vector3.One * (safeRadius + voxelSize);
@@ -561,6 +604,54 @@ public static class SubterraneanPocketForge
         var shape = new ConcavePolygonShape3D();
         shape.SetFaces(data.Vertices);
         return shape;
+    }
+
+    /// <summary>
+    /// Commits a DualSpeedPocketMesher result (Tier A culled or Tier B greedy) into a Godot ArrayMesh.
+    /// MUST be called on the main thread.
+    /// </summary>
+    public static ArrayMesh? CommitPocketBuildMainThread(PocketMeshBuildResult result)
+    {
+        if (result == null || result.Vertices.Length < 3 || result.Indices.Length < 3)
+            return null;
+
+        var verts = new Vector3[result.Vertices.Length];
+        var norms = new Vector3[result.Normals.Length];
+        for (int i = 0; i < result.Vertices.Length; i++)
+        {
+            var v = result.Vertices[i];
+            var n = result.Normals[i];
+            verts[i] = new Vector3(v.X, v.Y, v.Z);
+            norms[i] = new Vector3(n.X, n.Y, n.Z);
+        }
+
+        var arrays = new Godot.Collections.Array();
+        arrays.Resize((int)Mesh.ArrayType.Max);
+        arrays[(int)Mesh.ArrayType.Vertex] = verts;
+        arrays[(int)Mesh.ArrayType.Normal] = norms;
+        arrays[(int)Mesh.ArrayType.Index] = result.Indices;
+
+        var mesh = new ArrayMesh();
+        mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, arrays);
+        return mesh;
+    }
+
+    /// <summary>
+    /// Applies a DualSpeedPocketMesher collision face array to a ConcavePolygonShape3D.
+    /// MUST be called on the main thread.
+    /// </summary>
+    public static void ApplyCollisionFacesMainThread(ConcavePolygonShape3D shape, System.Numerics.Vector3[] faces)
+    {
+        if (shape == null || faces == null || faces.Length < 3)
+            return;
+
+        var godotFaces = new Vector3[faces.Length];
+        for (int i = 0; i < faces.Length; i++)
+        {
+            var f = faces[i];
+            godotFaces[i] = new Vector3(f.X, f.Y, f.Z);
+        }
+        shape.SetFaces(godotFaces);
     }
 
 

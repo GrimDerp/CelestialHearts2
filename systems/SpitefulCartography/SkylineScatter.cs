@@ -7,7 +7,7 @@ namespace CelestialHearts2.Systems.SpitefulCartography;
 
 public partial class SkylineScatter : Node3D
 {
-    private class ScatterSlot
+    public sealed class ScatterSlot
     {
         public int Index;
         public MeshInstance3D Box;
@@ -27,11 +27,34 @@ public partial class SkylineScatter : Node3D
     /// <summary>Node whose position drives the skyline (ship during intro, pilot after).</summary>
     public Node3D Target { get; set; }
 
+    private sealed class FloatingSlot
+    {
+        public MeshInstance3D Mesh;
+        public MultiMeshInstance3D Crystals;
+        public Vector3 BasePos;
+        public float BobPhase;
+        public float BobAmp;
+        public float RotSpeed;
+        public bool InUse;
+    }
+
+    [Export] public int FloatingPoolSize { get; set; } = 16;
+    [Export(PropertyHint.Range, "0.0,1.0,0.05")] public float FloatingSpawnChance { get; set; } = 0.45f;
+
     private readonly List<ScatterSlot> _pool = new();
+    private readonly List<FloatingSlot> _floatingPool = new();
     private readonly Dictionary<Vector2I, ScatterSlot> _active = new();
+    private readonly Dictionary<Vector2I, List<SkylineClusterSpawner.ClusterHandle>> _activeClusters = new();
+    private readonly Dictionary<Vector2I, FloatingSlot> _activeFloating = new();
+    private readonly Dictionary<Vector2I, OvergrownVaultPool.VaultSlot> _activeVaults = new();
     private readonly List<(Vector2I cell, float distSq)> _candidates = new();
     private int _worldSeed;
     private string _zoneId;
+    private Color[] _palette16;
+    private SkylineClusterRecipe _clusterRecipe;
+    private SpherifiedCubeMeshForge.SpherifiedBank _zoneMeshBank;
+    private OvergrownVaultPool _vaultPool;
+    private float _floatTime;
 
     public override void _Ready()
     {
@@ -46,6 +69,22 @@ public partial class SkylineScatter : Node3D
         _zoneId = zone.Id;
 
         var palette = PixelPaletteForge.ForZone(_worldSeed, _zoneId);
+        _palette16 = palette.Colors;
+        _clusterRecipe = SkylineClusterRecipe.Default(_worldSeed, _zoneId);
+        // Pre-bake 4 spherified-cube monolith/asteroid variants once per zone (zero per-chunk rebuilds).
+        _zoneMeshBank = SpherifiedCubeMeshForge.BakeZoneBank(_worldSeed, _zoneId, variantCount: 4);
+        _vaultPool = new OvergrownVaultPool(this, _worldSeed, _zoneId, palette.Colors[8], variantCount: 3, poolSize: 12);
+
+        for (int i = 0; i < FloatingPoolSize; i++)
+        {
+            var meshNode = new MeshInstance3D
+            {
+                Visible = false,
+                MaterialOverride = CreateBeaconMaterial(palette.Colors[8 + (i % 4)])
+            };
+            AddChild(meshNode);
+            _floatingPool.Add(new FloatingSlot { Mesh = meshNode, InUse = false });
+        }
 
         for (int i = 0; i < PoolSize; i++)
         {
@@ -74,6 +113,18 @@ public partial class SkylineScatter : Node3D
         if (Target == null || !Target.IsInsideTree())
             return;
 
+        // Gentle deterministic bob + slow spin for additive floating monoliths/asteroids.
+        _floatTime = (_floatTime + (float)delta) % 628.3185f;
+        foreach (var kvp in _activeFloating)
+        {
+            var fs = kvp.Value;
+            if (!fs.InUse || fs.Mesh == null || !GodotObject.IsInstanceValid(fs.Mesh))
+                continue;
+            float bob = Mathf.Sin(_floatTime * 0.65f + fs.BobPhase) * fs.BobAmp;
+            fs.Mesh.Position = new Vector3(fs.BasePos.X, fs.BasePos.Y + bob, fs.BasePos.Z);
+            fs.Mesh.RotateY(fs.RotSpeed * (float)delta);
+        }
+
         Vector3 pos = Target.GlobalPosition;
         Vector2 posXZ = pos.XZ();
         int targetCellX = Mathf.FloorToInt(pos.X / ScatterCellSize);
@@ -85,6 +136,18 @@ public partial class SkylineScatter : Node3D
         {
             Vector2 cellCenter = new Vector2((kvp.Key.X + 0.5f) * ScatterCellSize, (kvp.Key.Y + 0.5f) * ScatterCellSize);
             if (posXZ.DistanceTo(cellCenter) > RecycleRadius)
+                toRelease.Add(kvp.Key);
+        }
+        foreach (var kvp in _activeClusters)
+        {
+            Vector2 cellCenter = new Vector2((kvp.Key.X + 0.5f) * ScatterCellSize, (kvp.Key.Y + 0.5f) * ScatterCellSize);
+            if (posXZ.DistanceTo(cellCenter) > RecycleRadius && !toRelease.Contains(kvp.Key))
+                toRelease.Add(kvp.Key);
+        }
+        foreach (var kvp in _activeVaults)
+        {
+            Vector2 cellCenter = new Vector2((kvp.Key.X + 0.5f) * ScatterCellSize, (kvp.Key.Y + 0.5f) * ScatterCellSize);
+            if (posXZ.DistanceTo(cellCenter) > RecycleRadius && !toRelease.Contains(kvp.Key))
                 toRelease.Add(kvp.Key);
         }
         foreach (var cell in toRelease)
@@ -100,7 +163,7 @@ public partial class SkylineScatter : Node3D
             for (int dy = -windowRadius; dy <= windowRadius; dy++)
             {
                 var cell = new Vector2I(targetCellX + dx, targetCellY + dy);
-                if (_active.ContainsKey(cell))
+                if (_active.ContainsKey(cell) || _activeClusters.ContainsKey(cell) || _activeVaults.ContainsKey(cell))
                     continue;
 
                 Vector2 cellCenter = new Vector2((cell.X + 0.5f) * ScatterCellSize, (cell.Y + 0.5f) * ScatterCellSize);
@@ -122,8 +185,105 @@ public partial class SkylineScatter : Node3D
 
     private void EnsureScatter(Vector2I cell)
     {
-        if (_active.ContainsKey(cell))
+        if (_active.ContainsKey(cell) || _activeClusters.ContainsKey(cell) || _activeVaults.ContainsKey(cell))
             return;
+
+        // Additive floating monolith / asteroid layer (dedicated pool so ground slots are never starved).
+        TrySpawnFloatingBody(cell);
+
+        // Deterministic split: RuinBlueprintRatio of cells use Herringbone Wang Tile Ruin Blueprint clusters.
+        var cs = CartographySettings.Instance;
+        if (HerringboneWangBlueprint.ShouldUseRuinBlueprint(_worldSeed, _zoneId, cell.X, cell.Y, cs.RuinBlueprintRatio))
+        {
+            RuinBlueprint bp = HerringboneWangBlueprint.BuildForChunk(
+                _worldSeed,
+                _zoneId,
+                cell.X,
+                cell.Y,
+                ScatterCellSize,
+                tileSize: 16f,
+                maxClusterAnchors: 2,
+                maxAnomalyPoints: 2);
+
+            if (bp.ClusterAnchors.Count > 0)
+            {
+                var handles = new List<SkylineClusterSpawner.ClusterHandle>(bp.ClusterAnchors.Count);
+                float originX = cell.X * ScatterCellSize;
+                float originZ = cell.Y * ScatterCellSize;
+
+                for (int i = 0; i < bp.ClusterAnchors.Count; i++)
+                {
+                    var anchor = bp.ClusterAnchors[i];
+                    float wx = originX + anchor.LocalX;
+                    float wz = originZ + anchor.LocalZ;
+                    float wy = SampleTerrainHeight?.Invoke(wx, wz) ?? 4.0f;
+                    int clusterIdx = (int)(CartographerMath.CombineSeed64((ulong)(uint)_worldSeed, $"cl:{cell.X}:{cell.Y}:{i}") & 0x7FFFFFFFUL);
+
+                    if (SkylineClusterSpawner.TrySpawnCluster(
+                        _pool,
+                        _clusterRecipe,
+                        _palette16,
+                        _zoneMeshBank.Meshes,
+                        clusterIdx,
+                        new Vector3(wx, wy, wz),
+                        SampleTerrainHeight,
+                        out var handle))
+                    {
+                        handles.Add(handle);
+                    }
+                }
+
+                if (handles.Count > 0)
+                    _activeClusters[cell] = handles;
+            }
+            return;
+        }
+
+        // Independent gate on REMAINING features (not claimed by full Wang Ruin Blueprints):
+        // spawn a Puffed Cube + Wang Tile Overgrown Vault with clear -Z doorway + threshold crystals.
+        if (_vaultPool != null && OvergrownVaultBuilder.ShouldUseOvergrownVault(_worldSeed, _zoneId, cell.X, cell.Y, cs.VaultOvergrowthRatio))
+        {
+            string siteKey = $"{_zoneId}:{cell.X}:{cell.Y}";
+            int vaultSeed = CartographerMath.CombineSeedInt(_worldSeed, "vault:" + siteKey);
+            float wx = (cell.X + 0.5f) * ScatterCellSize;
+            float wz = (cell.Y + 0.5f) * ScatterCellSize;
+            float wy = SampleTerrainHeight?.Invoke(wx, wz) ?? 4.0f;
+
+            VaultLayout layout = OvergrownVaultBuilder.BuildVaultLayout(_worldSeed, siteKey, entranceRadius: 3.5f, domeRadius: 6.5f);
+            var crystalPts = new List<Vector3>(layout.ThresholdCrystals.Length);
+            for (int i = 0; i < layout.ThresholdCrystals.Length; i++)
+            {
+                var p = layout.ThresholdCrystals[i];
+                crystalPts.Add(new Vector3(p.X, p.Y + 0.25f, p.Z));
+            }
+
+            Color accent = _palette16 != null && _palette16.Length > 9 ? _palette16[9] : Colors.Cyan;
+            var vaultSlot = _vaultPool.Claim(vaultSeed, new Vector3(wx, wy, wz), layout.ApproachYaw, crystalPts, vaultSeed, accent);
+            if (vaultSlot != null)
+            {
+                _activeVaults[cell] = vaultSlot;
+
+                // Optional rim pillars via SkylineClusterSpawner (vault dome still renders if pool is low).
+                if (layout.RimPillars.Length > 0)
+                {
+                    var p = layout.RimPillars[0];
+                    Vector3 rimWorld = new Vector3(wx + p.X, wy, wz + p.Z);
+                    if (SkylineClusterSpawner.TrySpawnCluster(
+                        _pool,
+                        _clusterRecipe,
+                        _palette16,
+                        _zoneMeshBank.Meshes,
+                        vaultSeed,
+                        rimWorld,
+                        SampleTerrainHeight,
+                        out var rimHandle))
+                    {
+                        _activeClusters[cell] = new List<SkylineClusterSpawner.ClusterHandle> { rimHandle };
+                    }
+                }
+                return;
+            }
+        }
 
         int cellSeed = TracerySeedRegistry.Derive(_worldSeed, "scatter:" + _zoneId + ":" + cell.X + ":" + cell.Y);
         var rng = new RandomNumberGenerator();
@@ -160,22 +320,122 @@ public partial class SkylineScatter : Node3D
         float worldZ = (cell.Y + 0.5f) * ScatterCellSize + rng.RandfRange(-halfCell + depth * 0.5f, halfCell - depth * 0.5f);
         float groundY = SampleTerrainHeight?.Invoke(worldX, worldZ) ?? 4.0f;
 
+		slot.Box.Scale = new Vector3(width, height, depth);
 		slot.Box.Position = new Vector3(worldX, groundY + height * 0.5f - sink, worldZ);
-        slot.Box.Rotation = new Vector3(0f, rng.RandfRange(0f, Mathf.Tau), 0f);
-        slot.Beacon.Position = new Vector3(0f, height * 0.5f + 1f, 0f);
+		slot.Box.Rotation = new Vector3(0f, rng.RandfRange(0f, Mathf.Tau), 0f);
+		// Beacon is a child of the scaled Box, so local Y=0.5 is the top face.
+		slot.Beacon.Position = new Vector3(0f, 0.5f + (1f / Mathf.Max(height, 0.1f)), 0f);
 
         slot.Box.Visible = true;
         _active[cell] = slot;
+
+        // Read-only herringbone Wang tile log (no layout mutation yet).
+        HerringboneTileInfo hb = HerringboneTileSelector.GetTileForCell(_worldSeed, _zoneId, cell);
+        GD.Print($"[Herringbone] cell={cell} origin={hb.Origin} orient={hb.Orientation} half={hb.HalfIndex} edges(N:{hb.NorthEdgeA}/{hb.NorthEdgeB} S:{hb.SouthEdgeA}/{hb.SouthEdgeB} W:{hb.WestEdgeA}/{hb.WestEdgeB} E:{hb.EastEdgeA}/{hb.EastEdgeB})");
     }
 
     private void ReleaseScatter(Vector2I cell)
     {
-        if (!_active.TryGetValue(cell, out var slot))
+        if (_active.TryGetValue(cell, out var slot))
+        {
+            _active.Remove(cell);
+            slot.Box.Visible = false;
+            slot.InUse = false;
+        }
+
+        if (_activeClusters.TryGetValue(cell, out var handles))
+        {
+            _activeClusters.Remove(cell);
+            for (int i = 0; i < handles.Count; i++)
+                SkylineClusterSpawner.RecycleCluster(_pool, handles[i]);
+        }
+
+        if (_activeVaults.TryGetValue(cell, out var vs))
+        {
+            _activeVaults.Remove(cell);
+            OvergrownVaultPool.Release(vs);
+        }
+
+        if (_activeFloating.TryGetValue(cell, out var fs))
+        {
+            _activeFloating.Remove(cell);
+            fs.InUse = false;
+            if (fs.Mesh != null && GodotObject.IsInstanceValid(fs.Mesh))
+                fs.Mesh.Visible = false;
+            if (fs.Crystals != null && GodotObject.IsInstanceValid(fs.Crystals))
+            {
+                fs.Crystals.QueueFree();
+                fs.Crystals = null;
+            }
+        }
+    }
+
+    private void TrySpawnFloatingBody(Vector2I cell)
+    {
+        var cs = CartographySettings.Instance;
+        if (!cs.FloatingMonolithsEnabled || _activeFloating.ContainsKey(cell) || _zoneMeshBank.Meshes == null || _zoneMeshBank.Meshes.Length == 0)
             return;
 
-        _active.Remove(cell);
-        slot.Box.Visible = false;
-        slot.InUse = false;
+        ulong h = CartographerMath.CombineSeed64((ulong)(uint)_worldSeed, $"float:{_zoneId}:{cell.X}:{cell.Y}");
+        var rng = new RandomNumberGenerator { Seed = h };
+        if (rng.Randf() > cs.FloatingMonolithDensity)
+            return;
+
+        FloatingSlot slot = null;
+        for (int i = 0; i < _floatingPool.Count; i++)
+        {
+            if (!_floatingPool[i].InUse)
+            {
+                slot = _floatingPool[i];
+                break;
+            }
+        }
+        if (slot == null)
+            return; // Pool starvation safety: skip gracefully without stalling or touching ground pool.
+
+        int variant = rng.RandiRange(0, _zoneMeshBank.Meshes.Length - 1);
+        float halfCell = ScatterCellSize * 0.5f;
+        float wx = (cell.X + 0.5f) * ScatterCellSize + rng.RandfRange(-halfCell * 0.6f, halfCell * 0.6f);
+        float wz = (cell.Y + 0.5f) * ScatterCellSize + rng.RandfRange(-halfCell * 0.6f, halfCell * 0.6f);
+        float groundY = SampleTerrainHeight?.Invoke(wx, wz) ?? 4.0f;
+        float altitude = rng.RandfRange(12f, 38f);
+        float s = rng.RandfRange(0.9f, 2.4f);
+
+        slot.InUse = true;
+        slot.BasePos = new Vector3(wx, groundY + altitude, wz);
+        slot.BobPhase = rng.RandfRange(0f, Mathf.Tau);
+        slot.BobAmp = rng.RandfRange(0.6f, 1.8f);
+        slot.RotSpeed = rng.RandfRange(-0.18f, 0.18f);
+
+        slot.Mesh.Mesh = _zoneMeshBank.Meshes[variant];
+        slot.Mesh.Position = slot.BasePos;
+        slot.Mesh.Scale = new Vector3(s, s, s);
+        slot.Mesh.Rotation = new Vector3(rng.RandfRange(-0.22f, 0.22f), rng.RandfRange(0f, Mathf.Tau), rng.RandfRange(-0.22f, 0.22f));
+        slot.Mesh.Visible = true;
+
+        // Optional radial surface crystal accents on hero floating bodies (guarded against empty samples).
+        var anchors = _zoneMeshBank.SurfaceSamples[variant];
+        if (anchors != null && anchors.Length > 0 && rng.Randf() < 0.5f)
+        {
+            var pts = new List<Vector3>(anchors.Length);
+            for (int i = 0; i < anchors.Length; i++)
+            {
+                var p = anchors[i].Position;
+                pts.Add(new Vector3(p.X, p.Y, p.Z));
+            }
+            if (pts.Count > 0)
+            {
+                Color accent = _palette16 != null && _palette16.Length > 10 ? _palette16[10] : Colors.Cyan;
+                var crystals = AetherCrystalSpawner.CreateAnomalySpireCluster(pts, (int)(h & 0x7FFFFFFFUL), accent);
+                if (crystals != null)
+                {
+                    slot.Mesh.AddChild(crystals);
+                    slot.Crystals = crystals;
+                }
+            }
+        }
+
+        _activeFloating[cell] = slot;
     }
 
     private bool HasFreeSlot()

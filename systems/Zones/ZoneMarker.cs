@@ -37,7 +37,7 @@ public partial class ZoneMarker : Area3D
 
 	private void OnBodyEntered(Node3D body)
 	{
-		if (body is PlayerAvatar)
-			Entered?.Invoke(body);
+		if (body != null && (body is PlayerAvatar || body.IsInGroup("player")))
+			Entered?.Invoke(this);
 	}
 }

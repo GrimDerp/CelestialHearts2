@@ -1,5 +1,6 @@
 using Godot;
 using System.Collections.Generic;
+using CelestialHearts2.Systems.SpitefulCartography;
 
 namespace CelestialHearts.Combat
 {
@@ -15,6 +16,23 @@ namespace CelestialHearts.Combat
 
         private readonly Stack<OverworldMonsterNpc> _inactive = new();
         private readonly HashSet<OverworldMonsterNpc> _active = new();
+        // Dual-evolution cache: one duplicated PainterAdeptRydia biome material per (archetypeId, zoneSeed).
+        private readonly Dictionary<(string ArchetypeId, int ZoneSeed), ShaderMaterial> _evolutionMaterials = new();
+
+        /// <summary>
+        /// Returns a cached duplicated PainterAdeptRydia biome ShaderMaterial keyed by (archetypeId, zoneSeed).
+        /// </summary>
+        public ShaderMaterial GetOrCreateEvolutionMaterial(string archetypeId, ZoneVisualContext zoneCtx)
+        {
+            var key = (archetypeId ?? string.Empty, zoneCtx.Seed);
+            if (_evolutionMaterials.TryGetValue(key, out var cached) && IsInstanceValid(cached))
+                return cached;
+
+            var baseMat = PainterAdeptRydia.CreateBiomeMaterial(zoneCtx);
+            var mat = (ShaderMaterial)baseMat.Duplicate();
+            _evolutionMaterials[key] = mat;
+            return mat;
+        }
 
         public override void _Ready()
         {

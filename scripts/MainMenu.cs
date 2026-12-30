@@ -3,11 +3,15 @@ using CelestialHearts2.Systems.TerminalGui;
 
 public partial class MainMenu : Control
 {
+	private const string LoadGamePanelScenePath = "res://scenes/ui/LoadGamePanel.tscn";
+
 	private Button _newGameButton;
 	private Button _continueButton;
+	private Button _loadGameButton;
 	private Button _settingsButton;
 	private Button _creditsButton;
 	private Button _quitButton;
+	private LoadGamePanel _loadOverlay;
 
 	public override void _Ready()
 	{
@@ -16,12 +20,15 @@ public partial class MainMenu : Control
 
 		_newGameButton = GetNode<Button>("CenterBox/VBox/NewGameButton");
 		_continueButton = GetNode<Button>("CenterBox/VBox/ContinueButton");
+		_loadGameButton = GetNodeOrNull<Button>("CenterBox/VBox/LoadGameButton");
 		_settingsButton = GetNode<Button>("CenterBox/VBox/SettingsButton");
 		_creditsButton = GetNode<Button>("CenterBox/VBox/CreditsButton");
 		_quitButton = GetNode<Button>("CenterBox/VBox/QuitButton");
 
 		_newGameButton.Pressed += OnNewGamePressed;
 		_continueButton.Pressed += OnContinuePressed;
+		if (_loadGameButton != null)
+			_loadGameButton.Pressed += OnLoadGamePressed;
 		_settingsButton.Pressed += OnSettingsPressed;
 		_creditsButton.Pressed += OnCreditsPressed;
 		_quitButton.Pressed += OnQuitPressed;
@@ -32,22 +39,55 @@ public partial class MainMenu : Control
 
 	private void UpdateContinueState()
 	{
-		bool hasSave = SaveManager.Instance.HasSave();
+		string recentSlot = SaveManager.Instance.GetMostRecentSlotId();
+		bool hasSave = !string.IsNullOrEmpty(recentSlot);
 		_continueButton.Disabled = !hasSave;
 		_continueButton.Text = hasSave ? "Continue" : "Continue (no save)";
+		if (_loadGameButton != null)
+			_loadGameButton.Disabled = !hasSave;
 	}
 
 	private void OnNewGamePressed()
 	{
 		SaveManager.Instance.NewGame();
-		// Trigger the Starfall landing sequence: cinematic intro -> handoff -> gameplay
+		SceneManager.Instance.PendingStarfallIntro = true;
 		SceneManager.Instance.GoTo(SceneManager.GamePath);
 	}
 
 	private void OnContinuePressed()
 	{
-		// Placeholder: load save data once gameplay exists.
-		SceneManager.Instance.GoTo(SceneManager.GamePath);
+		string recentSlot = SaveManager.Instance.GetMostRecentSlotId();
+		if (string.IsNullOrEmpty(recentSlot))
+			return;
+
+		if (SaveManager.Instance.LoadSlot(recentSlot))
+		{
+			SceneManager.Instance.PendingStarfallIntro = false;
+			SceneManager.Instance.GoTo(SceneManager.GamePath);
+		}
+	}
+
+	private void OnLoadGamePressed()
+	{
+		if (_loadOverlay != null && IsInstanceValid(_loadOverlay))
+			return;
+
+		var scene = GD.Load<PackedScene>(LoadGamePanelScenePath);
+		if (scene == null)
+			return;
+
+		_loadOverlay = scene.Instantiate<LoadGamePanel>();
+		_loadOverlay.IsModalOverlay = true;
+		_loadOverlay.Closed += () =>
+		{
+			_loadOverlay = null;
+			UpdateContinueState();
+			if (_loadGameButton != null)
+				_loadGameButton.GrabFocus();
+			else
+				_newGameButton.GrabFocus();
+		};
+		AddChild(_loadOverlay);
 	}
 
 	private void OnSettingsPressed()

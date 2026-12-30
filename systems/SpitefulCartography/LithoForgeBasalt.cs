@@ -171,9 +171,12 @@ public static class LithoForgeBasalt
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, meshArrays);
 
-        var colShape = new ConcavePolygonShape3D();
-        if (colFaces != null && colFaces.Count > 0)
+        ConcavePolygonShape3D? colShape = null;
+        if (buildCollision && colFaces != null && colFaces.Count > 0)
+        {
+            colShape = new ConcavePolygonShape3D();
             colShape.SetFaces(colFaces.ToArray());
+        }
 
         return new ChunkData
         {
@@ -190,11 +193,84 @@ public static class LithoForgeBasalt
         };
     }
 
+    /// <summary>
+    /// Builds a localized ConcavePolygonShape3D ONLY for quads inside cellBounds (clamped to chunk dimensions).
+    /// Always reads step-1 resolution vertices and honors IsInsideCaveEntrance exclusions identically to Forge().
+    /// </summary>
+    public static ConcavePolygonShape3D? ForgeLocalCollision(
+        ChunkData chunk,
+        Vector2 worldOffset,
+        Rect2I cellBounds,
+        IReadOnlyList<WorldFeatureSite>? activeSites = null)
+    {
+        if (chunk.Vertices == null || chunk.GridSize <= 0)
+            return null;
+
+        int gridSize = chunk.GridSize;
+        int vertsPerSide = gridSize + 1;
+        if (chunk.Vertices.Length < vertsPerSide * vertsPerSide)
+            return null;
+
+        int x0 = Mathf.Clamp(cellBounds.Position.X, 0, gridSize);
+        int z0 = Mathf.Clamp(cellBounds.Position.Y, 0, gridSize);
+        int x1 = Mathf.Clamp(cellBounds.End.X, 0, gridSize);
+        int z1 = Mathf.Clamp(cellBounds.End.Y, 0, gridSize);
+        if (x1 <= x0 || z1 <= z0)
+            return null;
+
+        var faces = new List<Vector3>((x1 - x0) * (z1 - z0) * 6);
+        for (int z = z0; z < z1; z++)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                if (activeSites != null && activeSites.Count > 0 &&
+                    IsInsideCaveEntrance(worldOffset, x, z, chunk.CellSize, activeSites))
+                {
+                    continue;
+                }
+
+                int a = z * vertsPerSide + x;
+                int b = a + 1;
+                int c = a + vertsPerSide;
+                int d = c + 1;
+
+                faces.Add(chunk.Vertices[a]); faces.Add(chunk.Vertices[b]); faces.Add(chunk.Vertices[c]);
+                faces.Add(chunk.Vertices[b]); faces.Add(chunk.Vertices[d]); faces.Add(chunk.Vertices[c]);
+            }
+        }
+
+        if (faces.Count < 3)
+            return null;
+
+        var shape = new ConcavePolygonShape3D();
+        shape.SetFaces(faces.ToArray());
+        return shape;
+    }
+
+    /// <summary>
+    /// Lazy full-chunk collision promotion from cached render-only ChunkData (step-1 resolution).
+    /// </summary>
+    public static ConcavePolygonShape3D? ForgeFullChunkCollision(
+        ChunkData chunk,
+        Vector2 worldOffset,
+        IReadOnlyList<WorldFeatureSite>? activeSites = null) =>
+        ForgeLocalCollision(chunk, worldOffset, new Rect2I(0, 0, chunk.GridSize, chunk.GridSize), activeSites);
+
     public static float SampleWorldHeight(int seed, float x, float z, float padRadius = 0f)
     {
         float dist = Mathf.Sqrt(x * x + z * z);
         float flatten = padRadius > 0f ? Mathf.Clamp((dist - padRadius) / 16f, 0f, 1f) : 1f;
-        return CartographerMath.Fbm2D(x * 0.015f, z * 0.015f, seed) * 18f * flatten;
+
+        float sx = x * 0.015f;
+        float sz = z * 0.015f;
+        float h = CartographerMath.Fbm2D(sx, sz, seed);
+
+        // Keep starting flatlands gentle while ramping mountain/cliff regions up to 55–85m relief.
+        float originCalm = Mathf.SmoothStep(48f, 180f, dist);
+        float continentMask = CartographerMath.SampleContinentalMask(sx, sz, seed) * originCalm;
+        float amplitude = Mathf.Lerp(18f, 80f, continentMask);
+
+        return h * amplitude * flatten;
     }
 
     public static void AppendSkirts(
@@ -255,14 +331,25 @@ public static class LithoForgeBasalt
         Vector2 worldOffset, int cellX, int cellZ, float stepSize,
         IReadOnlyList<WorldFeatureSite> sites)
     {
-        float wx = worldOffset.X + (cellX + 0.5f) * stepSize;
-        float wz = worldOffset.Y + (cellZ + 0.5f) * stepSize;
+        float minX = worldOffset.X + cellX * stepSize;
+        float maxX = minX + stepSize;
+        float minZ = worldOffset.Y + cellZ * stepSize;
+        float maxZ = minZ + stepSize;
+
         foreach (var s in sites)
         {
-            if (s.EntranceRadius <= 0f) continue;
-            float dx = wx - s.WorldOrigin.X;
-            float dz = wz - s.WorldOrigin.Z;
-            if ((dx * dx + dz * dz) < (s.EntranceRadius * s.EntranceRadius))
+            float effectiveRadius = s.EntranceRadius > 0.1f
+                ? s.EntranceRadius
+                : (s.Kind == FeatureKind.Cave || s.Kind == FeatureKind.Dungeon ? 5.5f : 0f);
+            if (effectiveRadius <= 0f) continue;
+
+            // Closest point on the quad XZ bounds to the site center so narrow cave mouths
+            // never get skipped between quad centers.
+            float closestX = Mathf.Clamp(s.WorldOrigin.X, minX, maxX);
+            float closestZ = Mathf.Clamp(s.WorldOrigin.Z, minZ, maxZ);
+            float dx = closestX - s.WorldOrigin.X;
+            float dz = closestZ - s.WorldOrigin.Z;
+            if ((dx * dx + dz * dz) < (effectiveRadius * effectiveRadius))
                 return true;
         }
         return false;
@@ -466,9 +553,12 @@ public static class LithoForgeBasalt
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, meshArrays);
 
         // Build collision shape using ConcavePolygonShape3D
-        var colShape = new ConcavePolygonShape3D();
-        if (colFaces != null && colFaces.Count > 0)
+        ConcavePolygonShape3D? colShape = null;
+        if (buildCollision && colFaces != null && colFaces.Count > 0)
+        {
+            colShape = new ConcavePolygonShape3D();
             colShape.SetFaces(colFaces.ToArray());
+        }
 
         return new ChunkData
         {
@@ -483,11 +573,84 @@ public static class LithoForgeBasalt
     /// <summary>
     /// Sample world height at a given (x, z) coordinate using the same noise function as Forge().
     /// </summary>
+    /// <summary>
+    /// Builds a localized ConcavePolygonShape3D ONLY for quads inside cellBounds (clamped to chunk dimensions).
+    /// Always reads step-1 resolution vertices and honors IsInsideCaveEntrance exclusions identically to Forge().
+    /// </summary>
+    public static ConcavePolygonShape3D? ForgeLocalCollision(
+        ChunkData chunk,
+        Vector2 worldOffset,
+        Rect2I cellBounds,
+        IReadOnlyList<WorldFeatureSite>? activeSites = null)
+    {
+        if (chunk.Vertices == null || chunk.GridSize <= 0)
+            return null;
+
+        int gridSize = chunk.GridSize;
+        int vertsPerSide = gridSize + 1;
+        if (chunk.Vertices.Length < vertsPerSide * vertsPerSide)
+            return null;
+
+        int x0 = Mathf.Clamp(cellBounds.Position.X, 0, gridSize);
+        int z0 = Mathf.Clamp(cellBounds.Position.Y, 0, gridSize);
+        int x1 = Mathf.Clamp(cellBounds.End.X, 0, gridSize);
+        int z1 = Mathf.Clamp(cellBounds.End.Y, 0, gridSize);
+        if (x1 <= x0 || z1 <= z0)
+            return null;
+
+        var faces = new List<Vector3>((x1 - x0) * (z1 - z0) * 6);
+        for (int z = z0; z < z1; z++)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                if (activeSites != null && activeSites.Count > 0 &&
+                    IsInsideCaveEntrance(worldOffset, x, z, chunk.CellSize, activeSites))
+                {
+                    continue;
+                }
+
+                int a = z * vertsPerSide + x;
+                int b = a + 1;
+                int c = a + vertsPerSide;
+                int d = c + 1;
+
+                faces.Add(chunk.Vertices[a]); faces.Add(chunk.Vertices[b]); faces.Add(chunk.Vertices[c]);
+                faces.Add(chunk.Vertices[b]); faces.Add(chunk.Vertices[d]); faces.Add(chunk.Vertices[c]);
+            }
+        }
+
+        if (faces.Count < 3)
+            return null;
+
+        var shape = new ConcavePolygonShape3D();
+        shape.SetFaces(faces.ToArray());
+        return shape;
+    }
+
+    /// <summary>
+    /// Lazy full-chunk collision promotion from cached render-only ChunkData (step-1 resolution).
+    /// </summary>
+    public static ConcavePolygonShape3D? ForgeFullChunkCollision(
+        ChunkData chunk,
+        Vector2 worldOffset,
+        IReadOnlyList<WorldFeatureSite>? activeSites = null) =>
+        ForgeLocalCollision(chunk, worldOffset, new Rect2I(0, 0, chunk.GridSize, chunk.GridSize), activeSites);
+
     public static float SampleWorldHeight(int seed, float x, float z, float padRadius = 0f)
     {
         float dist = Mathf.Sqrt(x * x + z * z);
         float flatten = padRadius > 0f ? Mathf.Clamp((dist - padRadius) / 16f, 0f, 1f) : 1f;
-        return CartographerMath.Fbm2D(x * 0.015f, z * 0.015f, seed) * 18f * flatten;
+
+        float sx = x * 0.015f;
+        float sz = z * 0.015f;
+        float h = CartographerMath.Fbm2D(sx, sz, seed);
+
+        // Keep starting flatlands gentle while ramping mountain/cliff regions up to 55–85m relief.
+        float originCalm = Mathf.SmoothStep(48f, 180f, dist);
+        float continentMask = CartographerMath.SampleContinentalMask(sx, sz, seed) * originCalm;
+        float amplitude = Mathf.Lerp(18f, 80f, continentMask);
+
+        return h * amplitude * flatten;
     }
 
     public static void AppendSkirts(
@@ -559,14 +722,25 @@ public static class LithoForgeBasalt
         Vector2 worldOffset, int cellX, int cellZ, float stepSize,
         IReadOnlyList<WorldFeatureSite> sites)
     {
-        float wx = worldOffset.X + (cellX + 0.5f) * stepSize;
-        float wz = worldOffset.Y + (cellZ + 0.5f) * stepSize;
+        float minX = worldOffset.X + cellX * stepSize;
+        float maxX = minX + stepSize;
+        float minZ = worldOffset.Y + cellZ * stepSize;
+        float maxZ = minZ + stepSize;
+
         foreach (var s in sites)
         {
-            if (s.EntranceRadius <= 0f) continue;
-            float dx = wx - s.WorldOrigin.X;
-            float dz = wz - s.WorldOrigin.Z;
-            if ((dx * dx + dz * dz) < (s.EntranceRadius * s.EntranceRadius))
+            float effectiveRadius = s.EntranceRadius > 0.1f
+                ? s.EntranceRadius
+                : (s.Kind == FeatureKind.Cave || s.Kind == FeatureKind.Dungeon ? 5.5f : 0f);
+            if (effectiveRadius <= 0f) continue;
+
+            // Closest point on the quad XZ bounds to the site center so narrow cave mouths
+            // never get skipped between quad centers.
+            float closestX = Mathf.Clamp(s.WorldOrigin.X, minX, maxX);
+            float closestZ = Mathf.Clamp(s.WorldOrigin.Z, minZ, maxZ);
+            float dx = closestX - s.WorldOrigin.X;
+            float dz = closestZ - s.WorldOrigin.Z;
+            if ((dx * dx + dz * dz) < (effectiveRadius * effectiveRadius))
                 return true;
         }
         return false;

@@ -1,4 +1,5 @@
 using Godot;
+using CelestialHearts.Combat;
 using CelestialHearts2.Autoloads;
 using CelestialHearts2.Systems.CharacterSheet;
 using CelestialHearts2.Systems.Entities;
@@ -91,6 +92,7 @@ public partial class Game : Node3D
 	}
 
 	// Starfall timing: 12s orbit → ship spawn at Y=400 → camera magnet on visible entry (Y=350)
+	[Export] public bool QuickStartInDebug { get; set; } = false;
 	public const float OrbitDuration = 9.0f; // Slow, high vulture circle
 	public const float IntroDuration = 2.0f;
 	public const float HandoffDuration = 2.0f;
@@ -126,6 +128,10 @@ public partial class Game : Node3D
 	private int _gmInteractCount;
 
 	public SpitefulCartographer _cartographer;
+	private MonsterFactory _monsterFactory;
+	private MonsterNpcPool _monsterPool;
+	private EncounterTriggerBridge _encounterBridge;
+	private CtbEncounterPrototype _battleSystem;
 
 	/// <summary>Initialize world boot sequence: cartographer, scatter, zones</summary>
 	public static void BootWorld()
@@ -155,6 +161,11 @@ public partial class Game : Node3D
 		_pausePanel = GetNode<PanelContainer>("PauseLayer/VBox/PausePanel");
 		_pausePanel.Visible = false;
 		_pauseLayer.ProcessMode = Node.ProcessModeEnum.Always;
+		_pauseLayer.AddChild(new PauseInputRelay
+		{
+			Name = "PauseInputRelay",
+			EscapeWhenPaused = OnEscapeWhenPaused
+		});
 		TerminalUi.ApplyTheme(_pausePanel);
 
 		Button resumeButton = GetNode<Button>("PauseLayer/VBox/PausePanel/VBox/ResumeButton");
@@ -200,13 +211,64 @@ public partial class Game : Node3D
 		// Instantiate cartographer and skyline BEFORE spawning chunks (they need to exist)
 		_cartographer = new SpitefulCartographer { Name = "SpitefulCartographer" };
 		AddChild(_cartographer);
+		AddChild(new CartographyDebugOverlay { Name = "CartographyDebugOverlay" });
+		// Diorama contrast pass: subtle Midnight Indigo fog + lowered ambient + one orbiting accent light.
+		SetupDioramaAtmosphere();
+
+		var gmOverlay = new CelestialHearts2.Systems.TerminalGui.GmAnnouncementOverlay { Name = "GmAnnouncementOverlay" };
+		gmOverlay.BindCameraRig(_avatar?.CameraRig);
+		AddChild(gmOverlay);
+		AddChild(new CelestialHearts2.Systems.TerminalGui.GmDebugDeck { Name = "GmDebugDeck" });
+		StarLight.Instance?.Subscribe<ActionEventPayload>(StarLight.TopicActionEmitted, OnGameActionEvent);
+
+		// Procedural audio rig (non-autoload, routed through /root/StarLight & AudioManager buses).
+		var musicConductor = new CelestialHearts2.Systems.Audio.CelestialMusicConductor
+		{
+			Name = "CelestialMusicConductor",
+			SkyboxPath = new NodePath("../SpitefulCartographer/StarfieldSkybox")
+		};
+		var foleyEngine = new CelestialHearts2.Systems.Audio.CelestialFoleyEngine { Name = "CelestialFoleyEngine" };
+		var audioBridge = new CelestialHearts2.Systems.Audio.StarLightAudioBridge
+		{
+			Name = "StarLightAudioBridge",
+			MusicConductorPath = new NodePath("../CelestialMusicConductor"),
+			FoleyEnginePath = new NodePath("../CelestialFoleyEngine")
+		};
+		AddChild(musicConductor);
+		AddChild(foleyEngine);
+		AddChild(audioBridge);
+
+		var audioDebugLayer = new CanvasLayer { Name = "AudioDebugLayer", Layer = 110 };
+		var audioDebugDock = new CelestialHearts2.Systems.Audio.ProceduralAudioDebugDock
+		{
+			Name = "ProceduralAudioDebugDock",
+			Position = new Vector2(18f, 96f),
+			MusicConductorPath = new NodePath("../../CelestialMusicConductor"),
+			FoleyEnginePath = new NodePath("../../CelestialFoleyEngine")
+		};
+		audioDebugLayer.AddChild(audioDebugDock);
+		AddChild(audioDebugLayer);
 		
 		var scatter = new SkylineScatter { Name = "SkylineScatter" };
 		AddChild(scatter);
 		_scatter = scatter;
 
 		SpawnInitialChunks();
-		StartOrbitSequence();
+		SetupMonsters();
+		if (ShouldQuickStart())
+		{
+			RunQuickStartBypass();
+		}
+		else if (SceneManager.Instance == null || SceneManager.Instance.PendingStarfallIntro)
+		{
+			StartOrbitSequence();
+		}
+		else
+		{
+			// Skip Starfall intro when returning from menus, settings, or Continue/Load.
+			ApplyActiveSave();
+			FinishHandoff();
+		}
 
 		LogCameraState();
 		
@@ -231,6 +293,7 @@ public partial class Game : Node3D
 		AddChild(_ship);
 
 		_avatar = new PlayerAvatar { Name = "PlayerAvatar" };
+		_avatar.AddToGroup("player");
 		AddChild(_avatar);
 		
 		_camera = _avatar.CameraRig?.Camera;
@@ -259,7 +322,10 @@ public partial class Game : Node3D
 		_youEntity.Position = new Vector3(2f, gmY, -4f);
 		_youEntity.InitializeBeaconHeight(gmY);
 		AddChild(_youEntity);
-		_youEntity.Spoke += OnGmSpoke;
+		if (GmBrain.Instance != null)
+			GmBrain.Instance.Spoke += OnGmSpoke;
+		else
+			_youEntity.Spoke += OnGmSpoke;
 
 		// Setup camera anchors with terrain-aware heights after world boot
 		SetupCameraAnchors();
@@ -406,12 +472,18 @@ public partial class Game : Node3D
 
 		GD.Print("[Handoff] Cinematic.Current=false, Gameplay.Current=true");
 		_starfallState = StarfallState.Gameplay;
+		if (SceneManager.Instance != null)
+			SceneManager.Instance.PendingStarfallIntro = false;
 	}
 
 	public void DeliverGmStatusMessage()
 	{
 		int idx = _gmUpdateCount % GmStatusMessages.Length;
-		_youEntity?.SayTopic("starfall_hint", GmStatusMessages[idx]);
+		string line = GmStatusMessages[idx];
+		if (GmBrain.Instance != null)
+			GmBrain.Instance.TrySpeak("starfall_hint", line, tagCooldownSeconds: GmUpdateInterval - 0.1f);
+		else
+			_youEntity?.SayTopic("starfall_hint", line);
 		_gmUpdateCount++;
 	}
 
@@ -422,9 +494,15 @@ public partial class Game : Node3D
 
 	public void OnGmSpoke(string line)
 	{
-		WorldBlackboard.Instance?.SetFlag("gm.last_line", line);
 		if (_statusLabel != null)
 			_statusLabel.Text = "» " + line;
+	}
+
+	public override void _ExitTree()
+	{
+		if (GmBrain.Instance != null)
+			GmBrain.Instance.Spoke -= OnGmSpoke;
+		StarLight.Instance?.Unsubscribe<ActionEventPayload>(StarLight.TopicActionEmitted, OnGameActionEvent);
 	}
 
 	public void SetStreamTarget(Node3D target)
@@ -526,21 +604,56 @@ public partial class Game : Node3D
 		return targets;
 	}
 
-	public void OnMarkerEntered(Node3D body)
+	public void OnMarkerEntered(Node3D marker)
 	{
-		var marker = (ZoneMarker)body.GetParent();
-		if (marker.MarkerKind == "ship_entry")
+		if (marker is not ZoneMarker zm || _statusLabel == null)
+			return;
+
+		if (zm.MarkerKind == "ship_entry")
 			_statusLabel.Text = "Ship dock reached. Boarding sequence lands in phase 2b.";
 		else
-			_statusLabel.Text = $"Approaching {marker.Name}. Zone transition lands in phase 2b.";
+			_statusLabel.Text = $"Approaching {zm.Name}. Zone transition lands in phase 2b.";
 	}
+
+	private const float RydiaCycleFps = 4.0f;
+	private float _rydiaCycleAccum;
+	private int _rydiaCycleFrame;
 
 	public override void _Process(double delta)
 	{
+		float dt = (float)delta;
 		if (!GetTree().Paused)
-			_playtimeSeconds += (float)delta;
+		{
+			_playtimeSeconds += dt;
 
-		UpdateStarfallSequence((float)delta);
+			// Wrapped integer accumulator prevents long-session float TIME drift in shaders.
+			float step = 1.0f / RydiaCycleFps;
+			_rydiaCycleAccum += dt;
+			while (_rydiaCycleAccum >= step)
+			{
+				_rydiaCycleAccum -= step;
+				_rydiaCycleFrame = (_rydiaCycleFrame + 1) & 7; // 0..7 modulo 8
+				RenderingServer.GlobalShaderParameterSet("rydia_cycle_frame", _rydiaCycleFrame);
+			}
+		}
+
+		if (_avatar != null && IsInstanceValid(_avatar))
+			RenderingServer.GlobalShaderParameterSet("player_world_pos", _avatar.GlobalPosition);
+
+		if (_dioramaOrbitLight != null && IsInstanceValid(_dioramaOrbitLight))
+		{
+			_dioramaLightPhase = (_dioramaLightPhase + dt * 0.45f) % Mathf.Tau;
+			Node3D anchor = (_avatar != null && _avatar.Visible) ? _avatar : _ship;
+			if (anchor != null && IsInstanceValid(anchor))
+			{
+				Vector3 offset = new Vector3(Mathf.Cos(_dioramaLightPhase) * 6.0f, 3.8f, Mathf.Sin(_dioramaLightPhase) * 6.0f);
+				_dioramaOrbitLight.GlobalPosition = anchor.GlobalPosition + offset;
+			}
+			float blend = 0.5f + 0.5f * Mathf.Sin(_dioramaLightPhase * 0.5f);
+			_dioramaOrbitLight.LightColor = new Color("#F5B971").Lerp(new Color("#4FD1E8"), blend);
+		}
+
+		UpdateStarfallSequence(dt);
 	}
 
 	public void UpdateStarfallSequence(float delta)
@@ -676,17 +789,111 @@ public partial class Game : Node3D
 
 	public void OnSavePressed()
 	{
-		SaveManager.Instance.SaveProgress(_playtimeSeconds);
-		// Placeholder: show a "Game Saved" toast once UI polish lands.
+		var zone = ZoneManager.Instance?.CurrentZone;
+		Vector3 avatarPos = _avatar != null ? _avatar.GlobalPosition : ShipDropEnd;
+		float avatarYaw = _avatar != null ? _avatar.Rotation.Y : 0f;
+
+		SaveManager.Instance.SaveSlot(
+			SaveManager.Instance.ActiveSlotId,
+			_playtimeSeconds,
+			_storySeed,
+			ZoneManager.Instance?.WorldSeed ?? 12345,
+			zone?.Id ?? "origin_planet",
+			zone?.Name ?? "Home World",
+			avatarPos,
+			avatarYaw,
+			WorldBlackboard.Instance?.Flags);
+	}
+
+	/// <summary>
+	/// Restores playtime, seeds, blackboard flags, zone seed, and avatar transform from SaveManager.ActiveSaveData.
+	/// Falls back safely to ShipDropEnd if any field is missing.
+	/// </summary>
+	private void ApplyActiveSave()
+	{
+		var data = SaveManager.Instance?.ActiveSaveData;
+		if (data == null || data.Count == 0)
+		{
+			if (_avatar != null)
+				_avatar.GlobalPosition = ShipDropEnd + new Vector3(0f, 1.0f, 0f);
+			return;
+		}
+
+		if (data.TryGetValue("playtime_seconds", out Variant pt))
+			_playtimeSeconds = pt.AsSingle();
+
+		if (data.TryGetValue("story_seed", out Variant ss))
+			_storySeed = ss.AsInt32();
+
+		if (data.TryGetValue("world_seed", out Variant ws) && ZoneManager.Instance != null)
+			ZoneManager.Instance.WorldSeed = ws.AsInt32();
+
+		if (data.TryGetValue("blackboard_flags", out Variant bf) && bf.VariantType == Variant.Type.Dictionary && WorldBlackboard.Instance != null)
+		{
+			WorldBlackboard.Instance.Flags.Clear();
+			foreach (var kvp in bf.AsGodotDictionary())
+			{
+				if (kvp.Key.VariantType == Variant.Type.String && kvp.Value.VariantType == Variant.Type.String)
+					WorldBlackboard.Instance.Flags[kvp.Key.AsString()] = kvp.Value.AsString();
+			}
+		}
+
+		if (_avatar != null)
+		{
+			Vector3 pos = ShipDropEnd + new Vector3(0f, 1.0f, 0f);
+			if (data.TryGetValue("avatar_pos", out Variant ap) && ap.VariantType == Variant.Type.Dictionary)
+			{
+				var posDict = ap.AsGodotDictionary();
+				if (posDict.ContainsKey("x") && posDict.ContainsKey("y") && posDict.ContainsKey("z"))
+					pos = new Vector3(posDict["x"].AsSingle(), posDict["y"].AsSingle(), posDict["z"].AsSingle());
+			}
+			_avatar.GlobalPosition = pos;
+
+			if (data.TryGetValue("avatar_yaw", out Variant ay))
+				_avatar.Rotation = new Vector3(_avatar.Rotation.X, ay.AsSingle(), _avatar.Rotation.Z);
+		}
+	}
+
+	private SettingsMenu _settingsOverlay;
+
+	private void OnEscapeWhenPaused()
+	{
+		if (_settingsOverlay != null && IsInstanceValid(_settingsOverlay))
+			_settingsOverlay.CloseOverlay();
+		else
+			OnResumePressed();
 	}
 
 	public void OnSettingsPressed()
 	{
-		SceneManager.Instance.GoTo(SceneManager.SettingsMenuPath);
+		if (_settingsOverlay != null && IsInstanceValid(_settingsOverlay))
+			return;
+
+		var scene = GD.Load<PackedScene>(SceneManager.SettingsMenuPath);
+		if (scene == null)
+			return;
+
+		_settingsOverlay = scene.Instantiate<SettingsMenu>();
+		_settingsOverlay.IsModalOverlay = true;
+		_settingsOverlay.ProcessMode = Node.ProcessModeEnum.Always;
+		_settingsOverlay.Closed += () =>
+		{
+			_settingsOverlay = null;
+			if (_pausePanel != null)
+			{
+				_pausePanel.Visible = true;
+				GetNode<Button>("PauseLayer/VBox/PausePanel/VBox/PauseOptionsButton").GrabFocus();
+			}
+		};
+
+		if (_pausePanel != null)
+			_pausePanel.Visible = false;
+		_pauseLayer.AddChild(_settingsOverlay);
 	}
 
 	public void OnMainMenuPressed()
 	{
+		SetPause(false);
 		SceneManager.Instance.GoTo(SceneManager.MainMenuPath);
 	}
 
@@ -761,7 +968,6 @@ public partial class Game : Node3D
 	{
 		bool paused = !_pausePanel.Visible;
 		SetPause(paused);
-		_pausePanel.Visible = paused;
 		if (paused)
 			GetNode<Button>("PauseLayer/VBox/PausePanel/VBox/ResumeButton").GrabFocus();
 	}
@@ -769,6 +975,17 @@ public partial class Game : Node3D
 	private void SetPause(bool paused)
 	{
 		GetTree().Paused = paused;
+		if (_pausePanel != null)
+			_pausePanel.Visible = paused;
+
+		if (paused)
+		{
+			_lookOnly = false;
+			_lookMove = false;
+			if (_avatar != null)
+				_avatar.MouseWish = Vector3.Zero;
+			Input.MouseMode = Input.MouseModeEnum.Visible;
+		}
 	}
 
 	// Log camera state for MCP inspection
@@ -806,6 +1023,8 @@ public partial class Game : Node3D
 		_gmUpdateCount = 0;
 
 		// Start orbit sequence (6s - slowed down by half)
+		if (SceneManager.Instance != null)
+			SceneManager.Instance.PendingStarfallIntro = true;
 		SpawnInitialChunks();
 		StartOrbitSequence();
 	}
@@ -814,9 +1033,10 @@ public partial class Game : Node3D
 	private void SpawnInitialChunks()
 	{
 		if (_cartographer == null || _scatter == null) return;
-		{
-			_cartographer.Target = _avatar; // Or _ship during re-entry, then swapped to _avatar at line 425!
-		}
+
+		_cartographer.Target = _avatar;
+		_scatter.Target = _avatar;
+		_scatter.SampleTerrainHeight = GetTerrainHeightAt;
 
 		GD.Print("[Game] Spawning initial terrain chunks");
 
@@ -842,7 +1062,9 @@ public partial class Game : Node3D
 		};
 
 		string gmLine = WorldBlackboard.Instance != null ? WorldBlackboard.Instance.GetFlag("gm_last_line", "") : "";
-		string weaveTag = ZoneManager.AetherWeave != null ? ZoneManager.AetherWeave.GetHashCode().ToString() : "0";
+		string weaveTag = ZoneManager.AetherWeave != null
+			? CartographerMath.CombineSeed64((ulong)(uint)_cartographer._terrainBaseSeed, ZoneManager.Instance?.CurrentZone?.Id ?? "").ToString()
+			: "0";
 
 		// WHAT: Forge initial chunks using the shared _terrainBaseSeed instead of a per-cell seed.
 		// WHY: Deriving a unique seed per cell caused each chunk to sample a completely different
@@ -853,15 +1075,282 @@ public partial class Game : Node3D
 		foreach (var cell in initialCells)
 		{
 			Vector2 worldOffset = new Vector2(cell.X * chunkWorldSize, cell.Y * chunkWorldSize);
-			var data = LithoForgeBasalt.Forge(_cartographer._terrainBaseSeed, worldOffset, (int)_cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f);
+			var chunkBounds = new Rect2(worldOffset.X, worldOffset.Y, chunkWorldSize, chunkWorldSize);
+			var activeSites = new System.Collections.Generic.List<SpitefulCartography.WorldFeatureSite>(
+				_cartographer.Manifest.GetSitesInBounds(chunkBounds));
+			var data = LithoForgeBasalt.Forge(_cartographer._terrainBaseSeed, worldOffset, (int)_cartographer.ChunkGridSize, _cartographer.ChunkCellSize, padRadius: 12f, activeSites: activeSites);
 			_cartographer.SpawnChunk(cell, data);
 		}
 
 		GD.Print($"[Game] Spawned {initialCells.Length} initial chunks around ship drop");
 	}
 
+	/// <summary>
+	/// Wires MonsterFactory, EncounterTriggerBridge, and MonsterNpcPool into the live overworld
+	/// and spawns a small pack of roaming test monsters with dual-evolution VoidFlux visuals.
+	/// </summary>
+	private void SetupMonsters()
+	{
+		_monsterFactory = new MonsterFactory("res://data/enemies.json");
+
+		_battleSystem = new CtbEncounterPrototype
+		{
+			Name = "CtbEncounterPrototype",
+			EmbeddedInOverworld = true
+		};
+		AddChild(_battleSystem);
+		_battleSystem.OnEncounterFinished += OnBattleEncounterFinished;
+
+		_encounterBridge = new EncounterTriggerBridge
+		{
+			Name = "EncounterTriggerBridge",
+			BattleSystemPath = _battleSystem.GetPath()
+		};
+		_encounterBridge.CreateEnemiesFromFactory = key => _monsterFactory.CreateEncounterGroup(key, dangerTier: 1);
+		_encounterBridge.FetchPartyFromEntityStats = () => new List<(string, string, int, int, IEnumerable<string>)>
+		{
+			("player_pilot", "Wheels", 18, 120, System.Array.Empty<string>())
+		};
+		_encounterBridge.FetchActiveWorldFlags = () =>
+		{
+			var flags = new HashSet<string>();
+			if (WorldBlackboard.Instance != null)
+				foreach (var kvp in WorldBlackboard.Instance.Flags)
+					flags.Add(kvp.Key);
+			return flags;
+		};
+		AddChild(_encounterBridge);
+
+		_monsterPool = new MonsterNpcPool { Name = "MonsterNpcPool", InitialPoolSize = 8 };
+		AddChild(_monsterPool);
+
+		var zone = ZoneManager.Instance?.CurrentZone;
+		var zoneCtx = zone != null
+			? ZoneVisualContext.FromSeed(zone.DerivedPaletteSeed, zone.Id)
+			: ZoneVisualContext.FromSeed(1337, "origin_planet");
+
+		var archetypeList = new List<string>(_monsterFactory.ArchetypeIds);
+		if (archetypeList.Count == 0)
+			archetypeList.Add("iron_sentinel");
+
+		Vector2[] spawnOffsets =
+		{
+			new(22f, -14f),
+			new(-20f, -18f),
+			new(28f, 16f),
+			new(-24f, 18f)
+		};
+
+		for (int i = 0; i < spawnOffsets.Length; i++)
+		{
+			float wx = ShipDropEndBase.X + spawnOffsets[i].X;
+			float wz = ShipDropEndBase.Z + spawnOffsets[i].Y;
+			float wy = GetTerrainHeightAt(wx, wz) + 0.2f;
+			string archetypeId = archetypeList[i % archetypeList.Count];
+			int dangerTier = i % 3; // Showcases stages 0, 1, 2 evolution rim pulse
+
+			var npc = _monsterPool.Acquire(
+				_encounterBridge,
+				new Vector3(wx, wy, wz),
+				archetypeId,
+				behavior: OverworldMonsterNpc.AiBehaviorMode.Wander);
+
+			var sharedMat = _monsterPool.GetOrCreateEvolutionMaterial(archetypeId, zoneCtx);
+			npc.ApplyEvolutionVisuals(zoneCtx, dangerTier, fluxTag: "VoidFlux", sharedMaterial: sharedMat);
+		}
+
+		GD.Print($"[Game] Spawned {spawnOffsets.Length} roaming monsters ({_monsterFactory.ArchetypeCount} archetypes loaded).");
+	}
+
+	private void OnBattleEncounterFinished(EncounterResult result)
+	{
+		if (_battleSystem != null)
+			_battleSystem.Visible = false;
+
+		if (_camera != null)
+			_camera.Current = true;
+
+		if (_avatar != null)
+			_avatar.InputLocked = false;
+	}
+
 	// Trigger camera state logging (for MCP inspection or debugging)
 	public void InspectCameras() => LogCameraState();
+
+	private OmniLight3D _dioramaOrbitLight;
+	private float _dioramaLightPhase;
+	private Node3D _activeShipHull;
+	private Node3D _hookBeaconNode;
+	private Vector3 _hookBeaconPos;
+	private bool _hasHookBeacon;
+
+	/// <summary>Unified ship swap seam: persists codename, rebuilds hull via ShipAssembler, emits ship_swapped.</summary>
+	public void SwapActiveShip(string codename, bool emitEvent = true)
+	{
+		string safe = string.IsNullOrWhiteSpace(codename) ? "KEEL-0" : codename;
+		SaveManager.Instance?.SetSelectedShipCodename(safe);
+
+		if (_ship != null && IsInstanceValid(_ship))
+		{
+			if (_activeShipHull != null && IsInstanceValid(_activeShipHull))
+				_activeShipHull.QueueFree();
+
+			int seed = CelestialHearts2.Systems.Tracery.TracerySeedRegistry.Derive(
+				ZoneManager.Instance?.WorldSeed ?? 1337, "ship:" + safe);
+			var cfg = new ShipConfig(
+				ShipId: safe,
+				Callsign: safe,
+				Seed: seed,
+				FluxTag: safe.Contains("VOID") ? "void" : "lunar",
+				BaseShape: safe.Contains("CAP") ? "capsule" : "box",
+				HullScale: 1.0f,
+				FidelityTier: VisualFidelityTier.Pixel16Bit,
+				EquippedParts: new System.Collections.Generic.Dictionary<ShipPartSlot, ShipPartRef>(),
+				NarrativeTagIds: System.Array.Empty<string>(),
+				Traits: new System.Collections.Generic.Dictionary<string, string>());
+			_activeShipHull = ShipAssembler.BuildHull(cfg);
+			_ship.AddChild(_activeShipHull);
+		}
+
+		if (emitEvent)
+		{
+			StarLight.Instance?.EmitAction(
+				"ship_swapped",
+				nameof(Game),
+				new System.Collections.Generic.Dictionary<string, string> { ["codename"] = safe });
+		}
+	}
+
+	/// <summary>Unified identity swap seam shared by player/GM swaps.</summary>
+	public void SwapActiveIdentity(GameEntity next)
+	{
+		if (next == null) return;
+		_youEntity?.Become(next);
+		WorldBlackboard.Instance?.SetFlag("player.identity", next.DisplayName);
+	}
+
+	/// <summary>Teleports the player to the active SeedExplorationHookCommand beacon and completes arrival.</summary>
+	public void WarpToActiveHook()
+	{
+		if (!_hasHookBeacon || _avatar == null || !IsInstanceValid(_avatar))
+			return;
+
+		_avatar.GlobalPosition = _hookBeaconPos + new Vector3(0f, 1.8f, 2.2f);
+		StarLight.Instance?.EmitAction(
+			"hook_reached",
+			nameof(Game),
+			new System.Collections.Generic.Dictionary<string, string> { ["quest_id"] = "hook_anomaly" });
+	}
+
+	private void OnGameActionEvent(ActionEventPayload evt)
+	{
+		if (evt.ActionId == "exploration_hook_seeded")
+		{
+			Vector3 basePos = _avatar != null && IsInstanceValid(_avatar) ? _avatar.GlobalPosition : ShipDropEnd;
+			float bx = basePos.X + 14f;
+			float bz = basePos.Z - 12f;
+			float by = GetTerrainHeightAt(bx, bz);
+			_hookBeaconPos = new Vector3(bx, by, bz);
+			_hasHookBeacon = true;
+
+			if (_hookBeaconNode != null && IsInstanceValid(_hookBeaconNode))
+				_hookBeaconNode.QueueFree();
+
+			_hookBeaconNode = new Node3D { Name = "ExplorationHookBeacon" };
+			var mat = new StandardMaterial3D
+			{
+				AlbedoColor = new Color("#4FD1E8"),
+				EmissionEnabled = true,
+				Emission = new Color("#4FD1E8"),
+				EmissionEnergyMultiplier = 2.6f
+			};
+			_hookBeaconNode.AddChild(new MeshInstance3D { Mesh = new CylinderMesh { TopRadius = 0.2f, BottomRadius = 0.55f, Height = 5.0f }, MaterialOverride = mat, Position = new Vector3(0f, 2.5f, 0f) });
+			var hitBody = new HookBeaconTarget();
+			hitBody.AddChild(new CollisionShape3D { Shape = new CylinderShape3D { Radius = 0.9f, Height = 5.0f }, Position = new Vector3(0f, 2.5f, 0f) });
+			_hookBeaconNode.AddChild(hitBody);
+			AddChild(_hookBeaconNode);
+			_hookBeaconNode.GlobalPosition = _hookBeaconPos;
+		}
+	}
+
+	private sealed partial class HookBeaconTarget : StaticBody3D, CelestialHearts2.Systems.Combat.IBusterTarget
+	{
+		public void OnBusterHit(CelestialHearts2.Systems.Combat.BusterHitContext hit)
+		{
+			StarLight.Instance?.EmitAction(
+				"anomaly_blasted",
+				nameof(HookBeaconTarget),
+				new System.Collections.Generic.Dictionary<string, string> { ["quest_id"] = "hook_anomaly" });
+		}
+	}
+
+	private void SetupDioramaAtmosphere()
+	{
+		var envNode = GetNodeOrNull<WorldEnvironment>("WorldEnvironment");
+		if (envNode == null)
+		{
+			envNode = new WorldEnvironment { Name = "WorldEnvironment" };
+			AddChild(envNode);
+		}
+
+		if (envNode.Environment == null)
+			envNode.Environment = new Godot.Environment();
+
+		var env = envNode.Environment;
+		env.AmbientLightSource = Godot.Environment.AmbientSource.Color;
+		env.AmbientLightColor = new Color("#1A2742");
+		env.AmbientLightEnergy = 0.42f;
+		env.FogEnabled = true;
+		env.FogLightColor = new Color("#081120"); // Midnight Indigo
+		env.FogDensity = 0.0045f;
+		env.FogSkyAffect = 0.35f;
+
+		_dioramaOrbitLight = new OmniLight3D
+		{
+			Name = "DioramaOrbitLight",
+			OmniRange = 22.0f,
+			LightEnergy = 2.4f,
+			LightColor = new Color("#F5B971"),
+			ShadowEnabled = false
+		};
+		AddChild(_dioramaOrbitLight);
+	}
+
+	private bool ShouldQuickStart()
+	{
+		if (QuickStartInDebug && OS.IsDebugBuild())
+			return true;
+
+		foreach (string arg in OS.GetCmdlineArgs())
+		{
+			if (string.Equals(arg, "--quick", System.StringComparison.OrdinalIgnoreCase))
+				return true;
+		}
+		foreach (string arg in OS.GetCmdlineUserArgs())
+		{
+			if (string.Equals(arg, "--quick", System.StringComparison.OrdinalIgnoreCase))
+				return true;
+		}
+		return false;
+	}
+
+	private void RunQuickStartBypass()
+	{
+		if (_ship != null)
+		{
+			_shipSpawned = true;
+			_ship.GlobalPosition = ShipDropEnd;
+			_ship.Visible = true;
+			_ship.SetPhysicsProcess(false);
+		}
+		if (_avatar != null)
+			SetStreamTarget(_avatar);
+		else if (_ship != null)
+			SetStreamTarget(_ship);
+
+		FinishHandoff();
+		GD.Print("[QuickStart] Bypassed Starfall intro -> StarfallState.Gameplay");
+	}
 
 	// Start 12-second orbit around landing pad before ship spawn
 	private void StartOrbitSequence()
@@ -879,6 +1368,7 @@ public partial class Game : Node3D
 		// Position ship above landing pad
 		_ship.GlobalPosition = new Vector3(ShipDropStart.X, ShipSpawnHeight, ShipDropStart.Z);
 		_ship.Visible = true;
+		SwapActiveShip(SaveManager.Instance?.GetSelectedShipCodename() ?? "KEEL-0", emitEvent: false);
 
 		// Start free-fall physics (apply gravity)
 		_ship.SetPhysicsProcess(true);

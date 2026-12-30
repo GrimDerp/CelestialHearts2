@@ -84,7 +84,9 @@ public partial class BusterEmitter : Node
 
 		var evt = new ShotFiredEvent(origin, aimDir, cfg, owner);
 		ShotFired?.Invoke(evt);
-		StarLight.Instance?.Publish(StarLight.TopicShotFired, evt);
+		var bus = GetNodeOrNull<StarLight>("/root/StarLight");
+		bus?.Publish(StarLight.TopicShotFired, evt);
+		bus?.Publish("buster.fired", origin);
 		return true;
 	}
 

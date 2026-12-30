@@ -1,0 +1,1780 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CelestialHearts2: ShipAI Schema &amp; Offline Boot Key Spec</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* Utilitarian + developer spec · compact answer-first hero · section order: overview -> architecture -> test vectors -> checklist -> files · IBM Plex Sans + IBM Plex Mono · crisp white #FFFFFF / Midnight Indigo #10223B · radius 0 · emphasis numeral 27 chars · signature SVG byte layout · inline SVG diagrams */
+:root {
+  --paper: #FFFFFF;
+  --ink: #10223B;
+  --ink2: #1E324F;
+  --mute: #4A5A70;
+  --hair: #D2DAE4;
+  --accent: #0B6E8A;
+  --accent-text: #08546A;
+  --code-bg: #F4F6F9;
+  --pad-x: clamp(24px, 8vw, 96px);
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-size: 16px;
+  line-height: 1.55;
+}
+body {
+  padding: 56px var(--pad-x) 84px;
+}
+h1, h2, h3 {
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+  text-wrap: pretty;
+  margin: 0;
+}
+h1 {
+  font-size: clamp(34px, 4.5vw, 52px);
+  max-width: 24ch;
+}
+h2 {
+  font-size: clamp(22px, 2.6vw, 30px);
+  margin-bottom: 14px;
+}
+h3 {
+  font-size: 18px;
+  margin: 26px 0 8px;
+}
+p {
+  margin: 0 0 14px;
+  max-width: 72ch;
+  color: var(--ink2);
+}
+ul, ol {
+  margin: 0 0 16px;
+  padding-left: 22px;
+  max-width: 72ch;
+  color: var(--ink2);
+}
+li {
+  margin-bottom: 8px;
+}
+code, pre {
+  font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 13px;
+}
+p code, li code, td code {
+  background: var(--code-bg);
+  color: var(--ink);
+  padding: 1px 5px;
+  font-size: 13px;
+}
+pre {
+  margin: 10px 0 0;
+  padding: 14px 16px;
+  background: var(--code-bg);
+  border-top: 2px solid var(--ink);
+  border-bottom: 1px solid var(--hair);
+  overflow-x: auto;
+  line-height: 1.45;
+  color: var(--ink);
+}
+.hero {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 28px;
+  align-items: end;
+  padding-bottom: 28px;
+  border-bottom: 2px solid var(--ink);
+}
+.deck {
+  margin-top: 14px;
+  font-size: 17px;
+  color: var(--mute);
+  max-width: 66ch;
+}
+.hero-metric {
+  text-align: right;
+  white-space: nowrap;
+}
+.hero-num {
+  font-size: clamp(44px, 5vw, 68px);
+  font-weight: 700;
+  line-height: 0.95;
+  color: var(--accent-text);
+  letter-spacing: -0.03em;
+}
+.hero-sub {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  color: var(--mute);
+  margin-top: 6px;
+}
+.sec-s {
+  margin-top: 56px;
+  padding-top: 28px;
+  border-top: 1px solid var(--hair);
+}
+.strip-3 {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 24px;
+  margin-top: 20px;
+}
+.strip-3 > div {
+  padding-top: 12px;
+  border-top: 1px solid var(--ink);
+}
+.strip-val {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--ink);
+  margin-bottom: 4px;
+}
+.strip-desc {
+  font-size: 14px;
+  color: var(--mute);
+  margin: 0;
+}
+figure {
+  margin: 24px 0;
+}
+.fig-title {
+  font-size: 19px;
+  font-weight: 700;
+  line-height: 1.3;
+  color: var(--ink);
+  margin-bottom: 10px;
+}
+figcaption {
+  font-size: 12px;
+  color: var(--mute);
+  margin-top: 8px;
+  font-family: "IBM Plex Mono", monospace;
+}
+.table-wrap {
+  overflow-x: auto;
+  margin: 18px 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+th, td {
+  text-align: left;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--hair);
+  vertical-align: top;
+}
+th {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  color: var(--ink);
+  border-bottom: 2px solid var(--ink);
+  font-weight: 500;
+}
+td.num {
+  white-space: nowrap;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 13px;
+}
+.status-pass {
+  color: #0D5C3B;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.status-fail {
+  color: #8E1B24;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+}
+.note-line {
+  border-left: 3px solid var(--accent);
+  padding: 6px 0 6px 16px;
+  margin: 18px 0;
+  max-width: 72ch;
+}
+.note-line p {
+  margin: 0;
+  font-size: 15px;
+}
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  margin: 14px 0;
+}
+.swatch {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 12px;
+  color: var(--ink);
+}
+.swatch-chip {
+  width: 18px;
+  height: 18px;
+  border: 1px solid var(--ink);
+  display: inline-block;
+}
+@media screen and (max-width: 760px) {
+  .hero { grid-template-columns: 1fr; }
+  .hero-metric { text-align: left; }
+  .strip-3 { grid-template-columns: 1fr; }
+}
+@media print {
+  @page { size: A4; margin: 12mm 8mm; background: var(--paper, #fff); }
+  :root { --pad-x: 4mm; }
+  html, body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  body { margin: 0 !important; padding: 0 var(--pad-x) !important; }
+  *:not(.img-wrap) { overflow: visible !important; }
+  * { white-space: normal !important; }
+  section, .sec, .sec-s { margin-top: 32px !important; }
+  table { display: table !important; width: 100% !important; max-width: 100% !important; table-layout: auto !important; border-collapse: collapse; font-size: 12px; }
+  thead { display: table-header-group; }
+  tfoot { display: table-row-group; }
+  th, td { overflow-wrap: break-word; padding: 6px 8px !important; }
+  img, svg { max-width: 100% !important; max-height: 185mm; height: auto; }
+  pre, code { white-space: pre-wrap !important; overflow-wrap: break-word; }
+  tr, li, dt, dd, img, svg, figure, blockquote, pre, article, section > div > div, section > div:has(> h2:last-child, > h3:last-child) { break-inside: avoid; }
+  h1, h2, h3, h4, h5, h6, dt, :first-child:has(+ h2, + h3, + h4) { break-after: avoid; break-inside: avoid; }
+  p { orphans: 3; widows: 3; }
+  main > :last-child, section:last-child, ol:last-child, ul:last-child, li:last-child { margin-bottom: 0 !important; }
+  .strip-3 { break-inside: avoid; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header class="hero">
+    <div>
+      <h1>Deterministic ShipAI Registry &amp; Offline Boot Keys for CelestialHearts2</h1>
+      <p class="deck">Strict Draft 2020-12 JSON Schema, zero-dependency .NET 8/9 C# DTOs and fallback factory, and a 27-character truncated HMAC-SHA256 Boot Key validator with verified Python CLI test vectors.</p>
+    </div>
+    <div class="hero-metric">
+      <div class="hero-num">27</div>
+      <div class="hero-sub">chars / Boot Key (&lt;40 cap)</div>
+    </div>
+  </header>
+
+  <section class="sec-s">
+    <div class="strip-3">
+      <div>
+        <div class="strip-val">0 external deps</div>
+        <p class="strip-desc">Uses only <code>System.Text.Json</code>, <code>System.Security.Cryptography</code>, and Python 3 stdlib.</p>
+      </div>
+      <div>
+        <div class="strip-val">KEEL-0 safe fallback</div>
+        <p class="strip-desc">Missing additive packs log <code>MISSING_PACK_FALLBACK</code> and never crash save loads.</p>
+      </div>
+      <div>
+        <div class="strip-val">Python verified</div>
+        <p class="strip-desc">Schema, 5 negative tests, and 3 CLI vectors passed; <code>dotnet</code> is not installed in this VM.</p>
+      </div>
+    </div>
+
+    <div class="note-line">
+      <p><strong>Architectural tradeoff on Boot Key signing:</strong> An Ed25519 or ECDSA P-256 signature is 64 bytes (512 bits), which encodes to 103 Base32 characters before prefix or payload (~121 chars total). It cannot fit under a 40-character human-typeable limit. Truncated HMAC-SHA256 (5 bytes / 40 bits = 8 Base32 chars) produces a 27-character key with zero NuGet packages and constant-time <code>CryptographicOperations.FixedTimeEquals</code> verification. Because HMAC is symmetric, a determined reverse-engineer can extract the secret from the binary; this is an appropriate friction-free tradeoff for single-player indie cosmetic unlocks, and <code>IBootKeySigner</code> / <code>IBootKeyVerifier</code> preserve a drop-in path to longer QR-only Ed25519 tokens later.</p>
+    </div>
+  </section>
+
+  <section class="sec-s">
+    <h2>Boot Key Binary Layout &amp; 3-Stage Evolution Pipeline</h2>
+    <p>Every Boot Key packs version, entitlement type, big-endian item ID, and a mapped 32-bit campaign tag into exactly 8 bytes, then appends a 5-byte truncated HMAC-SHA256 tag over <code>"HTP1|" + payload</code>.</p>
+
+    <figure>
+      <div class="fig-title">An 8-byte payload plus a 40-bit MAC encodes into a 27-character printable key</div>
+      <svg viewBox="0 0 720 175" width="100%" role="img" aria-label="Boot Key byte layout diagram">
+        <rect x="10" y="18" width="90" height="58" fill="#10223B"/>
+        <text x="55" y="44" text-anchor="middle" fill="#FFFFFF" font-family="IBM Plex Mono, monospace" font-size="14" font-weight="500">HTP1-</text>
+        <text x="55" y="64" text-anchor="middle" fill="#D2DAE4" font-family="IBM Plex Sans, sans-serif" font-size="12">prefix (5)</text>
+
+        <rect x="106" y="18" width="56" height="58" fill="#F4F6F9" stroke="#10223B" stroke-width="1.5"/>
+        <text x="134" y="43" text-anchor="middle" fill="#10223B" font-family="IBM Plex Mono, monospace" font-size="13">ver</text>
+        <text x="134" y="63" text-anchor="middle" fill="#4A5A70" font-family="IBM Plex Sans, sans-serif" font-size="12">1 B</text>
+
+        <rect x="166" y="18" width="68" height="58" fill="#F4F6F9" stroke="#10223B" stroke-width="1.5"/>
+        <text x="200" y="43" text-anchor="middle" fill="#10223B" font-family="IBM Plex Mono, monospace" font-size="13">type</text>
+        <text x="200" y="63" text-anchor="middle" fill="#4A5A70" font-family="IBM Plex Sans, sans-serif" font-size="12">1 B enum</text>
+
+        <rect x="238" y="18" width="84" height="58" fill="#F4F6F9" stroke="#10223B" stroke-width="1.5"/>
+        <text x="280" y="43" text-anchor="middle" fill="#10223B" font-family="IBM Plex Mono, monospace" font-size="13">item_id</text>
+        <text x="280" y="63" text-anchor="middle" fill="#4A5A70" font-family="IBM Plex Sans, sans-serif" font-size="12">2 B BE</text>
+
+        <rect x="326" y="18" width="136" height="58" fill="#F4F6F9" stroke="#10223B" stroke-width="1.5"/>
+        <text x="394" y="43" text-anchor="middle" fill="#10223B" font-family="IBM Plex Mono, monospace" font-size="13">campaign_code</text>
+        <text x="394" y="63" text-anchor="middle" fill="#4A5A70" font-family="IBM Plex Sans, sans-serif" font-size="12">4 B BE</text>
+
+        <rect x="468" y="18" width="24" height="58" fill="#FFFFFF"/>
+        <text x="480" y="51" text-anchor="middle" fill="#10223B" font-family="IBM Plex Mono, monospace" font-size="18">-</text>
+
+        <rect x="498" y="18" width="212" height="58" fill="#0B6E8A"/>
+        <text x="604" y="43" text-anchor="middle" fill="#FFFFFF" font-family="IBM Plex Mono, monospace" font-size="13" font-weight="500">HMAC-SHA256[:5]</text>
+        <text x="604" y="63" text-anchor="middle" fill="#FFFFFF" font-family="IBM Plex Sans, sans-serif" font-size="12">5 B (40 bits) = 8 Base32 chars</text>
+
+        <line x1="106" y1="90" x2="462" y2="90" stroke="#10223B" stroke-width="1.2"/>
+        <line x1="106" y1="84" x2="106" y2="96" stroke="#10223B" stroke-width="1.2"/>
+        <line x1="462" y1="84" x2="462" y2="96" stroke="#10223B" stroke-width="1.2"/>
+        <text x="284" y="112" text-anchor="middle" fill="#10223B" font-family="IBM Plex Mono, monospace" font-size="12">8-byte payload -&gt; 13 Base32 chars (unpadded RFC 4648)</text>
+
+        <text x="10" y="148" fill="#4A5A70" font-family="IBM Plex Mono, monospace" font-size="12">Example (Vector 1): HTP1-AEBQAZIAAAAAC-I7EAUHNT  (5 + 13 + 1 + 8 = 27 chars)</text>
+      </svg>
+      <figcaption>Total length is 27 chars (13 chars under the 40-char cap). Entitlements: 1=SKIN, 2=SHADER, 3=CHASSIS.</figcaption>
+    </figure>
+
+    <p>Canonical <code>KEEL-0</code> 16-bit palette lock consumed by <code>PixelPaletteForge</code> and <code>ZoneVisualContext</code>:</p>
+    <div class="swatch-row">
+      <span class="swatch"><span class="swatch-chip" style="background:#10223B;"></span>#10223B Midnight Indigo</span>
+      <span class="swatch"><span class="swatch-chip" style="background:#E86F74;"></span>#E86F74 Pyrotechnic Coral</span>
+      <span class="swatch"><span class="swatch-chip" style="background:#4FD1E8;"></span>#4FD1E8 Electric Cyan</span>
+      <span class="swatch"><span class="swatch-chip" style="background:#F5B971;"></span>#F5B971 Lantern Amber</span>
+      <span class="swatch"><span class="swatch-chip" style="background:#23262E;"></span>#23262E Charcoal Ink</span>
+    </div>
+  </section>
+
+  <section class="sec-s">
+    <h2>Verified Deterministic Test Vectors &amp; Validation Output</h2>
+    <p>All three vectors below were generated and verified directly by executing <code>tools/mint_boot_key.py</code> with secret <code>CH2_DEV_TEST_SECRET_DO_NOT_SHIP_2026</code> (dev test secret only — replace via environment variable / build-time secret injection for production).</p>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Vector</th>
+            <th>Token (27 chars)</th>
+            <th>Payload Hex</th>
+            <th>Sig Hex</th>
+            <th>Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Coloring Book CHASSIS #101 (<code>COLORING_BOOK_1</code>)</td>
+            <td class="num">HTP1-AEBQAZIAAAAAC-I7EAUHNT</td>
+            <td class="num">0103006500000001</td>
+            <td class="num">47C80A1DB3</td>
+            <td class="status-pass">VALID (OK)</td>
+          </tr>
+          <tr>
+            <td>Shader Unlock SHADER #42 (<code>LAUNCH_SHADER_1</code>)</td>
+            <td class="num">HTP1-AEBAAKQAAAAAE-ZDAE2UCX</td>
+            <td class="num">0102002A00000002</td>
+            <td class="num">C8C04D5057</td>
+            <td class="status-pass">VALID (OK)</td>
+          </tr>
+          <tr>
+            <td>Tampered Sig (Vector 1 char 1 flipped <code>I-&gt;A</code>)</td>
+            <td class="num">HTP1-AEBQAZIAAAAAC-A7EAUHNT</td>
+            <td class="num">0103006500000001</td>
+            <td class="num">07C80A1DB3</td>
+            <td class="status-fail">SIGNATURE_MISMATCH</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <p>Schema verification log run with Python <code>3.11.2</code> and <code>jsonschema 4.23.0</code> (<code>Draft202012Validator</code>):</p>
+    <pre>ShipAiSchema.json: VALID Draft 2020-12 schema
+data/ship_ai/KEEL-0.json: PASS (0 errors)
+data/ship_ai/founding_agent_001.json: PASS (0 errors)
+Negative test 'unknown_root_field': REJECTED cleanly (Additional properties are not allowed ('extra_field' was unexpected))
+Negative test 'bad_hex_color': REJECTED cleanly ('4FD1E8' does not match '^#[0-9A-Fa-f]{6}$')
+Negative test 'palette_wrong_length': REJECTED cleanly (['#10223B', '#E86F74'] is too short)
+Negative test 'stat_out_of_bounds': REJECTED cleanly (99 is greater than the maximum of 30)
+Negative test 'bad_origin_tag': REJECTED cleanly ('unofficial_mod' is not one of ['core', 'contest_winner', 'founding_agent'])</pre>
+  </section>
+
+  <section class="sec-s">
+    <h2>Godot 4.7 Integration Checklist</h2>
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Target File</th>
+            <th>Wiring Step</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td><code>ShipYard.cs</code></td>
+            <td>Initialize a singleton <code>ShipAiFactory</code> at boot, load <code>res://data/ship_ai/*.json</code> (core first, then additive packs), surface <code>LoadErrors</code> in debug console, and populate roster pickers from <code>factory.All</code>.</td>
+          </tr>
+          <tr>
+            <td><code>ShipAssembler.cs</code></td>
+            <td>Replace hard-coded ship stat dictionaries with <code>ShipAiDefinition.BaseStats</code>, call <code>ToCreativeSeedDescriptor()</code> when spawning procedural hull variation, and bind <code>DialogueBankId</code> to the external dialogue JSON loader.</td>
+          </tr>
+          <tr>
+            <td><code>StarShipEvolutionDriver.cs</code></td>
+            <td>Consume <code>Stage1Primitive.GeometryType</code> + hex colors for Stage 1 wireframe mesh, pass <code>ToZoneVisualContext()</code> (5-hex <code>palette_lock</code> + <code>StarterShaderId</code>) to <code>PixelPaletteForge</code> / <code>starship_evolution.gdshader</code> for Stage 2, and apply <code>Stage3Anime.FramingAnchorOffset</code> to the high-res portrait anchor.</td>
+          </tr>
+          <tr>
+            <td><code>SaveManager</code></td>
+            <td>Persist only <code>codename</code>, <code>asset_pack_id</code>, and redeemed Boot Key entitlement IDs (never serialize full DTOs into old save slots). On load, resolve via <code>factory.ResolveOrFallback(savedCodename, out bool usedFallback)</code> so missing packs fall back safely to <code>KEEL-0</code>.</td>
+          </tr>
+          <tr>
+            <td><code>MainMenu</code></td>
+            <td>Add a compact "Enter Boot Key" modal backed by <code>IBootKeyVerifier</code> (<code>BootKeyValidator</code>). Normalize user input (case/whitespace), persist valid <code>(entitlement_type, item_id, campaign_tag)</code> unlocks idempotently into <code>SaveManager</code>, and show crisp error codes (<code>INVALID_FORMAT</code>, <code>SIGNATURE_MISMATCH</code>, etc.).</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+    <p><strong>VM toolchain note:</strong> <code>dotnet</code> SDK is not installed in this Linux sandbox VM, so <code>dotnet build</code> / <code>dotnet test</code> were not executed here. Run <code>dotnet test</code> in your local Godot 4.7.2 / .NET 8 environment after copying the files below. Note that <code>ShipAiDefinition.cs</code> uses custom snake_case <code>JsonConverter</code> classes rather than .NET 9-only <code>[JsonStringEnumMemberName]</code> so it compiles cleanly on both .NET 8 and .NET 9.</p>
+  </section>
+
+  <section class="sec-s">
+    <h2>Source Files</h2>
+
+    <h3>1. ShipAiSchema.json</h3>
+    <pre>{
+  &quot;$schema&quot;: &quot;https://json-schema.org/draft/2020-12/schema&quot;,
+  &quot;$id&quot;: &quot;https://heliotrope.celestialhearts2/schemas/ShipAiSchema.json&quot;,
+  &quot;title&quot;: &quot;CelestialHearts2 StarShipAI Definition&quot;,
+  &quot;description&quot;: &quot;Strict Draft 2020-12 schema for StarShipAI agents in CelestialHearts2 (Godot 4.7 / C#).&quot;,
+  &quot;type&quot;: &quot;object&quot;,
+  &quot;additionalProperties&quot;: false,
+  &quot;required&quot;: [
+    &quot;schema_version&quot;,
+    &quot;asset_pack_id&quot;,
+    &quot;origin_tag&quot;,
+    &quot;codename&quot;,
+    &quot;display_name&quot;,
+    &quot;role_archetype&quot;,
+    &quot;stage_1_primitive&quot;,
+    &quot;stage_2_pixel&quot;,
+    &quot;stage_3_anime&quot;,
+    &quot;base_stats&quot;,
+    &quot;starter_shader_id&quot;,
+    &quot;dialogue_bank_id&quot;
+  ],
+  &quot;properties&quot;: {
+    &quot;schema_version&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;pattern&quot;: &quot;^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\\.[0-9A-Za-z-]+)*)?$&quot;,
+      &quot;description&quot;: &quot;Semantic version of this ShipAI record (e.g., 1.0.0).&quot;
+    },
+    &quot;asset_pack_id&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;pattern&quot;: &quot;^[a-z0-9][a-z0-9_-]{1,63}$&quot;,
+      &quot;description&quot;: &quot;Additive content pack identifier (e.g., core_v1, founding_agent_001).&quot;
+    },
+    &quot;origin_tag&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;enum&quot;: [&quot;core&quot;, &quot;contest_winner&quot;, &quot;founding_agent&quot;],
+      &quot;description&quot;: &quot;Provenance classification for registry governance and UI badges.&quot;
+    },
+    &quot;codename&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;pattern&quot;: &quot;^[A-Z0-9][A-Z0-9_-]{1,31}$&quot;,
+      &quot;description&quot;: &quot;Stable canonical identifier used in save files and fallback resolution (e.g., KEEL-0).&quot;
+    },
+    &quot;display_name&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;minLength&quot;: 1,
+      &quot;maxLength&quot;: 64
+    },
+    &quot;role_archetype&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;minLength&quot;: 1,
+      &quot;maxLength&quot;: 64
+    },
+    &quot;canon_book_ref&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;minLength&quot;: 1,
+      &quot;maxLength&quot;: 128,
+      &quot;description&quot;: &quot;Optional reference linking to Heliotrope Enterprise V7 canon records.&quot;
+    },
+    &quot;stage_1_primitive&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;additionalProperties&quot;: false,
+      &quot;required&quot;: [&quot;geometry_type&quot;, &quot;wireframe_hex&quot;, &quot;accent_hex&quot;],
+      &quot;properties&quot;: {
+        &quot;geometry_type&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;enum&quot;: [&quot;cube&quot;, &quot;capsule&quot;, &quot;tetrahedron&quot;, &quot;octahedron&quot;, &quot;dodecahedron&quot;]
+        },
+        &quot;wireframe_hex&quot;: { &quot;$ref&quot;: &quot;#/$defs/hexColor&quot; },
+        &quot;accent_hex&quot;: { &quot;$ref&quot;: &quot;#/$defs/hexColor&quot; }
+      }
+    },
+    &quot;stage_2_pixel&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;additionalProperties&quot;: false,
+      &quot;required&quot;: [&quot;palette_lock&quot;],
+      &quot;properties&quot;: {
+        &quot;sprite_sheet_path&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;pattern&quot;: &quot;^res://[A-Za-z0-9_./-]+\\.(png|tres|res)$&quot;,
+          &quot;description&quot;: &quot;Godot resource path to pixel sprite sheet when authored.&quot;
+        },
+        &quot;deterministic_seed&quot;: {
+          &quot;type&quot;: &quot;integer&quot;,
+          &quot;minimum&quot;: 0,
+          &quot;maximum&quot;: 4294967295,
+          &quot;description&quot;: &quot;32-bit unsigned seed for procedural fallback synthesis (FrioFusionSeed / CreativeSeedDescriptor).&quot;
+        },
+        &quot;palette_lock&quot;: {
+          &quot;type&quot;: &quot;array&quot;,
+          &quot;minItems&quot;: 5,
+          &quot;maxItems&quot;: 5,
+          &quot;items&quot;: { &quot;$ref&quot;: &quot;#/$defs/hexColor&quot; },
+          &quot;description&quot;: &quot;Strict 5-color 16-bit palette lock consumed by PixelPaletteForge.&quot;
+        }
+      },
+      &quot;anyOf&quot;: [
+        { &quot;required&quot;: [&quot;sprite_sheet_path&quot;] },
+        { &quot;required&quot;: [&quot;deterministic_seed&quot;] }
+      ]
+    },
+    &quot;stage_3_anime&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;additionalProperties&quot;: false,
+      &quot;required&quot;: [&quot;portrait_resource_path&quot;, &quot;framing_anchor_offset&quot;],
+      &quot;properties&quot;: {
+        &quot;portrait_resource_path&quot;: {
+          &quot;type&quot;: &quot;string&quot;,
+          &quot;pattern&quot;: &quot;^res://[A-Za-z0-9_./-]+\\.(png|webp|tres|res)$&quot;
+        },
+        &quot;framing_anchor_offset&quot;: {
+          &quot;type&quot;: &quot;object&quot;,
+          &quot;additionalProperties&quot;: false,
+          &quot;required&quot;: [&quot;x&quot;, &quot;y&quot;],
+          &quot;properties&quot;: {
+            &quot;x&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: -1.0, &quot;maximum&quot;: 1.0 },
+            &quot;y&quot;: { &quot;type&quot;: &quot;number&quot;, &quot;minimum&quot;: -1.0, &quot;maximum&quot;: 1.0 }
+          }
+        }
+      }
+    },
+    &quot;base_stats&quot;: {
+      &quot;type&quot;: &quot;object&quot;,
+      &quot;additionalProperties&quot;: false,
+      &quot;required&quot;: [
+        &quot;str&quot;, &quot;dex&quot;, &quot;con&quot;, &quot;int&quot;, &quot;wis&quot;, &quot;cha&quot;,
+        &quot;presence&quot;, &quot;luck&quot;, &quot;bravery&quot;, &quot;faith&quot;
+      ],
+      &quot;properties&quot;: {
+        &quot;str&quot;:      { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1, &quot;maximum&quot;: 30 },
+        &quot;dex&quot;:      { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1, &quot;maximum&quot;: 30 },
+        &quot;con&quot;:      { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1, &quot;maximum&quot;: 30 },
+        &quot;int&quot;:      { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1, &quot;maximum&quot;: 30 },
+        &quot;wis&quot;:      { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1, &quot;maximum&quot;: 30 },
+        &quot;cha&quot;:      { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 1, &quot;maximum&quot;: 30 },
+        &quot;presence&quot;: { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100 },
+        &quot;luck&quot;:     { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100 },
+        &quot;bravery&quot;:  { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100 },
+        &quot;faith&quot;:    { &quot;type&quot;: &quot;integer&quot;, &quot;minimum&quot;: 0, &quot;maximum&quot;: 100 }
+      }
+    },
+    &quot;starter_shader_id&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;pattern&quot;: &quot;^[a-z0-9][a-z0-9_.-]{1,63}$&quot;
+    },
+    &quot;dialogue_bank_id&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;pattern&quot;: &quot;^[a-z0-9][a-z0-9_.-]{1,63}$&quot;
+    }
+  },
+  &quot;$defs&quot;: {
+    &quot;hexColor&quot;: {
+      &quot;type&quot;: &quot;string&quot;,
+      &quot;pattern&quot;: &quot;^#[0-9A-Fa-f]{6}$&quot;
+    }
+  }
+}
+</pre>
+
+    <h3>2. ShipAiDefinition.cs</h3>
+    <pre>// &lt;copyright file=&quot;ShipAiDefinition.cs&quot; company=&quot;Heliotrope / CelestialHearts2&quot;&gt;
+// Zero-external-dependency DTOs for StarShipAI agents targeting .NET 8/9 and Godot 4.7.2 C#.
+// Uses custom snake_case JsonConverters so it compiles identically on both .NET 8 and .NET 9.
+// &lt;/copyright&gt;
+
+using System;
+using System.Collections.Generic;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+
+namespace CelestialHearts2.ShipAi
+{
+    /// &lt;summary&gt;
+    /// Provenance tag governing registry validation and UI badges.
+    /// &lt;/summary&gt;
+    [JsonConverter(typeof(ShipAiOriginTagConverter))]
+    public enum ShipAiOriginTag
+    {
+        Core,
+        ContestWinner,
+        FoundingAgent
+    }
+
+    /// &lt;summary&gt;
+    /// Stage 1 primitive hull geometry types supported by StarShipEvolutionDriver.
+    /// &lt;/summary&gt;
+    [JsonConverter(typeof(PrimitiveGeometryTypeConverter))]
+    public enum PrimitiveGeometryType
+    {
+        Cube,
+        Capsule,
+        Tetrahedron,
+        Octahedron,
+        Dodecahedron
+    }
+
+    /// &lt;summary&gt;
+    /// Structured validation error emitted when a ShipAI JSON record fails schema or semantic checks.
+    /// &lt;/summary&gt;
+    public sealed record ShipAiValidationError(
+        string FieldPath,
+        string Code,
+        string Message);
+
+    /// &lt;summary&gt;
+    /// Root DTO matching ShipAiSchema.json (Draft 2020-12).
+    /// Unknown JSON properties are rejected during deserialization.
+    /// &lt;/summary&gt;
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed class ShipAiDefinition
+    {
+        [JsonPropertyName(&quot;schema_version&quot;)]
+        public string SchemaVersion { get; init; } = string.Empty;
+
+        [JsonPropertyName(&quot;asset_pack_id&quot;)]
+        public string AssetPackId { get; init; } = string.Empty;
+
+        [JsonPropertyName(&quot;origin_tag&quot;)]
+        public ShipAiOriginTag OriginTag { get; init; }
+
+        [JsonPropertyName(&quot;codename&quot;)]
+        public string Codename { get; init; } = string.Empty;
+
+        [JsonPropertyName(&quot;display_name&quot;)]
+        public string DisplayName { get; init; } = string.Empty;
+
+        [JsonPropertyName(&quot;role_archetype&quot;)]
+        public string RoleArchetype { get; init; } = string.Empty;
+
+        [JsonPropertyName(&quot;canon_book_ref&quot;)]
+        public string? CanonBookRef { get; init; }
+
+        [JsonPropertyName(&quot;stage_1_primitive&quot;)]
+        public Stage1PrimitiveSpec Stage1Primitive { get; init; } = new();
+
+        [JsonPropertyName(&quot;stage_2_pixel&quot;)]
+        public Stage2PixelSpec Stage2Pixel { get; init; } = new();
+
+        [JsonPropertyName(&quot;stage_3_anime&quot;)]
+        public Stage3AnimeSpec Stage3Anime { get; init; } = new();
+
+        [JsonPropertyName(&quot;base_stats&quot;)]
+        public ShipAiBaseStats BaseStats { get; init; } = new();
+
+        [JsonPropertyName(&quot;starter_shader_id&quot;)]
+        public string StarterShaderId { get; init; } = string.Empty;
+
+        [JsonPropertyName(&quot;dialogue_bank_id&quot;)]
+        public string DialogueBankId { get; init; } = string.Empty;
+
+        /// &lt;summary&gt;
+        /// Projects this definition into a deterministic CreativeSeedDescriptor / FrioFusionSeed input
+        /// without mutating existing save schemas.
+        /// &lt;/summary&gt;
+        public CreativeSeedDescriptor ToCreativeSeedDescriptor() =&gt; new(
+            SeedId: Stage2Pixel.DeterministicSeed ?? ComputeStableSeed(Codename, AssetPackId),
+            NamespaceTag: AssetPackId,
+            PrimaryHex: Stage1Primitive.AccentHex,
+            PaletteLock: Stage2Pixel.PaletteLock);
+
+        /// &lt;summary&gt;
+        /// Projects Stage 1–2 visual data into a ZoneVisualContext / PixelPaletteForge payload.
+        /// &lt;/summary&gt;
+        public ZoneVisualContext ToZoneVisualContext() =&gt; new(
+            Codename: Codename,
+            ShaderId: StarterShaderId,
+            WireframeHex: Stage1Primitive.WireframeHex,
+            AccentHex: Stage1Primitive.AccentHex,
+            Palette5: Stage2Pixel.PaletteLock);
+
+        private static uint ComputeStableSeed(string codename, string assetPackId)
+        {
+            // FNV-1a 32-bit hash for cross-platform determinism (never use string.GetHashCode).
+            unchecked
+            {
+                const uint offsetBasis = 2166136261u;
+                const uint prime = 16777619u;
+                uint hash = offsetBasis;
+                string input = $&quot;{codename}|{assetPackId}&quot;;
+                foreach (char c in input)
+                {
+                    hash ^= c;
+                    hash *= prime;
+                }
+                return hash;
+            }
+        }
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed class Stage1PrimitiveSpec
+    {
+        [JsonPropertyName(&quot;geometry_type&quot;)]
+        public PrimitiveGeometryType GeometryType { get; init; }
+
+        [JsonPropertyName(&quot;wireframe_hex&quot;)]
+        public string WireframeHex { get; init; } = string.Empty;
+
+        [JsonPropertyName(&quot;accent_hex&quot;)]
+        public string AccentHex { get; init; } = string.Empty;
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed class Stage2PixelSpec
+    {
+        [JsonPropertyName(&quot;sprite_sheet_path&quot;)]
+        public string? SpriteSheetPath { get; init; }
+
+        [JsonPropertyName(&quot;deterministic_seed&quot;)]
+        public uint? DeterministicSeed { get; init; }
+
+        [JsonPropertyName(&quot;palette_lock&quot;)]
+        public List&lt;string&gt; PaletteLock { get; init; } = new();
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed class Stage3AnimeSpec
+    {
+        [JsonPropertyName(&quot;portrait_resource_path&quot;)]
+        public string PortraitResourcePath { get; init; } = string.Empty;
+
+        [JsonPropertyName(&quot;framing_anchor_offset&quot;)]
+        public AnchorOffset2D FramingAnchorOffset { get; init; } = new();
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed class AnchorOffset2D
+    {
+        [JsonPropertyName(&quot;x&quot;)]
+        public float X { get; init; }
+
+        [JsonPropertyName(&quot;y&quot;)]
+        public float Y { get; init; }
+    }
+
+    [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
+    public sealed class ShipAiBaseStats
+    {
+        [JsonPropertyName(&quot;str&quot;)] public int Str { get; init; }
+        [JsonPropertyName(&quot;dex&quot;)] public int Dex { get; init; }
+        [JsonPropertyName(&quot;con&quot;)] public int Con { get; init; }
+        [JsonPropertyName(&quot;int&quot;)] public int Int { get; init; }
+        [JsonPropertyName(&quot;wis&quot;)] public int Wis { get; init; }
+        [JsonPropertyName(&quot;cha&quot;)] public int Cha { get; init; }
+        [JsonPropertyName(&quot;presence&quot;)] public int Presence { get; init; }
+        [JsonPropertyName(&quot;luck&quot;)] public int Luck { get; init; }
+        [JsonPropertyName(&quot;bravery&quot;)] public int Bravery { get; init; }
+        [JsonPropertyName(&quot;faith&quot;)] public int Faith { get; init; }
+    }
+
+    /// &lt;summary&gt;
+    /// Lightweight adapter record matching FrioFusionSeed / CreativeSeedDescriptor contracts.
+    /// &lt;/summary&gt;
+    public sealed record CreativeSeedDescriptor(
+        uint SeedId,
+        string NamespaceTag,
+        string PrimaryHex,
+        IReadOnlyList&lt;string&gt; PaletteLock);
+
+    /// &lt;summary&gt;
+    /// Lightweight adapter record matching ZoneVisualContext / PixelPaletteForge contracts.
+    /// &lt;/summary&gt;
+    public sealed record ZoneVisualContext(
+        string Codename,
+        string ShaderId,
+        string WireframeHex,
+        string AccentHex,
+        IReadOnlyList&lt;string&gt; Palette5);
+
+    internal sealed class ShipAiOriginTagConverter : JsonConverter&lt;ShipAiOriginTag&gt;
+    {
+        public override ShipAiOriginTag Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            string? value = reader.GetString();
+            return value switch
+            {
+                &quot;core&quot; =&gt; ShipAiOriginTag.Core,
+                &quot;contest_winner&quot; =&gt; ShipAiOriginTag.ContestWinner,
+                &quot;founding_agent&quot; =&gt; ShipAiOriginTag.FoundingAgent,
+                _ =&gt; throw new JsonException($&quot;Invalid origin_tag &#x27;{value}&#x27;. Expected &#x27;core&#x27;, &#x27;contest_winner&#x27;, or &#x27;founding_agent&#x27;.&quot;)
+            };
+        }
+
+        public override void Write(Utf8JsonWriter writer, ShipAiOriginTag value, JsonSerializerOptions options) =&gt;
+            writer.WriteStringValue(value switch
+            {
+                ShipAiOriginTag.Core =&gt; &quot;core&quot;,
+                ShipAiOriginTag.ContestWinner =&gt; &quot;contest_winner&quot;,
+                ShipAiOriginTag.FoundingAgent =&gt; &quot;founding_agent&quot;,
+                _ =&gt; throw new JsonException($&quot;Unsupported origin_tag &#x27;{value}&#x27;.&quot;)
+            });
+    }
+
+    internal sealed class PrimitiveGeometryTypeConverter : JsonConverter&lt;PrimitiveGeometryType&gt;
+    {
+        public override PrimitiveGeometryType Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options)
+        {
+            string? value = reader.GetString();
+            return value switch
+            {
+                &quot;cube&quot; =&gt; PrimitiveGeometryType.Cube,
+                &quot;capsule&quot; =&gt; PrimitiveGeometryType.Capsule,
+                &quot;tetrahedron&quot; =&gt; PrimitiveGeometryType.Tetrahedron,
+                &quot;octahedron&quot; =&gt; PrimitiveGeometryType.Octahedron,
+                &quot;dodecahedron&quot; =&gt; PrimitiveGeometryType.Dodecahedron,
+                _ =&gt; throw new JsonException($&quot;Invalid geometry_type &#x27;{value}&#x27;.&quot;)
+            };
+        }
+
+        public override void Write(Utf8JsonWriter writer, PrimitiveGeometryType value, JsonSerializerOptions options) =&gt;
+            writer.WriteStringValue(value switch
+            {
+                PrimitiveGeometryType.Cube =&gt; &quot;cube&quot;,
+                PrimitiveGeometryType.Capsule =&gt; &quot;capsule&quot;,
+                PrimitiveGeometryType.Tetrahedron =&gt; &quot;tetrahedron&quot;,
+                PrimitiveGeometryType.Octahedron =&gt; &quot;octahedron&quot;,
+                PrimitiveGeometryType.Dodecahedron =&gt; &quot;dodecahedron&quot;,
+                _ =&gt; throw new JsonException($&quot;Unsupported geometry_type &#x27;{value}&#x27;.&quot;)
+            });
+    }
+}
+</pre>
+
+    <h3>3. ShipAiFactory.cs</h3>
+    <pre>// &lt;copyright file=&quot;ShipAiFactory.cs&quot; company=&quot;Heliotrope / CelestialHearts2&quot;&gt;
+// Deterministic loader, validator, and registry with safe fallback to KEEL-0.
+// Zero external dependencies; targets .NET 8/9 and Godot 4.7.2 C#.
+// &lt;/copyright&gt;
+
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.Json;
+using System.Text.RegularExpressions;
+
+namespace CelestialHearts2.ShipAi
+{
+    /// &lt;summary&gt;
+    /// Result of validating and parsing a single ShipAI JSON document.
+    /// &lt;/summary&gt;
+    public sealed record ShipAiLoadResult(
+        bool IsValid,
+        ShipAiDefinition? Definition,
+        IReadOnlyList&lt;ShipAiValidationError&gt; Errors);
+
+    /// &lt;summary&gt;
+    /// Deterministic registry and factory for StarShipAI definitions.
+    /// Guarantees safe fallback to KEEL-0 when a save references a missing additive pack.
+    /// &lt;/summary&gt;
+    public sealed class ShipAiFactory
+    {
+        public const string DefaultFallbackCodename = &quot;KEEL-0&quot;;
+
+        private static readonly Regex SemVerRegex = new(
+            @&quot;^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)(-[0-9A-Za-z-]+(\.[0-9A-Za-z-]+)*)?$&quot;,
+            RegexOptions.Compiled);
+
+        private static readonly Regex PackIdRegex = new(
+            @&quot;^[a-z0-9][a-z0-9_-]{1,63}$&quot;,
+            RegexOptions.Compiled);
+
+        private static readonly Regex CodenameRegex = new(
+            @&quot;^[A-Z0-9][A-Z0-9_-]{1,31}$&quot;,
+            RegexOptions.Compiled);
+
+        private static readonly Regex HookIdRegex = new(
+            @&quot;^[a-z0-9][a-z0-9_.-]{1,63}$&quot;,
+            RegexOptions.Compiled);
+
+        private static readonly Regex HexColorRegex = new(
+            @&quot;^#[0-9A-Fa-f]{6}$&quot;,
+            RegexOptions.Compiled);
+
+        private static readonly Regex SpriteResRegex = new(
+            @&quot;^res://[A-Za-z0-9_./-]+\.(png|tres|res)$&quot;,
+            RegexOptions.Compiled);
+
+        private static readonly Regex PortraitResRegex = new(
+            @&quot;^res://[A-Za-z0-9_./-]+\.(png|webp|tres|res)$&quot;,
+            RegexOptions.Compiled);
+
+        private static readonly JsonSerializerOptions StrictJsonOptions = new()
+        {
+            PropertyNameCaseInsensitive = false,
+            ReadCommentHandling = JsonCommentHandling.Disallow,
+            AllowTrailingCommas = false,
+            UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
+        };
+
+        private readonly Dictionary&lt;string, ShipAiDefinition&gt; _byCodename = new(StringComparer.Ordinal);
+        private readonly List&lt;ShipAiValidationError&gt; _loadErrors = new();
+
+        public IReadOnlyCollection&lt;ShipAiDefinition&gt; All =&gt; _byCodename.Values;
+        public IReadOnlyList&lt;ShipAiValidationError&gt; LoadErrors =&gt; _loadErrors;
+
+        /// &lt;summary&gt;
+        /// Parses and strictly validates a ShipAI JSON payload without mutating registry state.
+        /// &lt;/summary&gt;
+        public static ShipAiLoadResult ParseAndValidate(string json)
+        {
+            var errors = new List&lt;ShipAiValidationError&gt;();
+            if (string.IsNullOrWhiteSpace(json))
+            {
+                errors.Add(new(&quot;$&quot;, &quot;EMPTY_JSON&quot;, &quot;Input JSON is null or whitespace.&quot;));
+                return new(false, null, errors);
+            }
+
+            ShipAiDefinition? def;
+            try
+            {
+                def = JsonSerializer.Deserialize&lt;ShipAiDefinition&gt;(json, StrictJsonOptions);
+            }
+            catch (JsonException ex)
+            {
+                errors.Add(new(ex.Path ?? &quot;$&quot;, &quot;JSON_PARSE_ERROR&quot;, ex.Message));
+                return new(false, null, errors);
+            }
+
+            if (def is null)
+            {
+                errors.Add(new(&quot;$&quot;, &quot;NULL_DOCUMENT&quot;, &quot;Deserialized ShipAiDefinition was null.&quot;));
+                return new(false, null, errors);
+            }
+
+            ValidateDefinition(def, errors);
+            return new(errors.Count == 0, errors.Count == 0 ? def : null, errors);
+        }
+
+        /// &lt;summary&gt;
+        /// Attempts to register a ShipAI JSON document. Rejects duplicates or invalid definitions cleanly.
+        /// &lt;/summary&gt;
+        public bool TryRegisterFromJson(string json, out IReadOnlyList&lt;ShipAiValidationError&gt; errors)
+        {
+            ShipAiLoadResult result = ParseAndValidate(json);
+            if (!result.IsValid || result.Definition is null)
+            {
+                _loadErrors.AddRange(result.Errors);
+                errors = result.Errors;
+                return false;
+            }
+
+            if (_byCodename.ContainsKey(result.Definition.Codename))
+            {
+                var dup = new ShipAiValidationError(
+                    &quot;$.codename&quot;,
+                    &quot;DUPLICATE_CODENAME&quot;,
+                    $&quot;Codename &#x27;{result.Definition.Codename}&#x27; is already registered.&quot;);
+                _loadErrors.Add(dup);
+                errors = new[] { dup };
+                return false;
+            }
+
+            _byCodename[result.Definition.Codename] = result.Definition;
+            errors = Array.Empty&lt;ShipAiValidationError&gt;();
+            return true;
+        }
+
+        /// &lt;summary&gt;
+        /// Resolves a codename deterministically. If a save references a missing additive pack,
+        /// logs a structured warning and falls back to KEEL-0 (never throwing at runtime).
+        /// &lt;/summary&gt;
+        public ShipAiDefinition ResolveOrFallback(string? requestedCodename, out bool usedFallback)
+        {
+            if (!string.IsNullOrWhiteSpace(requestedCodename) &amp;&amp;
+                _byCodename.TryGetValue(requestedCodename, out ShipAiDefinition? match))
+            {
+                usedFallback = false;
+                return match;
+            }
+
+            usedFallback = true;
+            if (!string.IsNullOrWhiteSpace(requestedCodename))
+            {
+                _loadErrors.Add(new(
+                    &quot;$.codename&quot;,
+                    &quot;MISSING_PACK_FALLBACK&quot;,
+                    $&quot;Requested ShipAI &#x27;{requestedCodename}&#x27; not found; falling back to &#x27;{DefaultFallbackCodename}&#x27;.&quot;));
+            }
+
+            if (_byCodename.TryGetValue(DefaultFallbackCodename, out ShipAiDefinition? fallback))
+            {
+                return fallback;
+            }
+
+            // Last-resort compiled canon fallback so the game remains bootable even with empty data/.
+            return CreateBuiltInKeel0Fallback();
+        }
+
+        /// &lt;summary&gt;
+        /// Compiled canonical KEEL-0 definition used only if core_v1 JSON is missing from disk.
+        /// &lt;/summary&gt;
+        public static ShipAiDefinition CreateBuiltInKeel0Fallback() =&gt; new()
+        {
+            SchemaVersion = &quot;1.0.0&quot;,
+            AssetPackId = &quot;core_v1&quot;,
+            OriginTag = ShipAiOriginTag.Core,
+            Codename = DefaultFallbackCodename,
+            DisplayName = &quot;Keel-0&quot;,
+            RoleArchetype = &quot;Aegis Vanguard&quot;,
+            CanonBookRef = &quot;Heliotrope Enterprise V7 :: Volume 1 Command &amp; Vanguard :: KEEL-0&quot;,
+            Stage1Primitive = new Stage1PrimitiveSpec
+            {
+                GeometryType = PrimitiveGeometryType.Capsule,
+                WireframeHex = &quot;#4FD1E8&quot;,
+                AccentHex = &quot;#4FD1E8&quot;
+            },
+            Stage2Pixel = new Stage2PixelSpec
+            {
+                SpriteSheetPath = &quot;res://assets/ships/keel_0/keel_0_pixel_sheet.png&quot;,
+                DeterministicSeed = 20261200,
+                PaletteLock = new List&lt;string&gt; { &quot;#10223B&quot;, &quot;#E86F74&quot;, &quot;#4FD1E8&quot;, &quot;#F5B971&quot;, &quot;#23262E&quot; }
+            },
+            Stage3Anime = new Stage3AnimeSpec
+            {
+                PortraitResourcePath = &quot;res://assets/portraits/keel_0/keel_0_anime_highres.png&quot;,
+                FramingAnchorOffset = new AnchorOffset2D { X = 0.0f, Y = -0.08f }
+            },
+            BaseStats = new ShipAiBaseStats
+            {
+                Str = 14, Dex = 9, Con = 16, Int = 10, Wis = 11, Cha = 10,
+                Presence = 60, Luck = 4, Bravery = 40, Faith = 35
+            },
+            StarterShaderId = &quot;lunar_flux&quot;,
+            DialogueBankId = &quot;dlg_keel_0_core&quot;
+        };
+
+        private static void ValidateDefinition(ShipAiDefinition d, List&lt;ShipAiValidationError&gt; errors)
+        {
+            RequireMatch(d.SchemaVersion, SemVerRegex, &quot;$.schema_version&quot;, &quot;INVALID_SEMVER&quot;, errors);
+            RequireMatch(d.AssetPackId, PackIdRegex, &quot;$.asset_pack_id&quot;, &quot;INVALID_PACK_ID&quot;, errors);
+            RequireMatch(d.Codename, CodenameRegex, &quot;$.codename&quot;, &quot;INVALID_CODENAME&quot;, errors);
+            RequireNonEmpty(d.DisplayName, 64, &quot;$.display_name&quot;, errors);
+            RequireNonEmpty(d.RoleArchetype, 64, &quot;$.role_archetype&quot;, errors);
+            RequireMatch(d.StarterShaderId, HookIdRegex, &quot;$.starter_shader_id&quot;, &quot;INVALID_SHADER_ID&quot;, errors);
+            RequireMatch(d.DialogueBankId, HookIdRegex, &quot;$.dialogue_bank_id&quot;, &quot;INVALID_DIALOGUE_BANK_ID&quot;, errors);
+
+            if (d.CanonBookRef is not null &amp;&amp; (d.CanonBookRef.Length == 0 || d.CanonBookRef.Length &gt; 128))
+            {
+                errors.Add(new(&quot;$.canon_book_ref&quot;, &quot;INVALID_LENGTH&quot;, &quot;canon_book_ref must be 1..128 characters.&quot;));
+            }
+
+            // Stage 1
+            RequireMatch(d.Stage1Primitive.WireframeHex, HexColorRegex, &quot;$.stage_1_primitive.wireframe_hex&quot;, &quot;INVALID_HEX&quot;, errors);
+            RequireMatch(d.Stage1Primitive.AccentHex, HexColorRegex, &quot;$.stage_1_primitive.accent_hex&quot;, &quot;INVALID_HEX&quot;, errors);
+
+            // Stage 2
+            bool hasSheet = !string.IsNullOrWhiteSpace(d.Stage2Pixel.SpriteSheetPath);
+            bool hasSeed = d.Stage2Pixel.DeterministicSeed.HasValue;
+            if (!hasSheet &amp;&amp; !hasSeed)
+            {
+                errors.Add(new(&quot;$.stage_2_pixel&quot;, &quot;MISSING_SPRITE_SOURCE&quot;, &quot;Provide sprite_sheet_path or deterministic_seed.&quot;));
+            }
+            if (hasSheet &amp;&amp; !SpriteResRegex.IsMatch(d.Stage2Pixel.SpriteSheetPath!))
+            {
+                errors.Add(new(&quot;$.stage_2_pixel.sprite_sheet_path&quot;, &quot;INVALID_RES_PATH&quot;, &quot;Must be a valid res:// path (.png/.tres/.res).&quot;));
+            }
+            if (d.Stage2Pixel.PaletteLock.Count != 5)
+            {
+                errors.Add(new(&quot;$.stage_2_pixel.palette_lock&quot;, &quot;INVALID_PALETTE_COUNT&quot;, &quot;palette_lock must contain exactly 5 hex colors.&quot;));
+            }
+            else
+            {
+                for (int i = 0; i &lt; d.Stage2Pixel.PaletteLock.Count; i++)
+                {
+                    RequireMatch(d.Stage2Pixel.PaletteLock[i], HexColorRegex, $&quot;$.stage_2_pixel.palette_lock[{i}]&quot;, &quot;INVALID_HEX&quot;, errors);
+                }
+            }
+
+            // Stage 3
+            RequireMatch(d.Stage3Anime.PortraitResourcePath, PortraitResRegex, &quot;$.stage_3_anime.portrait_resource_path&quot;, &quot;INVALID_RES_PATH&quot;, errors);
+            if (d.Stage3Anime.FramingAnchorOffset.X &lt; -1f || d.Stage3Anime.FramingAnchorOffset.X &gt; 1f)
+                errors.Add(new(&quot;$.stage_3_anime.framing_anchor_offset.x&quot;, &quot;OUT_OF_RANGE&quot;, &quot;Anchor x must be within [-1, 1].&quot;));
+            if (d.Stage3Anime.FramingAnchorOffset.Y &lt; -1f || d.Stage3Anime.FramingAnchorOffset.Y &gt; 1f)
+                errors.Add(new(&quot;$.stage_3_anime.framing_anchor_offset.y&quot;, &quot;OUT_OF_RANGE&quot;, &quot;Anchor y must be within [-1, 1].&quot;));
+
+            // Base Stats
+            CheckRange(d.BaseStats.Str, 1, 30, &quot;$.base_stats.str&quot;, errors);
+            CheckRange(d.BaseStats.Dex, 1, 30, &quot;$.base_stats.dex&quot;, errors);
+            CheckRange(d.BaseStats.Con, 1, 30, &quot;$.base_stats.con&quot;, errors);
+            CheckRange(d.BaseStats.Int, 1, 30, &quot;$.base_stats.int&quot;, errors);
+            CheckRange(d.BaseStats.Wis, 1, 30, &quot;$.base_stats.wis&quot;, errors);
+            CheckRange(d.BaseStats.Cha, 1, 30, &quot;$.base_stats.cha&quot;, errors);
+            CheckRange(d.BaseStats.Presence, 0, 100, &quot;$.base_stats.presence&quot;, errors);
+            CheckRange(d.BaseStats.Luck, 0, 100, &quot;$.base_stats.luck&quot;, errors);
+            CheckRange(d.BaseStats.Bravery, 0, 100, &quot;$.base_stats.bravery&quot;, errors);
+            CheckRange(d.BaseStats.Faith, 0, 100, &quot;$.base_stats.faith&quot;, errors);
+        }
+
+        private static void RequireMatch(string value, Regex pattern, string path, string code, List&lt;ShipAiValidationError&gt; errors)
+        {
+            if (string.IsNullOrEmpty(value) || !pattern.IsMatch(value))
+                errors.Add(new(path, code, $&quot;Value &#x27;{value}&#x27; failed pattern check.&quot;));
+        }
+
+        private static void RequireNonEmpty(string value, int maxLen, string path, List&lt;ShipAiValidationError&gt; errors)
+        {
+            if (string.IsNullOrWhiteSpace(value) || value.Length &gt; maxLen)
+                errors.Add(new(path, &quot;INVALID_STRING&quot;, $&quot;Must be non-empty and &lt;= {maxLen} characters.&quot;));
+        }
+
+        private static void CheckRange(int value, int min, int max, string path, List&lt;ShipAiValidationError&gt; errors)
+        {
+            if (value &lt; min || value &gt; max)
+                errors.Add(new(path, &quot;OUT_OF_RANGE&quot;, $&quot;Value {value} must be within [{min}, {max}].&quot;));
+        }
+    }
+}
+</pre>
+
+    <h3>4. BootKeyValidator.cs</h3>
+    <pre>// &lt;copyright file=&quot;BootKeyValidator.cs&quot; company=&quot;Heliotrope / CelestialHearts2&quot;&gt;
+// Offline deterministic Boot Key validator for CelestialHearts2 (Godot 4.7 / .NET 8/9).
+// Zero external NuGet dependencies.
+//
+// ARCHITECTURAL TRADEOFF NOTE (WHY TRUNCATED HMAC-SHA256, NOT ED25519/ECDSA):
+//   - Hard constraint 1: Token must be human-typeable / QR-friendly and strictly &lt; 40 characters.
+//   - Hard constraint 2: Zero external NuGet packages (pure .NET 8/9 System.Security.Cryptography).
+//   - Math reality: A standard Ed25519 or ECDSA P-256 signature is 64 bytes (512 bits),
+//     which encodes to 103 Base32 characters BEFORE adding the prefix or payload (~121 chars total).
+//     It physically cannot fit inside a &lt; 40-character human-typeable token.
+//   - Selected design: Truncated HMAC-SHA256 (5 bytes = 40 bits = 8 Base32 chars).
+//     Combined with the 8-byte binary payload (13 Base32 chars) and &quot;HTP1-&quot; prefix,
+//     total token length is exactly 27 characters (1 in 2^40 random forgery probability).
+//   - Honest limitation: Because HMAC is symmetric, the game binary holds the verification secret,
+//     so a determined reverse-engineer can extract it and mint keys offline. For a single-player
+//     indie cosmetic unlock (coloring book / zine bonus), this is an ideal friction-free balance.
+//   - Upgrade path: Inject an alternate IBootKeyVerifier / IBootKeySigner if future campaigns
+//     switch to longer QR-only asymmetric Ed25519 or ECDSA P-256 tokens.
+// &lt;/copyright&gt;
+
+using System;
+using System.Buffers.Binary;
+using System.Collections.Generic;
+using System.Security.Cryptography;
+using System.Text;
+
+namespace CelestialHearts2.Entitlements
+{
+    public enum BootKeyEntitlementType : byte
+    {
+        Skin = 1,
+        Shader = 2,
+        Chassis = 3
+    }
+
+    public sealed record BootKeyEntitlement(
+        byte Version,
+        BootKeyEntitlementType EntitlementType,
+        ushort ItemId,
+        uint CampaignCode,
+        string CampaignTag);
+
+    public sealed record BootKeyValidationResult(
+        bool IsValid,
+        string ErrorCode,
+        BootKeyEntitlement? Entitlement);
+
+    public interface IBootKeySigner
+    {
+        string Mint(BootKeyEntitlementType type, ushort itemId, string campaignTag, byte version = 1);
+    }
+
+    public interface IBootKeyVerifier
+    {
+        BootKeyValidationResult Verify(string token);
+    }
+
+    public sealed class BootKeyValidator : IBootKeySigner, IBootKeyVerifier
+    {
+        public const string TokenPrefix = &quot;HTP1&quot;;
+        public const byte SupportedVersion = 1;
+        public const int MaxTokenLength = 39;
+
+        private const int PayloadByteLength = 8;
+        private const int SigByteLength = 5; // 40 bits -&gt; 8 Base32 chars
+        private const int PayloadBase32Length = 13;
+        private const int SigBase32Length = 8;
+
+        private const string Base32Alphabet = &quot;ABCDEFGHIJKLMNOPQRSTUVWXYZ234567&quot;;
+
+        private static readonly Dictionary&lt;string, uint&gt; CampaignTagToCode = new(StringComparer.OrdinalIgnoreCase)
+        {
+            [&quot;COLORING_BOOK_1&quot;] = 0x00000001u,
+            [&quot;LAUNCH_SHADER_1&quot;] = 0x00000002u,
+            [&quot;AGENT_DUEL_ZINE_1&quot;] = 0x00000003u,
+            [&quot;FOUNDING_AGENT_1&quot;] = 0x00000004u
+        };
+
+        private static readonly Dictionary&lt;uint, string&gt; CodeToCampaignTag = BuildReverseCampaignMap();
+        private readonly byte[] _secret;
+
+        public BootKeyValidator(byte[] hmacSecret)
+        {
+            if (hmacSecret is null || hmacSecret.Length == 0)
+                throw new ArgumentException(&quot;HMAC secret must be non-empty.&quot;, nameof(hmacSecret));
+
+            _secret = (byte[])hmacSecret.Clone();
+        }
+
+        public BootKeyValidator(string utf8Secret)
+            : this(Encoding.UTF8.GetBytes(utf8Secret ?? throw new ArgumentNullException(nameof(utf8Secret))))
+        {
+        }
+
+        public string Mint(BootKeyEntitlementType type, ushort itemId, string campaignTag, byte version = SupportedVersion)
+        {
+            if (!CampaignTagToCode.TryGetValue(campaignTag, out uint campaignCode))
+                throw new ArgumentException($&quot;Unknown campaign tag &#x27;{campaignTag}&#x27;.&quot;, nameof(campaignTag));
+
+            Span&lt;byte&gt; payload = stackalloc byte[PayloadByteLength];
+            payload[0] = version;
+            payload[1] = (byte)type;
+            BinaryPrimitives.WriteUInt16BigEndian(payload.Slice(2, 2), itemId);
+            BinaryPrimitives.WriteUInt32BigEndian(payload.Slice(4, 4), campaignCode);
+
+            Span&lt;byte&gt; sig = stackalloc byte[SigByteLength];
+            ComputeTruncatedHmac(payload, sig);
+
+            string token = $&quot;{TokenPrefix}-{Base32Encode(payload)}-{Base32Encode(sig)}&quot;;
+            if (token.Length &gt; MaxTokenLength)
+                throw new InvalidOperationException($&quot;Generated token length {token.Length} exceeds limit {MaxTokenLength}.&quot;);
+            return token;
+        }
+
+        public BootKeyValidationResult Verify(string? token)
+        {
+            if (string.IsNullOrWhiteSpace(token))
+                return new(false, &quot;EMPTY_TOKEN&quot;, null);
+
+            string normalized = token.Trim().ToUpperInvariant().Replace(&quot; &quot;, string.Empty);
+            if (normalized.Length &gt; MaxTokenLength)
+                return new(false, &quot;TOKEN_TOO_LONG&quot;, null);
+
+            string[] parts = normalized.Split(&#x27;-&#x27;);
+            if (parts.Length != 3 || !string.Equals(parts[0], TokenPrefix, StringComparison.Ordinal))
+                return new(false, &quot;INVALID_FORMAT&quot;, null);
+
+            if (parts[1].Length != PayloadBase32Length || parts[2].Length != SigBase32Length)
+                return new(false, &quot;INVALID_LENGTH&quot;, null);
+
+            byte[]? payload = Base32Decode(parts[1], PayloadByteLength);
+            byte[]? providedSig = Base32Decode(parts[2], SigByteLength);
+            if (payload is null || providedSig is null)
+                return new(false, &quot;INVALID_BASE32&quot;, null);
+
+            Span&lt;byte&gt; expectedSig = stackalloc byte[SigByteLength];
+            ComputeTruncatedHmac(payload, expectedSig);
+
+            // Constant-time comparison prevents timing side-channel leaks.
+            if (!CryptographicOperations.FixedTimeEquals(providedSig, expectedSig))
+                return new(false, &quot;SIGNATURE_MISMATCH&quot;, null);
+
+            byte version = payload[0];
+            if (version != SupportedVersion)
+                return new(false, &quot;UNSUPPORTED_VERSION&quot;, null);
+
+            byte rawType = payload[1];
+            if (!Enum.IsDefined(typeof(BootKeyEntitlementType), rawType))
+                return new(false, &quot;UNKNOWN_ENTITLEMENT_TYPE&quot;, null);
+
+            ushort itemId = BinaryPrimitives.ReadUInt16BigEndian(payload.AsSpan(2, 2));
+            uint campaignCode = BinaryPrimitives.ReadUInt32BigEndian(payload.AsSpan(4, 4));
+            if (!CodeToCampaignTag.TryGetValue(campaignCode, out string? campaignTag))
+                return new(false, &quot;UNKNOWN_CAMPAIGN_TAG&quot;, null);
+
+            var entitlement = new BootKeyEntitlement(
+                Version: version,
+                EntitlementType: (BootKeyEntitlementType)rawType,
+                ItemId: itemId,
+                CampaignCode: campaignCode,
+                CampaignTag: campaignTag);
+
+            return new(true, &quot;OK&quot;, entitlement);
+        }
+
+        private void ComputeTruncatedHmac(ReadOnlySpan&lt;byte&gt; payload, Span&lt;byte&gt; destination5Bytes)
+        {
+            byte[] prefix = Encoding.ASCII.GetBytes($&quot;{TokenPrefix}|&quot;);
+            byte[] macInput = new byte[prefix.Length + payload.Length];
+            prefix.CopyTo(macInput, 0);
+            payload.CopyTo(macInput.AsSpan(prefix.Length));
+
+            byte[] fullHash = HMACSHA256.HashData(_secret, macInput);
+            fullHash.AsSpan(0, SigByteLength).CopyTo(destination5Bytes);
+        }
+
+        private static string Base32Encode(ReadOnlySpan&lt;byte&gt; data)
+        {
+            var sb = new StringBuilder((data.Length * 8 + 4) / 5);
+            int buffer = 0;
+            int bitsLeft = 0;
+            foreach (byte b in data)
+            {
+                buffer = (buffer &lt;&lt; 8) | b;
+                bitsLeft += 8;
+                while (bitsLeft &gt;= 5)
+                {
+                    bitsLeft -= 5;
+                    sb.Append(Base32Alphabet[(buffer &gt;&gt; bitsLeft) &amp; 0x1F]);
+                }
+            }
+            if (bitsLeft &gt; 0)
+            {
+                sb.Append(Base32Alphabet[(buffer &lt;&lt; (5 - bitsLeft)) &amp; 0x1F]);
+            }
+            return sb.ToString();
+        }
+
+        private static byte[]? Base32Decode(string input, int expectedByteLength)
+        {
+            var output = new List&lt;byte&gt;(expectedByteLength);
+            int buffer = 0;
+            int bitsLeft = 0;
+            foreach (char c in input)
+            {
+                int val = Base32Alphabet.IndexOf(c);
+                if (val &lt; 0)
+                    return null;
+
+                buffer = (buffer &lt;&lt; 5) | val;
+                bitsLeft += 5;
+                if (bitsLeft &gt;= 8)
+                {
+                    bitsLeft -= 8;
+                    output.Add((byte)((buffer &gt;&gt; bitsLeft) &amp; 0xFF));
+                }
+            }
+            return output.Count == expectedByteLength ? output.ToArray() : null;
+        }
+
+        private static Dictionary&lt;uint, string&gt; BuildReverseCampaignMap()
+        {
+            var map = new Dictionary&lt;uint, string&gt;(CampaignTagToCode.Count);
+            foreach (var kvp in CampaignTagToCode)
+                map[kvp.Value] = kvp.Key;
+            return map;
+        }
+    }
+}
+</pre>
+
+    <h3>5. tools/mint_boot_key.py</h3>
+    <pre>#!/usr/bin/env python3
+&quot;&quot;&quot;Deterministic Boot Key minter for CelestialHearts2 (zero external dependencies).
+
+Token format (&lt; 40 chars, human-typeable / QR-friendly):
+    HTP1-&lt;PAYLOAD_BASE32&gt;-&lt;SIG_TRUNC8&gt;
+
+Binary payload layout (8 bytes, big-endian):
+    Offset 0: uint8  version           (0x01)
+    Offset 1: uint8  entitlement_type  (1=SKIN, 2=SHADER, 3=CHASSIS)
+    Offset 2: uint16 item_id           (big-endian, 0..65535)
+    Offset 4: uint32 campaign_code     (big-endian mapped tag id)
+
+Payload Base32 length: ceil(8 * 8 / 5) = 13 chars (RFC 4648 unpadded uppercase)
+Signature: HMAC-SHA256(secret, b&quot;HTP1|&quot; + payload_bytes)[:5] -&gt; 40 bits -&gt; 8 Base32 chars
+Total token length: 4 (&quot;HTP1&quot;) + 1 (&quot;-&quot;) + 13 + 1 (&quot;-&quot;) + 8 = 27 characters.
+&quot;&quot;&quot;
+
+from __future__ import annotations
+
+import argparse
+import base64
+import hashlib
+import hmac
+import struct
+import sys
+
+TOKEN_PREFIX = &quot;HTP1&quot;
+TOKEN_VERSION = 1
+
+ENTITLEMENT_TYPES = {
+    &quot;SKIN&quot;: 1,
+    &quot;SHADER&quot;: 2,
+    &quot;CHASSIS&quot;: 3,
+}
+
+# Fixed 32-bit campaign tag registry (keeps payload compact at 8 bytes / 27-char total key).
+CAMPAIGN_TAGS = {
+    &quot;COLORING_BOOK_1&quot;: 0x00000001,
+    &quot;LAUNCH_SHADER_1&quot;: 0x00000002,
+    &quot;AGENT_DUEL_ZINE_1&quot;: 0x00000003,
+    &quot;FOUNDING_AGENT_1&quot;: 0x00000004,
+}
+
+
+def b32_encode_unpadded(data: bytes) -&gt; str:
+    return base64.b32encode(data).decode(&quot;ascii&quot;).rstrip(&quot;=&quot;)
+
+
+def mint_boot_key(
+    secret: bytes,
+    entitlement_type: str,
+    item_id: int,
+    campaign_tag: str,
+    version: int = TOKEN_VERSION,
+) -&gt; str:
+    ent_name = entitlement_type.upper()
+    if ent_name not in ENTITLEMENT_TYPES:
+        raise ValueError(f&quot;Unknown entitlement_type &#x27;{entitlement_type}&#x27;. Valid: {sorted(ENTITLEMENT_TYPES)}&quot;)
+
+    camp_name = campaign_tag.upper()
+    if camp_name not in CAMPAIGN_TAGS:
+        raise ValueError(f&quot;Unknown campaign_tag &#x27;{campaign_tag}&#x27;. Valid: {sorted(CAMPAIGN_TAGS)}&quot;)
+
+    if not (0 &lt;= item_id &lt;= 0xFFFF):
+        raise ValueError(f&quot;item_id must be uint16 (0..65535), got {item_id}&quot;)
+
+    if not (0 &lt;= version &lt;= 0xFF):
+        raise ValueError(f&quot;version must be uint8 (0..255), got {version}&quot;)
+
+    payload = struct.pack(
+        &quot;&gt;BBHI&quot;,
+        version,
+        ENTITLEMENT_TYPES[ent_name],
+        item_id,
+        CAMPAIGN_TAGS[camp_name],
+    )
+    mac_input = f&quot;{TOKEN_PREFIX}|&quot;.encode(&quot;ascii&quot;) + payload
+    digest = hmac.new(secret, mac_input, hashlib.sha256).digest()
+    sig_trunc5 = digest[:5]  # 40 bits -&gt; exactly 8 Base32 chars
+
+    payload_b32 = b32_encode_unpadded(payload)
+    sig_b32 = b32_encode_unpadded(sig_trunc5)
+    token = f&quot;{TOKEN_PREFIX}-{payload_b32}-{sig_b32}&quot;
+    assert len(token) &lt; 40, f&quot;Token exceeded 40-char limit: {len(token)}&quot;
+    return token
+
+
+def verify_boot_key(secret: bytes, token: str) -&gt; tuple[bool, str, dict | None]:
+    normalized = token.strip().upper().replace(&quot; &quot;, &quot;&quot;)
+    parts = normalized.split(&quot;-&quot;)
+    if len(parts) != 3 or parts[0] != TOKEN_PREFIX:
+        return False, &quot;INVALID_FORMAT&quot;, None
+
+    payload_b32, sig_b32 = parts[1], parts[2]
+    if len(payload_b32) != 13 or len(sig_b32) != 8:
+        return False, &quot;INVALID_LENGTH&quot;, None
+
+    try:
+        # Add RFC 4648 padding back for strict decoding
+        pad_p = &quot;=&quot; * ((8 - (len(payload_b32) % 8)) % 8)
+        payload = base64.b32decode(payload_b32 + pad_p, casefold=False)
+        sig_bytes = base64.b32decode(sig_b32, casefold=False)
+    except Exception:
+        return False, &quot;INVALID_BASE32&quot;, None
+
+    if len(payload) != 8 or len(sig_bytes) != 5:
+        return False, &quot;INVALID_BYTE_LENGTH&quot;, None
+
+    mac_input = f&quot;{TOKEN_PREFIX}|&quot;.encode(&quot;ascii&quot;) + payload
+    expected = hmac.new(secret, mac_input, hashlib.sha256).digest()[:5]
+    if not hmac.compare_digest(sig_bytes, expected):
+        return False, &quot;SIGNATURE_MISMATCH&quot;, None
+
+    version, ent_id, item_id, camp_id = struct.unpack(&quot;&gt;BBHI&quot;, payload)
+    inv_ent = {v: k for k, v in ENTITLEMENT_TYPES.items()}
+    inv_camp = {v: k for k, v in CAMPAIGN_TAGS.items()}
+
+    if version != TOKEN_VERSION:
+        return False, &quot;UNSUPPORTED_VERSION&quot;, None
+    if ent_id not in inv_ent:
+        return False, &quot;UNKNOWN_ENTITLEMENT_TYPE&quot;, None
+    if camp_id not in inv_camp:
+        return False, &quot;UNKNOWN_CAMPAIGN_TAG&quot;, None
+
+    return True, &quot;OK&quot;, {
+        &quot;version&quot;: version,
+        &quot;entitlement_type&quot;: inv_ent[ent_id],
+        &quot;item_id&quot;: item_id,
+        &quot;campaign_tag&quot;: inv_camp[camp_id],
+        &quot;payload_hex&quot;: payload.hex().upper(),
+        &quot;sig_hex&quot;: sig_bytes.hex().upper(),
+    }
+
+
+def main(argv: list[str] | None = None) -&gt; int:
+    parser = argparse.ArgumentParser(description=&quot;Mint or verify CelestialHearts2 offline Boot Keys.&quot;)
+    sub = parser.add_subparsers(dest=&quot;cmd&quot;, required=True)
+
+    p_mint = sub.add_parser(&quot;mint&quot;, help=&quot;Mint a deterministic Boot Key&quot;)
+    p_mint.add_argument(&quot;--secret&quot;, required=True, help=&quot;UTF-8 HMAC secret key (use env var in production)&quot;)
+    p_mint.add_argument(&quot;--type&quot;, required=True, choices=sorted(ENTITLEMENT_TYPES.keys()))
+    p_mint.add_argument(&quot;--item-id&quot;, required=True, type=int, help=&quot;Unsigned 16-bit item ID (0..65535)&quot;)
+    p_mint.add_argument(&quot;--campaign&quot;, required=True, choices=sorted(CAMPAIGN_TAGS.keys()))
+    p_mint.add_argument(&quot;--version&quot;, type=int, default=TOKEN_VERSION)
+
+    p_verify = sub.add_parser(&quot;verify&quot;, help=&quot;Verify a Boot Key&quot;)
+    p_verify.add_argument(&quot;--secret&quot;, required=True)
+    p_verify.add_argument(&quot;--token&quot;, required=True)
+
+    args = parser.parse_args(argv)
+    secret_bytes = args.secret.encode(&quot;utf-8&quot;)
+
+    if args.cmd == &quot;mint&quot;:
+        key = mint_boot_key(secret_bytes, args.type, args.item_id, args.campaign, args.version)
+        print(key)
+        return 0
+
+    ok, code, info = verify_boot_key(secret_bytes, args.token)
+    if ok:
+        print(f&quot;VALID ({code}): {info}&quot;)
+        return 0
+    print(f&quot;INVALID ({code})&quot;, file=sys.stderr)
+    return 1
+
+
+if __name__ == &quot;__main__&quot;:
+    raise SystemExit(main())
+</pre>
+
+    <h3>6. data/ship_ai/KEEL-0.json</h3>
+    <pre>{
+  &quot;schema_version&quot;: &quot;1.0.0&quot;,
+  &quot;asset_pack_id&quot;: &quot;core_v1&quot;,
+  &quot;origin_tag&quot;: &quot;core&quot;,
+  &quot;codename&quot;: &quot;KEEL-0&quot;,
+  &quot;display_name&quot;: &quot;Keel-0&quot;,
+  &quot;role_archetype&quot;: &quot;Aegis Vanguard&quot;,
+  &quot;canon_book_ref&quot;: &quot;Heliotrope Enterprise V7 :: Volume 1 Command &amp; Vanguard :: KEEL-0&quot;,
+  &quot;stage_1_primitive&quot;: {
+    &quot;geometry_type&quot;: &quot;capsule&quot;,
+    &quot;wireframe_hex&quot;: &quot;#4FD1E8&quot;,
+    &quot;accent_hex&quot;: &quot;#4FD1E8&quot;
+  },
+  &quot;stage_2_pixel&quot;: {
+    &quot;sprite_sheet_path&quot;: &quot;res://assets/ships/keel_0/keel_0_pixel_sheet.png&quot;,
+    &quot;deterministic_seed&quot;: 20261200,
+    &quot;palette_lock&quot;: [
+      &quot;#10223B&quot;,
+      &quot;#E86F74&quot;,
+      &quot;#4FD1E8&quot;,
+      &quot;#F5B971&quot;,
+      &quot;#23262E&quot;
+    ]
+  },
+  &quot;stage_3_anime&quot;: {
+    &quot;portrait_resource_path&quot;: &quot;res://assets/portraits/keel_0/keel_0_anime_highres.png&quot;,
+    &quot;framing_anchor_offset&quot;: {
+      &quot;x&quot;: 0.0,
+      &quot;y&quot;: -0.08
+    }
+  },
+  &quot;base_stats&quot;: {
+    &quot;str&quot;: 14,
+    &quot;dex&quot;: 9,
+    &quot;con&quot;: 16,
+    &quot;int&quot;: 10,
+    &quot;wis&quot;: 11,
+    &quot;cha&quot;: 10,
+    &quot;presence&quot;: 60,
+    &quot;luck&quot;: 4,
+    &quot;bravery&quot;: 40,
+    &quot;faith&quot;: 35
+  },
+  &quot;starter_shader_id&quot;: &quot;lunar_flux&quot;,
+  &quot;dialogue_bank_id&quot;: &quot;dlg_keel_0_core&quot;
+}
+</pre>
+
+    <h3>7. data/ship_ai/founding_agent_001.json</h3>
+    <pre>{
+  &quot;schema_version&quot;: &quot;1.0.0&quot;,
+  &quot;asset_pack_id&quot;: &quot;founding_agent_001&quot;,
+  &quot;origin_tag&quot;: &quot;founding_agent&quot;,
+  &quot;codename&quot;: &quot;SOLSTICE-01&quot;,
+  &quot;display_name&quot;: &quot;Solstice-01&quot;,
+  &quot;role_archetype&quot;: &quot;Horizon Cartographer&quot;,
+  &quot;canon_book_ref&quot;: &quot;Heliotrope Enterprise V7 :: Founding Agent Registry :: Slot #001&quot;,
+  &quot;stage_1_primitive&quot;: {
+    &quot;geometry_type&quot;: &quot;octahedron&quot;,
+    &quot;wireframe_hex&quot;: &quot;#F5B971&quot;,
+    &quot;accent_hex&quot;: &quot;#6EE7B7&quot;
+  },
+  &quot;stage_2_pixel&quot;: {
+    &quot;deterministic_seed&quot;: 41908211,
+    &quot;palette_lock&quot;: [
+      &quot;#10223B&quot;,
+      &quot;#F5B971&quot;,
+      &quot;#6EE7B7&quot;,
+      &quot;#E8ECF4&quot;,
+      &quot;#23262E&quot;
+    ]
+  },
+  &quot;stage_3_anime&quot;: {
+    &quot;portrait_resource_path&quot;: &quot;res://assets/portraits/founding_agent_001/solstice_01_highres.png&quot;,
+    &quot;framing_anchor_offset&quot;: {
+      &quot;x&quot;: 0.04,
+      &quot;y&quot;: -0.05
+    }
+  },
+  &quot;base_stats&quot;: {
+    &quot;str&quot;: 8,
+    &quot;dex&quot;: 14,
+    &quot;con&quot;: 10,
+    &quot;int&quot;: 15,
+    &quot;wis&quot;: 13,
+    &quot;cha&quot;: 12,
+    &quot;presence&quot;: 52,
+    &quot;luck&quot;: 12,
+    &quot;bravery&quot;: 34,
+    &quot;faith&quot;: 48
+  },
+  &quot;starter_shader_id&quot;: &quot;solar_flux&quot;,
+  &quot;dialogue_bank_id&quot;: &quot;dlg_founding_solstice_01&quot;
+}
+</pre>
+
+    <h3>8. tests/ShipAiFactoryTests.cs</h3>
+    <pre>using System;
+using CelestialHearts2.ShipAi;
+using Xunit;
+
+namespace CelestialHearts2.Tests
+{
+    public sealed class ShipAiFactoryTests
+    {
+        private const string ValidKeel0Json = &quot;&quot;&quot;
+        {
+          &quot;schema_version&quot;: &quot;1.0.0&quot;,
+          &quot;asset_pack_id&quot;: &quot;core_v1&quot;,
+          &quot;origin_tag&quot;: &quot;core&quot;,
+          &quot;codename&quot;: &quot;KEEL-0&quot;,
+          &quot;display_name&quot;: &quot;Keel-0&quot;,
+          &quot;role_archetype&quot;: &quot;Aegis Vanguard&quot;,
+          &quot;canon_book_ref&quot;: &quot;Heliotrope Enterprise V7 :: Volume 1 Command &amp; Vanguard :: KEEL-0&quot;,
+          &quot;stage_1_primitive&quot;: {
+            &quot;geometry_type&quot;: &quot;capsule&quot;,
+            &quot;wireframe_hex&quot;: &quot;#4FD1E8&quot;,
+            &quot;accent_hex&quot;: &quot;#4FD1E8&quot;
+          },
+          &quot;stage_2_pixel&quot;: {
+            &quot;sprite_sheet_path&quot;: &quot;res://assets/ships/keel_0/keel_0_pixel_sheet.png&quot;,
+            &quot;deterministic_seed&quot;: 20261200,
+            &quot;palette_lock&quot;: [&quot;#10223B&quot;, &quot;#E86F74&quot;, &quot;#4FD1E8&quot;, &quot;#F5B971&quot;, &quot;#23262E&quot;]
+          },
+          &quot;stage_3_anime&quot;: {
+            &quot;portrait_resource_path&quot;: &quot;res://assets/portraits/keel_0/keel_0_anime_highres.png&quot;,
+            &quot;framing_anchor_offset&quot;: { &quot;x&quot;: 0.0, &quot;y&quot;: -0.08 }
+          },
+          &quot;base_stats&quot;: {
+            &quot;str&quot;: 14, &quot;dex&quot;: 9, &quot;con&quot;: 16, &quot;int&quot;: 10, &quot;wis&quot;: 11, &quot;cha&quot;: 10,
+            &quot;presence&quot;: 60, &quot;luck&quot;: 4, &quot;bravery&quot;: 40, &quot;faith&quot;: 35
+          },
+          &quot;starter_shader_id&quot;: &quot;lunar_flux&quot;,
+          &quot;dialogue_bank_id&quot;: &quot;dlg_keel_0_core&quot;
+        }
+        &quot;&quot;&quot;;
+
+        [Fact]
+        public void ParseAndValidate_AcceptsCanonicalKeel0()
+        {
+            var result = ShipAiFactory.ParseAndValidate(ValidKeel0Json);
+            Assert.True(result.IsValid);
+            Assert.Empty(result.Errors);
+            Assert.NotNull(result.Definition);
+            Assert.Equal(&quot;KEEL-0&quot;, result.Definition!.Codename);
+            Assert.Equal(5, result.Definition.ToZoneVisualContext().Palette5.Count);
+        }
+
+        [Fact]
+        public void ParseAndValidate_RejectsUnknownProperty()
+        {
+            string bad = ValidKeel0Json.Replace(&quot;\&quot;dialogue_bank_id\&quot;: \&quot;dlg_keel_0_core\&quot;&quot;,
+                &quot;\&quot;dialogue_bank_id\&quot;: \&quot;dlg_keel_0_core\&quot;, \&quot;unexpected_field\&quot;: true&quot;);
+            var result = ShipAiFactory.ParseAndValidate(bad);
+            Assert.False(result.IsValid);
+            Assert.Contains(result.Errors, e =&gt; e.Code == &quot;JSON_PARSE_ERROR&quot;);
+        }
+
+        [Fact]
+        public void ResolveOrFallback_ReturnsKeel0WhenAdditivePackMissing()
+        {
+            var factory = new ShipAiFactory();
+            Assert.True(factory.TryRegisterFromJson(ValidKeel0Json, out _));
+
+            var resolved = factory.ResolveOrFallback(&quot;SOLSTICE-01&quot;, out bool usedFallback);
+            Assert.True(usedFallback);
+            Assert.Equal(&quot;KEEL-0&quot;, resolved.Codename);
+            Assert.Contains(factory.LoadErrors, e =&gt; e.Code == &quot;MISSING_PACK_FALLBACK&quot;);
+        }
+    }
+}
+</pre>
+
+    <h3>9. tests/BootKeyValidatorTests.cs</h3>
+    <pre>using CelestialHearts2.Entitlements;
+using Xunit;
+
+namespace CelestialHearts2.Tests
+{
+    public sealed class BootKeyValidatorTests
+    {
+        private const string DevSecret = &quot;CH2_DEV_TEST_SECRET_DO_NOT_SHIP_2026&quot;;
+
+        [Theory]
+        [InlineData(&quot;HTP1-AEBQAZIAAAAAC-I7EAUHNT&quot;, BootKeyEntitlementType.Chassis, 101, &quot;COLORING_BOOK_1&quot;)]
+        [InlineData(&quot;HTP1-AEBAAKQAAAAAE-ZDAE2UCX&quot;, BootKeyEntitlementType.Shader, 42, &quot;LAUNCH_SHADER_1&quot;)]
+        public void Verify_AcceptsKnownValidPythonVectors(
+            string token,
+            BootKeyEntitlementType expectedType,
+            ushort expectedItemId,
+            string expectedCampaign)
+        {
+            var validator = new BootKeyValidator(DevSecret);
+            BootKeyValidationResult result = validator.Verify(token);
+
+            Assert.True(result.IsValid);
+            Assert.Equal(&quot;OK&quot;, result.ErrorCode);
+            Assert.NotNull(result.Entitlement);
+            Assert.Equal(expectedType, result.Entitlement!.EntitlementType);
+            Assert.Equal(expectedItemId, result.Entitlement.ItemId);
+            Assert.Equal(expectedCampaign, result.Entitlement.CampaignTag);
+            Assert.True(token.Length &lt; 40);
+        }
+
+        [Fact]
+        public void Verify_RejectsTamperedSignatureVector()
+        {
+            var validator = new BootKeyValidator(DevSecret);
+            BootKeyValidationResult result = validator.Verify(&quot;HTP1-AEBQAZIAAAAAC-A7EAUHNT&quot;);
+
+            Assert.False(result.IsValid);
+            Assert.Equal(&quot;SIGNATURE_MISMATCH&quot;, result.ErrorCode);
+            Assert.Null(result.Entitlement);
+        }
+
+        [Fact]
+        public void Mint_MatchesPythonDeterministically()
+        {
+            var validator = new BootKeyValidator(DevSecret);
+            string minted = validator.Mint(BootKeyEntitlementType.Chassis, 101, &quot;COLORING_BOOK_1&quot;);
+            Assert.Equal(&quot;HTP1-AEBQAZIAAAAAC-I7EAUHNT&quot;, minted);
+        }
+    }
+}
+</pre>
+  </section>
+</main>
+</body>
+</html>

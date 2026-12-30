@@ -2,6 +2,7 @@ using Godot;
 using System;
 using System.Collections.Generic;
 using CelestialHearts2.Systems.AetherWeave;
+using CelestialHearts2.Systems.SpitefulCartography;
 using CelestialHearts2.Systems.Tracery;
 
 namespace SpitefulCartography;
@@ -12,7 +13,8 @@ public static class WorldSiteDirector
 		int worldSeed,
 		string zoneId,
 		Func<float, float, float> sampleHeightFn,
-		AetherWeaveRegistry weaveRegistry)
+		AetherWeaveRegistry weaveRegistry,
+		float chunkWorldSize = 256f)
 {
 	var manifest = new WorldFeatureManifest();
 	int siteSeed =
@@ -31,6 +33,13 @@ public static class WorldSiteDirector
 		float dist = 45f + (float)(rng.NextDouble() * 180f);
 		float wx = Mathf.Cos(angle) * dist;
 		float wz = Mathf.Sin(angle) * dist;
+
+		// Snap site XZ toward the nearest chunk seam (<= 4.0m) so caves, overhangs,
+		// and shrines reliably pass SubterraneanPocketForge.IsNearChunkSeam (<= 6.0m).
+		Vector2 snappedXZ = SubterraneanPocketForge.SnapXZToNearestSeam(wx, wz, chunkWorldSize, maxSeamOffset: 4.0f);
+		wx = snappedXZ.X;
+		wz = snappedXZ.Y;
+
 		float groundY = sampleHeightFn(wx, wz);
 
 		// Caves & Dungeons sit slightly below surface; Cliffs & Shrines sit on/above surface

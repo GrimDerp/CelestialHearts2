@@ -19,7 +19,7 @@ public sealed record WorldFeatureSite(
     string NarrativeTagId,
     int LocalSeed = 0,  // Per-site seed for deterministic flavor
     FeatureLineGenerator? LineGenerator = null,  // Tracery/DialogueFactory hook for GM lines
-    float EntranceRadius = 0f  // Cave/Dungeon entrance radius (default 0 for surface features)
+    float EntranceRadius = 5.5f  // Cave/Dungeon entrance radius fallback default
 );
 
 public sealed class WorldFeatureManifest

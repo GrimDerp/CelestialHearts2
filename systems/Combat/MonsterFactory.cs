@@ -50,7 +50,11 @@ namespace CelestialHearts.Combat
         private readonly Dictionary<string, CtbEncounterPrototype.EnemyData> _archetypes = new(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, List<BiomeSpawnEntry>> _biomeTables = new(StringComparer.OrdinalIgnoreCase);
 
-        public MonsterFactory(string jsonResPath = "res://Data/enemies.json")
+        public int ArchetypeCount => _archetypes.Count;
+        public int BiomeTableCount => _biomeTables.Count;
+        public IReadOnlyCollection<string> ArchetypeIds => _archetypes.Keys;
+
+        public MonsterFactory(string jsonResPath = "res://data/enemies.json")
         {
             RegisterBuiltInFallbacks();
             LoadFromDisk(jsonResPath);
@@ -88,6 +92,8 @@ namespace CelestialHearts.Combat
             {
                 _biomeTables[kvp.Key] = kvp.Value;
             }
+
+            GD.Print($"[MonsterFactory] Loaded {_archetypes.Count} archetypes and {_biomeTables.Count} biome tables from {resPath}.");
         }
 
         // ==========================================

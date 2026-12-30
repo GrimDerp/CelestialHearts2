@@ -17,8 +17,11 @@ public readonly record struct RydiaBiomePrompt(
 public static class PainterAdeptRydia
 {
     private const string ShaderPath = "res://shaders/biome_triplanar.gdshader";
+    private const string SurfaceShaderPath = "res://shaders/rydia_surface.gdshader";
 
     private static Shader _biomeShader;
+    private static Shader _surfaceShader;
+    private static readonly Dictionary<int, ShaderMaterial> _surfaceMaterialCache = new();
 
     private static Shader GetBiomeShader()
     {
@@ -54,6 +57,8 @@ public static class PainterAdeptRydia
     {
         var palette = PixelPaletteForge.ForContext(ctx);
         material.SetShaderParameter("palette_tex", palette.Texture);
+        if (palette.MaterialLutTexture != null)
+            material.SetShaderParameter("material_lut", palette.MaterialLutTexture);
 
         var rng = new RandomNumberGenerator();
         rng.Seed = (uint)(ctx.Seed & 0x7FFFFFFF);
@@ -93,6 +98,8 @@ public static class PainterAdeptRydia
 
         var palette = PixelPaletteForge.ForSeed(prompt.Seed);
         material.SetShaderParameter("palette_tex", palette.Texture);
+        if (palette.MaterialLutTexture != null)
+            material.SetShaderParameter("material_lut", palette.MaterialLutTexture);
 
         var rng = new RandomNumberGenerator();
         rng.Seed = (ulong)prompt.Seed;
@@ -161,5 +168,160 @@ public static class PainterAdeptRydia
     {
         float shift = (float)(((seed % 4) + 4) % 4);
         geometry.SetInstanceShaderParameter("palette_shift", shift);
+    }
+
+    /// <summary>
+    /// Returns a cached shared ShaderMaterial backed by shaders/rydia_surface.gdshader
+    /// and the extended 8x8 RGBA8 LUT for models, characters, and skyline ruins.
+    /// Use ApplySurfacePaletteShift(...) to vary instances without duplicating materials.
+    /// </summary>
+    public static ShaderMaterial GetOrCreateSurfaceMaterial(
+        ZoneVisualContext ctx,
+        Texture2D indexFlipbook = null,
+        int flipbookFrames = 1,
+        float gridRes = 32.0f,
+        float cycleFps = 6.0f)
+    {
+        _surfaceShader ??= GD.Load<Shader>(SurfaceShaderPath);
+
+        if (!_surfaceMaterialCache.TryGetValue(ctx.Seed, out var material) || !GodotObject.IsInstanceValid(material))
+        {
+            material = new ShaderMaterial { Shader = _surfaceShader };
+            _surfaceMaterialCache[ctx.Seed] = material;
+        }
+
+        var palette8 = PixelPaletteForge.ForContext8x8(ctx);
+        material.SetShaderParameter("palette_tex", palette8.Texture);
+        if (indexFlipbook != null)
+            material.SetShaderParameter("index_tex", indexFlipbook);
+        material.SetShaderParameter("flipbook_frames", Mathf.Max(1, flipbookFrames));
+        material.SetShaderParameter("grid_res", Mathf.Max(1.0f, gridRes));
+        material.SetShaderParameter("flipbook_fps", cycleFps);
+        return material;
+    }
+
+    /// <summary>
+    /// Creates (or retrieves cached) voxel surface ShaderMaterial using shaders/rydia_surface.gdshader
+    /// bound to the extended 8x8 RGBA8 LUT. Maps AetherWeave/Tracery tokens to layout_mode,
+    /// sdf_style, and flipbook_blend automatically.
+    /// </summary>
+    public static ShaderMaterial CreateVoxelSurfaceMaterial(
+        ZoneVisualContext ctx,
+        bool useObjectSpace = true,
+        float gridRes = 16.0f,
+        float cycleFps = 6.0f,
+        Texture2D indexFlipbook = null,
+        int flipbookFrames = 1)
+    {
+        var mat = GetOrCreateSurfaceMaterial(
+            ctx,
+            indexFlipbook: indexFlipbook,
+            flipbookFrames: flipbookFrames,
+            gridRes: gridRes,
+            cycleFps: cycleFps);
+
+        int layoutMode = 0;
+        int sdfStyle = 0;
+        float flipbookBlend = 0.0f;
+        bool animateRow7 = true;
+
+        void ApplyVoxelToken(string raw)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return;
+            string t = raw.ToLowerInvariant();
+
+            if (t.Contains("brick") || t.Contains("temple") || t.Contains("ruin") || t.Contains("citadel") || t.Contains("castle"))
+            {
+                layoutMode = 2;
+                sdfStyle = 0;
+            }
+            else if (t.Contains("chevron"))
+            {
+                layoutMode = 2;
+                sdfStyle = 1;
+            }
+            else if (t.Contains("strata") || t.Contains("cliff") || t.Contains("mesa") || t.Contains("ridge"))
+            {
+                layoutMode = 1;
+            }
+            else if (t.Contains("herringbone") || t.Contains("tile"))
+            {
+                layoutMode = 5;
+            }
+            else if (t.Contains("noise") || t.Contains("organic") || t.Contains("moss"))
+            {
+                layoutMode = 4;
+            }
+
+            if (t.Contains("rune") || t.Contains("diamond") || t.Contains("aether"))
+            {
+                if (layoutMode == 0)
+                {
+                    layoutMode = 2;
+                    sdfStyle = 2;
+                }
+                animateRow7 = true;
+                flipbookBlend = Mathf.Max(flipbookBlend, 0.35f);
+            }
+
+            if (t.Contains("awakened") || t.Contains("corrupted") || t.Contains("flux"))
+            {
+                if (indexFlipbook != null)
+                    layoutMode = 3;
+                animateRow7 = true;
+                flipbookBlend = Mathf.Max(flipbookBlend, 0.65f);
+            }
+        }
+
+        if (ctx.AetherTags != null)
+            foreach (var tag in ctx.AetherTags) ApplyVoxelToken(tag);
+        if (ctx.TraceryDescriptors != null)
+            foreach (var token in ctx.TraceryDescriptors) ApplyVoxelToken(token);
+
+        mat.SetShaderParameter("use_object_space", useObjectSpace);
+        mat.SetShaderParameter("layout_mode", layoutMode);
+        mat.SetShaderParameter("sdf_style", sdfStyle);
+        mat.SetShaderParameter("flipbook_blend", flipbookBlend);
+        mat.SetShaderParameter("animate_row7", animateRow7);
+        return mat;
+    }
+
+    /// <summary>
+    /// Pushes up to 8 world-space beacons (xyz = pos, w = radius) into rydia_surface.gdshader
+    /// and updates the global rydia_beacon_count uniform.
+    /// </summary>
+    public static void PushBeacons(ShaderMaterial mat, IReadOnlyList<Vector4> beacons)
+    {
+        if (mat == null) return;
+
+        int count = beacons == null ? 0 : Mathf.Min(beacons.Count, 8);
+        var packed = new Godot.Collections.Array<Vector4>();
+        for (int i = 0; i < 8; i++)
+            packed.Add(i < count ? beacons[i] : Vector4.Zero);
+
+        mat.SetShaderParameter("beacon_pos_radius", packed);
+        RenderingServer.GlobalShaderParameterSet("rydia_beacon_count", count);
+    }
+
+    /// <summary>
+    /// Applies a shared rydia_surface ShaderMaterial and per-instance palette_shift (seed % 8)
+    /// without duplicating ShaderMaterial VRAM.
+    /// </summary>
+    public static void ApplyVoxelSurface(GeometryInstance3D target, ShaderMaterial sharedMat, int seed)
+    {
+        if (target == null || sharedMat == null)
+            return;
+
+        target.MaterialOverride = sharedMat;
+        ApplySurfacePaletteShift(target, seed);
+    }
+
+    /// <summary>
+    /// Sets the per-instance 0..7 palette_shift on a model/ruin using rydia_surface.gdshader.
+    /// </summary>
+    public static void ApplySurfacePaletteShift(GeometryInstance3D geometry, int shift)
+    {
+        float wrapped = (float)(((shift % 8) + 8) % 8);
+        geometry.SetInstanceShaderParameter("palette_shift", wrapped);
     }
 }

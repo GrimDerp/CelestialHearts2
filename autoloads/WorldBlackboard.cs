@@ -1,5 +1,7 @@
 using Godot;
+using System;
 using System.Collections.Generic;
+using System.Globalization;
 
 namespace CelestialHearts2.Autoloads;
 
@@ -18,6 +20,9 @@ public partial class WorldBlackboard : Node
 
 	/// <summary>Story flags and token values. Keys are the contract: "oath_of_ash", "zone_visited:3".</summary>
 	public Dictionary<string, string> Flags { get; } = new();
+
+	/// <summary>Fired whenever an announcement is routed through the blackboard.</summary>
+	public event Action<string> Announced;
 
 	public override void _Ready()
 	{
@@ -64,6 +69,29 @@ public partial class WorldBlackboard : Node
 
 	public string GetFlag(string key, string fallback = "") =>
 		Flags.TryGetValue(key, out var v) ? v : fallback;
+
+	/// <summary>Single announcement channel used by GmBrain and diegetic GM nodes.</summary>
+	public void Announce(string line, string source = "Friday")
+	{
+		Flags["gm.last_line"] = line ?? string.Empty;
+		GD.Print($"[GM:{source}] {line}");
+		Announced?.Invoke(line ?? string.Empty);
+	}
+
+	public int GetCounter(string tag)
+	{
+		string key = $"gm.count.{tag}";
+		return Flags.TryGetValue(key, out var raw) && int.TryParse(raw, NumberStyles.Integer, CultureInfo.InvariantCulture, out int n)
+			? n
+			: 0;
+	}
+
+	public int IncrementCounter(string tag)
+	{
+		int next = GetCounter(tag) + 1;
+		Flags[$"gm.count.{tag}"] = next.ToString(CultureInfo.InvariantCulture);
+		return next;
+	}
 
 	/// <summary>Feed the blackboard straight into Tracery as the token/flag context.</summary>
 	public Dictionary<string, string> AsContext() => Flags;

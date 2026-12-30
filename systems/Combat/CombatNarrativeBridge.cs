@@ -46,6 +46,16 @@ namespace CelestialHearts.Combat
                 {
                     onBarkGenerated?.Invoke(bark);
                 }
+
+                // Standardized StarLight action event (proof-of-life combat outcome).
+                StarLight.Instance?.EmitAction(
+                    reactionTagId,
+                    nameof(CombatNarrativeBridge),
+                    new Dictionary<string, string>
+                    {
+                        ["target_id"] = targetId ?? string.Empty,
+                        ["bark"] = bark ?? string.Empty
+                    });
             };
         }
 

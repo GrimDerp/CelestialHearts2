@@ -1,151 +1,195 @@
-/* not wuite ready yet :)
-
-// Complete C# Cluster Spawner (SkylineClusterSpawner.cs)
 using Godot;
 using System;
 using System.Collections.Generic;
+
 namespace CelestialHearts2.Systems.SpitefulCartography;
-public static class SkylineClusterSpawner
+
+/// <summary>
+/// Lightweight recipe profile consumed by SkylineClusterSpawner (replaces missing ZoneRecipeProfile).
+/// </summary>
+public readonly record struct SkylineClusterRecipe(
+	ulong Seed,
+	int[] AccentOrder
+)
 {
-public struct ClusterHandle
-{
-public int ClusterId;
-public Vector3 Center;
-public List<int> SlotIndices;
-}
-public static bool TrySpawnCluster(
-List<SkylineScatter.ScatterSlot> pool,
-ZoneRecipeProfile profile,
-Color[] palette16,
-ArrayMesh[] zoneMeshes,
-int clusterIndex,
-Vector3 siteCenter,
-Func<float, float, float> sampleGroundY,
-out ClusterHandle handle)
-{
-handle = default;
-ulong clusterSeed = profile.Seed ^ (ulong)(clusterIndex *
-0x9E3779B97F4A7C15UL);
-var rng = new RandomNumberGenerator { Seed = clusterSeed };
-int satelliteCount = rng.RandiRange(2, 4);
-int totalNeeded = 1 + satelliteCount;
-var claimed = new
-List<SkylineScatter.ScatterSlot>(totalNeeded);
-for (int i = 0; i < pool.Count && claimed.Count < totalNeeded;
-i++)
-{
-if (!pool[i].InUse)
-claimed.Add(pool[i]);
-}
-if (claimed.Count < totalNeeded)
-return false;
-var slotIndices = new List<int>(totalNeeded);
-int heroAccent = profile.AccentOrder[clusterIndex % 4];
-int satAccent = profile.AccentOrder[(clusterIndex + 1) % 4];
-// 1. Configure HERO structure
-var hero = claimed[0];
-hero.InUse = true;
-slotIndices.Add(hero.Index);
-float heroGroundY = sampleGroundY(siteCenter.X, siteCenter.Z);
-hero.Box.GlobalPosition = new Vector3(siteCenter.X,
-heroGroundY - 0.15f, siteCenter.Z);
-hero.Box.Rotation = new Vector3(
-rng.RandfRange(-0.04f, 0.04f),
-rng.RandfRange(0f, Mathf.Tau),
-rng.RandfRange(-0.04f, 0.04f)
-);
-hero.Box.Scale = new Vector3(
-rng.RandfRange(1.25f, 1.65f),
-rng.RandfRange(1.45f, 2.05f),
-rng.RandfRange(1.25f, 1.65f)
-);
-hero.Box.Mesh = zoneMeshes[clusterIndex % zoneMeshes.Length];
-hero.Box.SetInstanceShaderParameter("accent_index",
-heroAccent);
-hero.Box.SetInstanceShaderParameter("emissive_boost", 1.85f);
-hero.Box.SetInstanceShaderParameter("pulse_phase",
-rng.RandfRange(0f, Mathf.Tau));
-hero.Box.Visible = true;
-hero.Beacon.LightColor = palette16[heroAccent];
-hero.Beacon.LightEnergy = 9.5f;
-hero.Beacon.Visible = true;
-// 2. Configure SATELLITE shards using 2D Halton (base 2 =
-angle, base 3 = radius)
-float innerRadius = 3.2f;
-float outerRadius = 7.8f;
-int haltonOffset = (clusterIndex * 7) + 1;
-for (int s = 0; s < satelliteCount; s++)
-{
-var sat = claimed[1 + s];
-sat.InUse = true;
-slotIndices.Add(sat.Index);
-int hIdx = haltonOffset + s;
-float angle = Halton(hIdx, 2) * Mathf.Tau;
-float radius = Mathf.Lerp(innerRadius, outerRadius,
-Halton(hIdx, 3));
-float wx = siteCenter.X + Mathf.Cos(angle) * radius;
-float wz = siteCenter.Z + Mathf.Sin(angle) * radius;
-float wy = sampleGroundY(wx, wz);
-Vector3 toHero = (siteCenter - new Vector3(wx, wy,
-wz)).Normalized();
-float lean = rng.RandfRange(-0.14f, 0.18f);
-sat.Box.GlobalPosition = new Vector3(wx, wy - 0.12f, wz);
-sat.Box.Rotation = new Vector3(
-toHero.Z * lean,
-rng.RandfRange(0f, Mathf.Tau),
--toHero.X * lean
-);
-float distFactor = 1.0f - ((radius - innerRadius) /
-(outerRadius - innerRadius)) * 0.35f;
-sat.Box.Scale = new Vector3(
-rng.RandfRange(0.45f, 0.75f) * distFactor,
-rng.RandfRange(0.40f, 0.85f) * distFactor,
-rng.RandfRange(0.45f, 0.75f) * distFactor
-);
-sat.Box.Mesh = zoneMeshes[(clusterIndex + 1 + (s % 2)) %
-zoneMeshes.Length];
-sat.Box.SetInstanceShaderParameter("accent_index",
-satAccent);
-sat.Box.SetInstanceShaderParameter("emissive_boost",
-1.15f);
-sat.Box.SetInstanceShaderParameter("pulse_phase",
-rng.RandfRange(0f, Mathf.Tau));
-sat.Box.Visible = true;
-sat.Beacon.Visible = false;
-}
-handle = new ClusterHandle
-{
-ClusterId = clusterIndex,
-Center = siteCenter,
-SlotIndices = slotIndices
-};
-return true;
-}
-public static void RecycleCluster(List<SkylineScatter.ScatterSlot>
-pool, in ClusterHandle handle)
-{
-if (handle.SlotIndices == null) return;
-for (int i = 0; i < handle.SlotIndices.Count; i++)
-{
-int idx = handle.SlotIndices[i];
-if (idx < 0 || idx >= pool.Count) continue;
-var slot = pool[idx];
-slot.InUse = false;
-slot.Box.Visible = false;
-slot.Beacon.Visible = false;
-}
-}
-private static float Halton(int index, int b)
-{
-float f = 1f, r = 0f;
-while (index > 0)
-{
-f /= b;
-r += f * (index % b);
-index /= b;
-}
-return r;
-}
+	public static SkylineClusterRecipe Default(int worldSeed, string zoneId) => new(
+		CartographerMath.CombineSeed64((ulong)(uint)worldSeed, $"cluster:{zoneId ?? ""}"),
+		new[] { 8, 9, 10, 11 });
 }
 
-*/
+/// <summary>
+/// Claims a hero pillar + Halton-distributed satellite ruins from SkylineScatter's shared pool.
+/// Fails gracefully (returns false, zero leaked slots) when the pool runs low.
+/// </summary>
+public static class SkylineClusterSpawner
+{
+	public struct ClusterHandle
+	{
+		public int ClusterId;
+		public Vector3 Center;
+		public List<int> SlotIndices;
+	}
+
+	public static bool TrySpawnCluster(
+		List<SkylineScatter.ScatterSlot> pool,
+		SkylineClusterRecipe recipe,
+		Color[] palette16,
+		ArrayMesh[] zoneMeshes,
+		int clusterIndex,
+		Vector3 siteCenter,
+		Func<float, float, float> sampleGroundY,
+		out ClusterHandle handle,
+		Func<float, float, bool> isExcludedWorldXZ = null)
+	{
+		handle = default;
+		if (pool == null || pool.Count == 0)
+			return false;
+
+		if (isExcludedWorldXZ != null && isExcludedWorldXZ(siteCenter.X, siteCenter.Z))
+			return false;
+
+		ulong clusterSeed = CartographerMath.SplitMix64(recipe.Seed ^ ((ulong)(uint)clusterIndex * 0x9E3779B97F4A7C15UL));
+		var rng = new RandomNumberGenerator { Seed = clusterSeed };
+		int satelliteCount = rng.RandiRange(2, 4);
+		int totalNeeded = 1 + satelliteCount;
+
+		var claimed = new List<SkylineScatter.ScatterSlot>(totalNeeded);
+		for (int i = 0; i < pool.Count && claimed.Count < totalNeeded; i++)
+		{
+			if (!pool[i].InUse)
+				claimed.Add(pool[i]);
+		}
+
+		if (claimed.Count < totalNeeded)
+			return false;
+
+		int[] accentOrder = recipe.AccentOrder != null && recipe.AccentOrder.Length >= 4
+			? recipe.AccentOrder
+			: new[] { 8, 9, 10, 11 };
+
+		var slotIndices = new List<int>(totalNeeded);
+		int heroAccent = accentOrder[Mathf.PosMod(clusterIndex, accentOrder.Length)];
+		int satAccent = accentOrder[Mathf.PosMod(clusterIndex + 1, accentOrder.Length)];
+		bool hasMeshes = zoneMeshes != null && zoneMeshes.Length > 0;
+
+		// 1. Configure HERO ruin monolith / colonnade anchor.
+		var hero = claimed[0];
+		hero.InUse = true;
+		slotIndices.Add(hero.Index);
+
+		float heroGroundY = sampleGroundY != null ? sampleGroundY(siteCenter.X, siteCenter.Z) : siteCenter.Y;
+		float heroH = rng.RandfRange(7.5f, 16.0f);
+		float heroW = rng.RandfRange(2.2f, 4.2f);
+		hero.Box.Scale = new Vector3(heroW, heroH, heroW);
+		hero.Box.GlobalPosition = new Vector3(siteCenter.X, heroGroundY + heroH * 0.5f - 0.6f, siteCenter.Z);
+		hero.Box.Rotation = new Vector3(
+			rng.RandfRange(-0.04f, 0.04f),
+			rng.RandfRange(0f, Mathf.Tau),
+			rng.RandfRange(-0.04f, 0.04f));
+
+		if (hasMeshes)
+			hero.Box.Mesh = zoneMeshes[Mathf.PosMod(clusterIndex, zoneMeshes.Length)];
+
+		hero.Box.Visible = true;
+		if (hero.Beacon != null)
+		{
+			hero.Beacon.LightColor = SamplePalette(palette16, heroAccent);
+			hero.Beacon.LightEnergy = 9.5f;
+			hero.Beacon.Position = new Vector3(0f, 0.5f + (1f / Mathf.Max(heroH, 0.1f)), 0f);
+			hero.Beacon.Visible = true;
+		}
+
+		// 2. Configure SATELLITE weathered pillars via 2D Halton sequence (base 2 = angle, base 3 = radius).
+		const float innerRadius = 3.2f;
+		const float outerRadius = 7.8f;
+		int haltonOffset = (Math.Abs(clusterIndex) * 7) + 1;
+
+		for (int s = 0; s < satelliteCount; s++)
+		{
+			var sat = claimed[1 + s];
+			int hIdx = haltonOffset + s;
+			float angle = Halton(hIdx, 2) * Mathf.Tau;
+			float radius = Mathf.Lerp(innerRadius, outerRadius, Halton(hIdx, 3));
+			float wx = siteCenter.X + Mathf.Cos(angle) * radius;
+			float wz = siteCenter.Z + Mathf.Sin(angle) * radius;
+
+			if (isExcludedWorldXZ != null && isExcludedWorldXZ(wx, wz))
+				continue;
+
+			sat.InUse = true;
+			slotIndices.Add(sat.Index);
+
+			float wy = sampleGroundY != null ? sampleGroundY(wx, wz) : siteCenter.Y;
+			Vector3 toHero = (siteCenter - new Vector3(wx, wy, wz)).Normalized();
+			float lean = rng.RandfRange(-0.14f, 0.18f);
+			float distFactor = 1.0f - ((radius - innerRadius) / (outerRadius - innerRadius)) * 0.35f;
+
+			float satW = rng.RandfRange(1.2f, 2.6f) * distFactor;
+			float satH = rng.RandfRange(3.2f, 9.5f) * distFactor;
+			sat.Box.Scale = new Vector3(satW, satH, satW);
+			sat.Box.GlobalPosition = new Vector3(wx, wy + satH * 0.5f - 0.45f, wz);
+			sat.Box.Rotation = new Vector3(
+				toHero.Z * lean,
+				rng.RandfRange(0f, Mathf.Tau),
+				-toHero.X * lean);
+
+			if (hasMeshes)
+				sat.Box.Mesh = zoneMeshes[Mathf.PosMod(clusterIndex + 1 + (s % 2), zoneMeshes.Length)];
+
+			sat.Box.Visible = true;
+			if (sat.Beacon != null)
+			{
+				sat.Beacon.LightColor = SamplePalette(palette16, satAccent);
+				sat.Beacon.Visible = false;
+			}
+		}
+
+		handle = new ClusterHandle
+		{
+			ClusterId = clusterIndex,
+			Center = siteCenter,
+			SlotIndices = slotIndices
+		};
+		return true;
+	}
+
+	public static void RecycleCluster(List<SkylineScatter.ScatterSlot> pool, in ClusterHandle handle)
+	{
+		if (pool == null || handle.SlotIndices == null)
+			return;
+
+		for (int i = 0; i < handle.SlotIndices.Count; i++)
+		{
+			int idx = handle.SlotIndices[i];
+			if (idx < 0 || idx >= pool.Count)
+				continue;
+
+			var slot = pool[idx];
+			slot.InUse = false;
+			if (slot.Box != null && GodotObject.IsInstanceValid(slot.Box))
+				slot.Box.Visible = false;
+			if (slot.Beacon != null && GodotObject.IsInstanceValid(slot.Beacon))
+				slot.Beacon.Visible = false;
+		}
+	}
+
+	public static float Halton(int index, int baseValue)
+	{
+		float f = 1f, r = 0f;
+		int i = index;
+		while (i > 0)
+		{
+			f /= baseValue;
+			r += f * (i % baseValue);
+			i /= baseValue;
+		}
+		return r;
+	}
+
+	private static Color SamplePalette(Color[] palette, int index)
+	{
+		if (palette == null || palette.Length == 0)
+			return Colors.Cyan;
+		return palette[Mathf.PosMod(index, palette.Length)];
+	}
+}

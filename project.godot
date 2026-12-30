@@ -27,6 +27,7 @@ _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 ZoneManager="*uid://cotg7w3fnm5bn"
 CharacterSheetManager="*res://systems/CharacterSheet/CharacterSheetManager.cs"
 WorldBlackboard="*res://autoloads/WorldBlackboard.cs"
+GmBrain="*res://autoloads/GmBrain.cs"
 
 [display]
 
@@ -126,3 +127,22 @@ grenade={
 [rendering]
 
 rendering_device/driver.windows="d3d12"
+
+[shader_globals]
+
+player_world_pos={
+"type": "vec3",
+"value": Vector3(0, 0, 0)
+}
+rydia_cycle_frame={
+"type": "int",
+"value": 0
+}
+rydia_beacon_count={
+"type": "int",
+"value": 0
+}
+rydia_reactivity={
+"type": "float",
+"value": 1.0
+}

@@ -175,7 +175,7 @@ public partial class SpriteMeshPainter : MultiMeshInstance3D
         Multimesh = mm;
     }
 }
-Use code with caution.
+
 
 4. Step 3: Surface-Lit Billboard Shader (painted_billboard.gdshader)
 
@@ -224,7 +224,7 @@ void fragment() {
     // Feed the invisible 3D mesh's normal into Godot's lighting pipeline!
     NORMAL = (VIEW_MATRIX * vec4(surface_normal, 0.0)).xyz;
 }
-Use code with caution.
+
 
 Why This Works Great for a Sprite-Painting Program
 

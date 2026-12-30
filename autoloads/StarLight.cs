@@ -18,8 +18,16 @@ public partial class StarLight : Node
 	public const string TopicMusicChanged = "music.changed";
 	public const string TopicEntitySpawned = "entity.spawned";
 	public const string TopicEntityDespawned = "entity.despawned";
+	public const string TopicEntityEvolved = "entity.evolved";
+	public const string TopicZoneChanged = "zone.changed";
+	public const string TopicTerrainTelegraph = "terrain.telegraph";
+	public const string TopicTerrainBreach = "terrain.breach";
 	public const string TopicShotFired = "combat.shot.fired";
 	public const string TopicShotHit = "combat.shot.hit";
+	public const string TopicActionEmitted = "action.emitted";
+
+	/// <summary>Generic context-tagged action event fired alongside TopicActionEmitted.</summary>
+	public event Action<ActionEventPayload> ActionEmitted;
 
 	private static StarLight _instance;
 	private readonly Dictionary<string, List<Delegate>> _channels = new();
@@ -56,5 +64,50 @@ public partial class StarLight : Node
 			((Action<T>)handlers[i]).Invoke(payload);
 	}
 
+	/// <summary>
+	/// Standardized generic action event emitter (actionId, source, lightweight context dictionary).
+	/// Fans out to both the C# <see cref="ActionEmitted"/> event and <see cref="TopicActionEmitted"/> channel.
+	/// </summary>
+	public void EmitAction(string actionId, string source, IReadOnlyDictionary<string, string> context = null)
+	{
+		var payload = new ActionEventPayload(
+			actionId ?? string.Empty,
+			source ?? string.Empty,
+			context ?? EmptyContext);
+		ActionEmitted?.Invoke(payload);
+		Publish(TopicActionEmitted, payload);
+	}
+
+	private static readonly IReadOnlyDictionary<string, string> EmptyContext = new Dictionary<string, string>();
+
+	/// <summary>
+	/// Typed + Godot-callable bridge for ZoneManager's zone-change broadcasts.
+	/// Publishes a ZoneChangedEvent onto <see cref="TopicZoneChanged"/>.
+	/// </summary>
+	public void PublishZoneChanged(string zoneId, Godot.Collections.Array<string> tags, string description, int seed)
+	{
+		var tagList = new List<string>(tags?.Count ?? 0);
+		if (tags != null)
+		{
+			foreach (string t in tags)
+				tagList.Add(t);
+		}
+		Publish(TopicZoneChanged, new ZoneChangedEvent(zoneId, tagList, description, seed));
+	}
+
 	private static string ChannelKey(string topic, System.Type channelType) => topic + ":" + channelType.FullName;
 }
+
+/// <summary>
+/// Standardized context-tagged action event payload emitted on <see cref="StarLight.TopicActionEmitted"/>.
+/// </summary>
+public sealed record ActionEventPayload(
+	string ActionId,
+	string Source,
+	IReadOnlyDictionary<string, string> Context
+);
+
+/// <summary>
+/// Event payload published on <see cref="StarLight.TopicZoneChanged"/> when active zone changes.
+/// </summary>
+public sealed record ZoneChangedEvent(string ZoneId, IReadOnlyList<string> Tags, string Description, int Seed);

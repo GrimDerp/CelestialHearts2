@@ -20,12 +20,18 @@ public static class PixelPaletteForge
     {
         public StyleProfile Profile;
         public int Seed;
-		public string ThemeTag;      // e.g., "volcanic", "frost", "aether", "lush"
-        public Color[] Colors; // 16 colors
-        public ImageTexture Texture;   // 4x4 RGBA8, ready to hand to a shader
+        public string ThemeTag;              // e.g., "volcanic", "frost", "aether", "lush"
+        public int Width;                    // 4 for legacy 4x4 LUT, 8 for extended 8x8 LUT
+        public int Height;                   // 4 for legacy 4x4 LUT, 8 for extended 8x8 LUT
+        public Color[] Colors;               // 16 colors (4x4) or 64 colors (8x8)
+        public MaterialEntry[] Materials;    // 16 entries (4x4) or 64 entries (8x8) aligned 1:1 with Colors
+        public ImageTexture Texture;         // RGBA8 LUT ready to hand to a shader
+        public ImageTexture MaterialLutTexture; // Companion 4x4 or 8x8 RGBA8: R=rough, G=emissive, B=reflect, A=bump
     }
 
-    private static readonly System.Collections.Generic.Dictionary<long, PaletteData> _cache = new();
+    // Keyed by (Seed, ThemeTag) to fix the previous 32-bit shift collision (int << 32).
+    private static readonly System.Collections.Generic.Dictionary<(int Seed, string ThemeTag), PaletteData> _cache = new();
+    private static readonly System.Collections.Generic.Dictionary<(int Seed, string ThemeTag), PaletteData> _cache8x8 = new();
 
     /// <summary>
     /// Primary entry point: derives the zone seed via TracerySeedRegistry and applies
@@ -51,16 +57,86 @@ public static class PixelPaletteForge
 
     public static PaletteData ForContext(ZoneVisualContext ctx)
     {
-        if (_cache.TryGetValue((long)(ctx.Seed << 32), out var data))
+        string themeTag = ResolveDominantTheme(ctx.AetherTags, ctx.TraceryDescriptors);
+        var key = (ctx.Seed, themeTag);
+        if (_cache.TryGetValue(key, out var data))
             return data;
 
         // Odd/even split keeps both profiles reachable without a config file to babysit.
         var profile = (StyleProfile)((ctx.Seed % 2 + 2) % 2);
-        var colors = BuildColors(profile, ctx.Seed);
+        var colors = BuildColors(profile, ctx.Seed, themeTag);
+        var materials = PaletteMaterialTable.BuildForTheme(themeTag);
         var texture = BuildTexture(colors);
+        var matLut = PixelTileRecipeForge.BuildMaterialLutTexture(materials);
 
-        data = new PaletteData { Profile = profile, Seed = ctx.Seed, Colors = colors, Texture = texture };
-        _cache[(long)(ctx.Seed << 32)] = data;
+        data = new PaletteData
+        {
+            Profile = profile,
+            Seed = ctx.Seed,
+            ThemeTag = themeTag,
+            Width = 4,
+            Height = 4,
+            Colors = colors,
+            Materials = materials,
+            Texture = texture,
+            MaterialLutTexture = matLut
+        };
+        _cache[key] = data;
+        return data;
+    }
+
+    /// <summary>
+    /// Extended 8x8 RGBA8 LUT entry point (64 colors):
+    /// rows 0–3 (cols 0–3) match the legacy 4x4 terrain contract identically;
+    /// rows 4–5 = architecture (temple/ruin/castle);
+    /// row 6    = character / StarShipAI hull bands;
+    /// row 7    = 8-frame palette-cycling ramp.
+    /// </summary>
+    public static PaletteData ForZone8x8(
+        int worldSeed,
+        string zoneId,
+        IReadOnlyCollection<string> aetherTags = null,
+        IReadOnlyCollection<string> traceryDescriptors = null)
+    {
+        int seed = TracerySeedRegistry.Derive(worldSeed, "palette:" + zoneId);
+        var ctx = new ZoneVisualContext(
+            seed,
+            zoneId,
+            aetherTags ?? Array.Empty<string>(),
+            traceryDescriptors ?? Array.Empty<string>()
+        );
+        return ForContext8x8(ctx);
+    }
+
+    public static PaletteData ForSeed8x8(int seed) => ForContext8x8(ZoneVisualContext.FromSeed(seed));
+
+    public static PaletteData ForContext8x8(ZoneVisualContext ctx)
+    {
+        string themeTag = ResolveDominantTheme(ctx.AetherTags, ctx.TraceryDescriptors);
+        var key = (ctx.Seed, themeTag);
+        if (_cache8x8.TryGetValue(key, out var cached))
+            return cached;
+
+        // Reuse the exact 4x4 base palette so rows 0–3 (cols 0–3) stay bit-for-bit identical.
+        PaletteData base4 = ForContext(ctx);
+        Color[] colors64 = BuildColors8x8(base4.Colors, base4.Profile, ctx.Seed, themeTag);
+        MaterialEntry[] materials64 = PaletteMaterialTable.BuildForTheme8x8(themeTag);
+        ImageTexture tex = BuildTexture8x8(colors64);
+        ImageTexture matLut8 = PixelTileRecipeForge.BuildMaterialLutTexture8x8(materials64);
+
+        var data = new PaletteData
+        {
+            Profile = base4.Profile,
+            Seed = ctx.Seed,
+            ThemeTag = themeTag,
+            Width = 8,
+            Height = 8,
+            Colors = colors64,
+            Materials = materials64,
+            Texture = tex,
+            MaterialLutTexture = matLut8
+        };
+        _cache8x8[key] = data;
         return data;
     }
 
@@ -244,6 +320,86 @@ public static class PixelPaletteForge
             for (int col = 0; col < 4; col++)
             {
                 image.SetPixel(col, row, colors[row * 4 + col]);
+            }
+        }
+        return ImageTexture.CreateFromImage(image);
+    }
+
+    private static Color[] BuildColors8x8(Color[] base16, StyleProfile profile, int seed, string themeTag)
+    {
+        var c64 = new Color[64];
+
+        // Rows 0–3: cols 0–3 are identical to the 4x4 terrain contract; cols 4–7 are extended tonal variants.
+        for (int row = 0; row < 4; row++)
+        {
+            for (int col = 0; col < 4; col++)
+                c64[row * 8 + col] = base16[row * 4 + col];
+
+            for (int col = 0; col < 4; col++)
+            {
+                Color src = base16[row * 4 + col];
+                c64[row * 8 + (4 + col)] = col < 2 ? src.Lightened(0.10f) : src.Darkened(0.12f);
+            }
+        }
+
+        var rng = new RandomNumberGenerator { Seed = CartographerMath.CombineSeed64((ulong)(uint)seed, "lut8x8:" + themeTag) };
+        float hueShift = rng.RandfRange(-0.04f, 0.04f);
+
+        // Rows 4–5: Architecture (temple / ruin / castle stone, mortar, carved trims, highlights).
+        Color stoneBase = themeTag switch
+        {
+            "volcanic" => new Color(0.28f, 0.23f, 0.24f),
+            "frost"    => new Color(0.58f, 0.64f, 0.72f),
+            "arid"     => new Color(0.68f, 0.56f, 0.40f),
+            "aether"   => new Color(0.36f, 0.34f, 0.52f),
+            _          => new Color(0.50f, 0.49f, 0.46f)
+        };
+        Color trimBase = base16[2 * 4 + 1]; // Anchor architectural trim to zone accent row
+
+        for (int col = 0; col < 8; col++)
+        {
+            float t = col / 7f;
+            // Row 4: masonry gradient (deep mortar -> sunlit dressed stone)
+            c64[4 * 8 + col] = stoneBase.Darkened(0.38f * (1f - t)).Lightened(0.28f * t);
+            // Row 5: carved trim, moss/weathering, gilded/accent inlays
+            c64[5 * 8 + col] = col < 4
+                ? trimBase.Darkened(0.25f - col * 0.08f)
+                : stoneBase.Lerp(trimBase, 0.25f + (col - 4) * 0.18f);
+        }
+
+        // Row 6: Character / StarShipAI hull bands (shadow, hull base, armor, trim, visor, accent, highlight, specular).
+        Color hullAccent = profile == StyleProfile.SF2Anime ? new Color("#4FD1E8") : base16[2 * 4 + 0];
+        Color hullBase = new Color(0.16f + hueShift, 0.22f, 0.34f);
+        c64[6 * 8 + 0] = hullBase.Darkened(0.45f);
+        c64[6 * 8 + 1] = hullBase;
+        c64[6 * 8 + 2] = hullBase.Lightened(0.18f);
+        c64[6 * 8 + 3] = hullBase.Lightened(0.36f);
+        c64[6 * 8 + 4] = new Color("#101622");              // cockpit / visor dark
+        c64[6 * 8 + 5] = hullAccent.Darkened(0.20f);
+        c64[6 * 8 + 6] = hullAccent;                        // primary emissive strip
+        c64[6 * 8 + 7] = hullAccent.Lightened(0.40f);       // specular rim
+
+        // Row 7: 8-frame palette-cycling ramp (seamless sinusoidal energy loop anchored to zone accent).
+        Color cycleA = base16[2 * 4 + 2];
+        Color cycleB = hullAccent;
+        for (int col = 0; col < 8; col++)
+        {
+            float phase = (col / 8f) * Mathf.Tau;
+            float wave = 0.5f + 0.5f * Mathf.Sin(phase);
+            c64[7 * 8 + col] = cycleA.Lerp(cycleB, wave).Lightened(0.15f * Mathf.Cos(phase));
+        }
+
+        return c64;
+    }
+
+    private static ImageTexture BuildTexture8x8(Color[] colors64)
+    {
+        var image = Image.CreateEmpty(8, 8, false, Image.Format.Rgba8);
+        for (int row = 0; row < 8; row++)
+        {
+            for (int col = 0; col < 8; col++)
+            {
+                image.SetPixel(col, row, colors64[row * 8 + col]);
             }
         }
         return ImageTexture.CreateFromImage(image);

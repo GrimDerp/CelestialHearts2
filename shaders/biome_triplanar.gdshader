@@ -6,6 +6,8 @@ shader_type spatial;
 // row 2 = accents (flowers, runes, pebbles, crystals)
 // row 3 = dark dither variants (shadows, crevices, mortar)
 uniform sampler2D palette_tex : hint_default_white, filter_nearest, repeat_disable;
+// Companion 4x4 RGBA8 Material Properties LUT: R=Roughness, G=Emissiveness, B=Reflectivity, A=BumpHeight
+uniform sampler2D material_lut : hint_default_white, filter_nearest, repeat_disable;
 
 // Per-instance column offset (0..3)
 instance uniform float palette_shift = 0.0;
@@ -18,6 +20,11 @@ uniform float accent_density = 0.90;// Higher = sparser row-2 accents (0.75..0.9
 uniform float emissive_boost = 0.18;// Base glow; bump up for Aether/Ignis zones
 uniform bool accent_glows = false;  // Makes row-2 accents pop like runes/lava
 uniform vec2 seed_offset = vec2(0.0);
+
+// Optional StarShipAI dual-evolution sync uniforms (defaults leave terrain unchanged)
+uniform float evolution_t : hint_range(0.0, 2.0) = 0.0;
+uniform vec4 flux_accent : source_color = vec4(0.31, 0.82, 0.91, 1.0);
+uniform float rim_emission_strength : hint_range(0.0, 3.0) = 1.25;
 
 const float TEXELS_PER_METER = 32.0;
 
@@ -145,15 +152,26 @@ void fragment() {
 
 	vec2 uv = vec2((dithered_col + 0.5) / 4.0, (row + 0.5) / 4.0);
 	vec3 albedo = textureLod(palette_tex, uv, 0.0).rgb;
+	vec4 mat_props = textureLod(material_lut, uv, 0.0);
 
 	ALBEDO = albedo;
+	ROUGHNESS = clamp(mat_props.r, 0.05, 1.0);
+	SPECULAR = clamp(mat_props.b, 0.0, 1.0);
 
-	// Glow boost for Row 2 accents in magic/volcanic zones
-	float glow = emissive_boost;
+	// Per-palette-index emissiveness combined with zone emissive_boost scalar.
+	float glow = max(emissive_boost, mat_props.g);
 	if (accent_glows && row == 2.0) {
 		glow = max(glow * 3.5, 0.85);
 	}
 	EMISSION = albedo * glow;
+
+	// Evolution rim-emission pulse synced with StarShipEvolutionDriver (e.g., VoidFlux vs LunarFlux)
+	if (evolution_t > 0.001) {
+		float fresnel = pow(1.0 - clamp(dot(normalize(NORMAL), normalize(VIEW)), 0.0, 1.0), 2.5);
+		float evo_factor = clamp(evolution_t * 0.5, 0.0, 1.0);
+		float pulse = 0.75 + 0.25 * sin(TIME * (2.0 + evolution_t * 1.5));
+		EMISSION += flux_accent.rgb * fresnel * evo_factor * rim_emission_strength * pulse;
+	}
 
 	// Debug: fallback emissive floor if no directional light (terrain won't render in dark)
 	ALBEDO += albedo * 0.25;

@@ -1,12 +1,21 @@
 using Godot;
+using CelestialHearts2.Systems.Audio;
 using CelestialHearts2.Systems.CharacterSheet;
 using CelestialHearts2.Systems.Combat;
 using CelestialHearts2.Systems.Entities;
+using CelestialHearts2.Systems.SpitefulCartography;
 
 public partial class PlayerAvatar : CharacterBody3D
 {
 	[Export] public float MoveSpeed { get; set; } = 13.8f;
 	[Export] public float JumpVelocity { get; set; } = 17.0f;
+	[Export] public float CoyoteTime { get; set; } = 0.16f;
+	[Export] public int MaxAirJumps { get; set; } = 0;
+
+	private float _coyoteTimer;
+	private int _airJumpsRemaining;
+	private bool _wasOnFloor;
+	private float _previousVerticalSpeed;
 
 	public System.Action InteractPressed;
 	public System.Action<ShotFiredEvent> ShotFired;
@@ -88,6 +97,13 @@ public partial class PlayerAvatar : CharacterBody3D
 
 		float sheetJump = bus.Request<string, float>(Constellation.TopicSheetStat, "Jump Velocity", 0f);
 		if (sheetJump > 0f) JumpVelocity = sheetJump;
+
+		if (CharacterSheetManager.Instance != null)
+		{
+			MaxAirJumps = CharacterSheetManager.Instance.MaxAirJumps;
+			if (_airJumpsRemaining > MaxAirJumps)
+				_airJumpsRemaining = MaxAirJumps;
+		}
 	}
 
 	public override void _PhysicsProcess(double delta)
@@ -113,13 +129,55 @@ public partial class PlayerAvatar : CharacterBody3D
 		else
 			velocity = new Vector3(0, velocity.Y, 0);
 
-		if (Input.IsActionJustPressed("jump") && IsOnFloor())
-			velocity.Y = JumpVelocity;
+		float dt = (float)delta;
+		bool onFloor = IsOnFloor();
+		if (onFloor && !_wasOnFloor)
+		{
+			GetNodeOrNull<StarLight>("/root/StarLight")?.Publish(
+				"player.landed",
+				new PlayerLandedEvent(GlobalPosition, _previousVerticalSpeed, PhysicalMaterialType.Stone));
+		}
+		_wasOnFloor = onFloor;
+
+		if (onFloor)
+		{
+			_coyoteTimer = CoyoteTime;
+			_airJumpsRemaining = MaxAirJumps;
+		}
+		else if (_coyoteTimer > 0f)
+		{
+			_coyoteTimer = Mathf.Max(0f, _coyoteTimer - dt);
+		}
+
+		if (Input.IsActionJustPressed("jump"))
+		{
+			if (_coyoteTimer > 0f)
+			{
+				velocity.Y = JumpVelocity;
+				_coyoteTimer = 0f;
+				GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("player.jumped", GlobalPosition);
+			}
+			else if (_airJumpsRemaining > 0)
+			{
+				velocity.Y = JumpVelocity;
+				_airJumpsRemaining--;
+				GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("player.jumped", GlobalPosition);
+			}
+		}
 		else
-			velocity.Y -= 9.8f * (float)delta;
+		{
+			velocity.Y -= 9.8f * dt;
+		}
 
 		SetVelocity(velocity);
+		_previousVerticalSpeed = System.MathF.Abs(Velocity.Y);
 		MoveAndSlide();
+
+		float horizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
+		bool isSliding = IsOnFloor() && horizSpeed > 1.5f && wish == Vector3.Zero;
+		GetNodeOrNull<StarLight>("/root/StarLight")?.Publish(
+			"player.ground_motion",
+			new PlayerGroundMotionEvent(GlobalPosition, horizSpeed, IsOnFloor(), isSliding, PhysicalMaterialType.Stone));
 
 		if (Input.IsActionJustPressed("interact"))
 			InteractPressed?.Invoke();
