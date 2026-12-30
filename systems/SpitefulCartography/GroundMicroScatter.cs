@@ -49,7 +49,9 @@ public static class GroundMicroScatter
 		int baseSeed,
 		int zoneSeed,
 		Func<float, float, float> sampleHeightFn,
-		int instanceCount = DefaultInstanceCount)
+		int instanceCount = DefaultInstanceCount,
+		RuinBlueprint? blueprint = null,
+		Func<float, float, bool>? isExcludedWorldXZ = null)
 	{
 		int count = Mathf.Clamp(instanceCount, 1, 350);
 
@@ -92,6 +94,9 @@ public static class GroundMicroScatter
 			float worldX = originX + localX;
 			float worldZ = originZ + localZ;
 
+			if (isExcludedWorldXZ != null && isExcludedWorldXZ(worldX, worldZ))
+				continue;
+
 			float groundY = sampleHeightFn != null
 				? sampleHeightFn(worldX, worldZ)
 				: LithoForgeBasalt.SampleWorldHeight(baseSeed, worldX, worldZ);
@@ -99,13 +104,48 @@ public static class GroundMicroScatter
 			if (!float.IsFinite(groundY))
 				continue;
 
-			// 0 = grass tuft (~50%), 1 = pebble (~35%), 2 = crystal shard (~15%)
 			float roll = rng.Randf();
 			Vector3 scale;
 			Color color;
 			float yEmbed;
 
-			if (roll < 0.50f)
+			if (blueprint != null)
+			{
+				RuinTileRole role = blueprint.SampleTileRole(localX, localZ);
+				if (role == RuinTileRole.ColonnadeWall || role == RuinTileRole.PlazaEdge)
+				{
+					// Masonry rubble along wall/edge bands (Rows 1 and 3, wider flatter scale).
+					float h = rng.RandfRange(0.40f, 0.85f);
+					float w = rng.RandfRange(0.95f, 1.85f);
+					scale = new Vector3(w, h, w * rng.RandfRange(0.75f, 1.25f));
+					int row = roll < 0.65f ? 1 : 3;
+					color = SampleRow(palette, row, rng.RandiRange(0, 3));
+					yEmbed = h * 0.14f;
+				}
+				else if (role == RuinTileRole.AnomalySocket)
+				{
+					// Accent crystal shards around anomaly sockets (Row 2).
+					float h = rng.RandfRange(0.85f, 1.85f);
+					float w = rng.RandfRange(0.42f, 0.72f);
+					scale = new Vector3(w, h, w);
+					color = SampleRow(palette, 2, rng.RandiRange(0, 3));
+					yEmbed = h * 0.28f;
+				}
+				else
+				{
+					// Thin clutter inside courtyards / breach paths so traversable ruin interiors stay clear.
+					if (roll < 0.55f)
+						continue;
+
+					float h = rng.RandfRange(0.45f, 1.05f);
+					float w = rng.RandfRange(0.45f, 0.85f);
+					scale = new Vector3(w, h, w);
+					int row = roll < 0.85f ? 0 : 2;
+					color = SampleRow(palette, row, rng.RandiRange(0, 3));
+					yEmbed = h * 0.22f;
+				}
+			}
+			else if (roll < 0.50f)
 			{
 				// Grass tuft (row 0)
 				float h = rng.RandfRange(0.55f, 1.35f);
@@ -147,6 +187,59 @@ public static class GroundMicroScatter
 		multiMesh.VisibleInstanceCount = written;
 		node.Visible = written > 0;
 		return node;
+	}
+
+	/// <summary>
+	/// Partial dirty-rect update: re-samples height and updates transforms ONLY for instances
+	/// whose chunk-local (X, Z) lies inside localDirtyRect (padded by scatter footprint radius).
+	/// Returns the number of instances updated; leaves all outside instances bit-identical.
+	/// </summary>
+	public static int UpdateDirtyRect(
+		MultiMeshInstance3D node,
+		Vector2I cell,
+		Rect2I localDirtyRect,
+		float chunkWorldSize,
+		int baseSeed,
+		Func<float, float, float> sampleHeightFn,
+		float padding = 1.5f)
+	{
+		if (node?.Multimesh == null || !GodotObject.IsInstanceValid(node))
+			return 0;
+
+		var mm = node.Multimesh;
+		int count = mm.VisibleInstanceCount;
+		if (count <= 0)
+			return 0;
+
+		float minX = localDirtyRect.Position.X - padding;
+		float minZ = localDirtyRect.Position.Y - padding;
+		float maxX = localDirtyRect.End.X + padding;
+		float maxZ = localDirtyRect.End.Y + padding;
+		float originX = cell.X * chunkWorldSize;
+		float originZ = cell.Y * chunkWorldSize;
+
+		int updated = 0;
+		for (int i = 0; i < count; i++)
+		{
+			Transform3D xform = mm.GetInstanceTransform(i);
+			Vector3 pos = xform.Origin;
+			if (pos.X < minX || pos.X > maxX || pos.Z < minZ || pos.Z > maxZ)
+				continue;
+
+			float worldX = originX + pos.X;
+			float worldZ = originZ + pos.Z;
+			float groundY = sampleHeightFn != null
+				? sampleHeightFn(worldX, worldZ)
+				: LithoForgeBasalt.SampleWorldHeight(baseSeed, worldX, worldZ);
+
+			if (!float.IsFinite(groundY))
+				continue;
+
+			xform.Origin = new Vector3(pos.X, groundY + 0.25f, pos.Z);
+			mm.SetInstanceTransform(i, xform);
+			updated++;
+		}
+		return updated;
 	}
 
 	/// <summary>

@@ -79,6 +79,91 @@ public static class PixelTileRecipeForge
 		_noiseCache.Clear();
 		_tileIndexCache.Clear();
 	}
+
+	/// <summary>
+	/// Packs the companion 4x4 RGBA8 Material Properties LUT (mipmap-free):
+	///   R = Roughness, G = Emissiveness, B = Reflectivity, A = BumpHeight.
+	/// </summary>
+	public static ImageTexture BuildMaterialLutTexture(IReadOnlyList<MaterialEntry> materials)
+	{
+		return BuildMaterialLutTextureGrid(materials, 4, 4);
+	}
+
+	/// <summary>
+	/// Packs the companion 8x8 RGBA8 Material Properties LUT (mipmap-free) aligned with PixelPaletteForge.ForContext8x8:
+	///   R = Roughness, G = Emissiveness, B = Reflectivity, A = BumpHeight.
+	/// </summary>
+	public static ImageTexture BuildMaterialLutTexture8x8(IReadOnlyList<MaterialEntry> materials)
+	{
+		return BuildMaterialLutTextureGrid(materials, 8, 8);
+	}
+
+	private static ImageTexture BuildMaterialLutTextureGrid(IReadOnlyList<MaterialEntry> materials, int width, int height)
+	{
+		var img = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
+		for (int row = 0; row < height; row++)
+		{
+			for (int col = 0; col < width; col++)
+			{
+				var entry = PaletteMaterialTable.GetSafe(materials, row * width + col);
+				img.SetPixel(col, row, new Color(
+					Mathf.Clamp(entry.Roughness, 0f, 1f),
+					Mathf.Clamp(entry.Emissiveness, 0f, 1f),
+					Mathf.Clamp(entry.Reflectivity, 0f, 1f),
+					Mathf.Clamp(entry.BumpHeight, 0f, 1f)));
+			}
+		}
+		return ImageTexture.CreateFromImage(img);
+	}
+
+	/// <summary>
+	/// Builds a mipmap-free tangent-space normal map from a 2D palette index grid,
+	/// reading BumpHeight from PaletteData.Materials (safe fallback for out-of-range indices).
+	/// </summary>
+	public static Image ForgeNormalMapFromIndices(
+		int[,] indexGrid,
+		int width,
+		int height,
+		IReadOnlyList<MaterialEntry> materials,
+		float bumpStrength = 2.2f)
+	{
+		var normalImg = Image.CreateEmpty(width, height, false, Image.Format.Rgba8);
+
+		float HeightAt(int x, int y) =>
+			PaletteMaterialTable.GetSafe(materials, indexGrid[x, y]).BumpHeight;
+
+		for (int y = 0; y < height; y++)
+		{
+			int ym = (y - 1 + height) % height;
+			int yp = (y + 1) % height;
+			for (int x = 0; x < width; x++)
+			{
+				int xm = (x - 1 + width) % width;
+				int xp = (x + 1) % width;
+
+				float tl = HeightAt(xm, ym);
+				float t  = HeightAt(x, ym);
+				float tr = HeightAt(xp, ym);
+				float l  = HeightAt(xm, y);
+				float r  = HeightAt(xp, y);
+				float bl = HeightAt(xm, yp);
+				float b  = HeightAt(x, yp);
+				float br = HeightAt(xp, yp);
+
+				float dx = (tr + 2f * r + br) - (tl + 2f * l + bl);
+				float dy = (bl + 2f * b + br) - (tl + 2f * t + tr);
+				Vector3 n = new Vector3(-dx * bumpStrength, -dy * bumpStrength, 1.0f).Normalized();
+
+				normalImg.SetPixel(x, y, new Color(
+					n.X * 0.5f + 0.5f,
+					n.Y * 0.5f + 0.5f,
+					n.Z * 0.5f + 0.5f,
+					1.0f));
+			}
+		}
+
+		return normalImg;
+	}
 }
 
 /* C# Implementation in PixelTileRecipeForge- not quite ready yet :)

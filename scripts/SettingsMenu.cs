@@ -1,4 +1,5 @@
 using Godot;
+using CelestialHearts2.Systems.SpitefulCartography;
 
 public partial class SettingsMenu : Control
 {
@@ -68,6 +69,43 @@ public partial class SettingsMenu : Control
 		_reactivitySlider = EnsureSliderRow(
 			vbox, "ProximityReactivityRow", "Terrain Reactivity",
 			0.0, 3.0, 0.1, SettingsManager.Instance.ProximityReactivity);
+
+		var cs = CartographySettings.Instance;
+		var ruinRatioSlider = EnsureSliderRow(vbox, "RuinBlueprintRatioRow", "Ruin Blueprint Ratio", 0.0, 1.0, 0.05, cs.RuinBlueprintRatio);
+		var vaultRatioSlider = EnsureSliderRow(vbox, "VaultOvergrowthRatioRow", "Vault Ratio (Remaining)", 0.0, 1.0, 0.05, cs.VaultOvergrowthRatio);
+		var floatToggle = EnsureToggleRow(vbox, "FloatingMonolithsRow", "Floating Monoliths", cs.FloatingMonolithsEnabled);
+		var floatDensitySlider = EnsureSliderRow(vbox, "FloatingDensityRow", "Floating Monolith Density", 0.0, 1.0, 0.05, cs.FloatingMonolithDensity);
+		var microDensitySlider = EnsureSliderRow(vbox, "MicroScatterDensityRow", "Micro-Scatter Density", 0.25, 1.35, 0.05, cs.MicroScatterDensity);
+		var hullRadiusSlider = EnsureSliderRow(vbox, "PhysicsHullRadiusRow", "Physics Hull Radius (1=3x3, 2=5x5)", 1.0, 2.0, 1.0, cs.PhysicsHullRadius);
+		var debrisCapSlider = EnsureSliderRow(vbox, "DebrisPoolCapRow", "Debris Pool Cap", 0.0, 24.0, 1.0, cs.DebrisPoolCap);
+		var debugOverlayToggle = EnsureToggleRow(vbox, "CartographyDebugRow", "Debug Overlay (F3)", cs.ShowCartographyDebugOverlay);
+
+		ruinRatioSlider.ValueChanged += v => { cs.RuinBlueprintRatio = (float)v; cs.Save(); };
+		vaultRatioSlider.ValueChanged += v => { cs.VaultOvergrowthRatio = (float)v; cs.Save(); };
+		floatToggle.Toggled += on => { cs.FloatingMonolithsEnabled = on; cs.Save(); };
+		floatDensitySlider.ValueChanged += v => { cs.FloatingMonolithDensity = (float)v; cs.Save(); };
+		microDensitySlider.ValueChanged += v => { cs.MicroScatterDensity = (float)v; cs.Save(); };
+		hullRadiusSlider.ValueChanged += v => { cs.PhysicsHullRadius = (int)v; cs.Save(); };
+		debrisCapSlider.ValueChanged += v => { cs.DebrisPoolCap = (int)v; cs.Save(); };
+		debugOverlayToggle.Toggled += on => { cs.ShowCartographyDebugOverlay = on; cs.Save(); };
+
+		if (vbox.GetNodeOrNull<Button>("ResetCartographyButton") == null)
+		{
+			var resetBtn = new Button { Name = "ResetCartographyButton", Text = "Reset Cartography Defaults" };
+			resetBtn.Pressed += () =>
+			{
+				cs.ResetToDefaults();
+				ruinRatioSlider.Value = cs.RuinBlueprintRatio;
+				vaultRatioSlider.Value = cs.VaultOvergrowthRatio;
+				floatToggle.ButtonPressed = cs.FloatingMonolithsEnabled;
+				floatDensitySlider.Value = cs.FloatingMonolithDensity;
+				microDensitySlider.Value = cs.MicroScatterDensity;
+				hullRadiusSlider.Value = cs.PhysicsHullRadius;
+				debrisCapSlider.Value = cs.DebrisPoolCap;
+				debugOverlayToggle.ButtonPressed = cs.ShowCartographyDebugOverlay;
+			};
+			vbox.AddChild(resetBtn);
+		}
 
 		_mouseSensitivitySlider.ValueChanged += OnMouseSensitivityChanged;
 		_cameraOffsetXSlider.ValueChanged += OnCameraOffsetXChanged;

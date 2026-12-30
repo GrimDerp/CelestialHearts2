@@ -27,6 +27,7 @@ _mcp_game_helper="*res://addons/godot_ai/runtime/game_helper.gd"
 ZoneManager="*uid://cotg7w3fnm5bn"
 CharacterSheetManager="*res://systems/CharacterSheet/CharacterSheetManager.cs"
 WorldBlackboard="*res://autoloads/WorldBlackboard.cs"
+GmBrain="*res://autoloads/GmBrain.cs"
 
 [display]
 

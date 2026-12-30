@@ -171,9 +171,12 @@ public static class LithoForgeBasalt
         var mesh = new ArrayMesh();
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, meshArrays);
 
-        var colShape = new ConcavePolygonShape3D();
-        if (colFaces != null && colFaces.Count > 0)
+        ConcavePolygonShape3D? colShape = null;
+        if (buildCollision && colFaces != null && colFaces.Count > 0)
+        {
+            colShape = new ConcavePolygonShape3D();
             colShape.SetFaces(colFaces.ToArray());
+        }
 
         return new ChunkData
         {
@@ -189,6 +192,69 @@ public static class LithoForgeBasalt
             CellSize = cellSize
         };
     }
+
+    /// <summary>
+    /// Builds a localized ConcavePolygonShape3D ONLY for quads inside cellBounds (clamped to chunk dimensions).
+    /// Always reads step-1 resolution vertices and honors IsInsideCaveEntrance exclusions identically to Forge().
+    /// </summary>
+    public static ConcavePolygonShape3D? ForgeLocalCollision(
+        ChunkData chunk,
+        Vector2 worldOffset,
+        Rect2I cellBounds,
+        IReadOnlyList<WorldFeatureSite>? activeSites = null)
+    {
+        if (chunk.Vertices == null || chunk.GridSize <= 0)
+            return null;
+
+        int gridSize = chunk.GridSize;
+        int vertsPerSide = gridSize + 1;
+        if (chunk.Vertices.Length < vertsPerSide * vertsPerSide)
+            return null;
+
+        int x0 = Mathf.Clamp(cellBounds.Position.X, 0, gridSize);
+        int z0 = Mathf.Clamp(cellBounds.Position.Y, 0, gridSize);
+        int x1 = Mathf.Clamp(cellBounds.End.X, 0, gridSize);
+        int z1 = Mathf.Clamp(cellBounds.End.Y, 0, gridSize);
+        if (x1 <= x0 || z1 <= z0)
+            return null;
+
+        var faces = new List<Vector3>((x1 - x0) * (z1 - z0) * 6);
+        for (int z = z0; z < z1; z++)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                if (activeSites != null && activeSites.Count > 0 &&
+                    IsInsideCaveEntrance(worldOffset, x, z, chunk.CellSize, activeSites))
+                {
+                    continue;
+                }
+
+                int a = z * vertsPerSide + x;
+                int b = a + 1;
+                int c = a + vertsPerSide;
+                int d = c + 1;
+
+                faces.Add(chunk.Vertices[a]); faces.Add(chunk.Vertices[b]); faces.Add(chunk.Vertices[c]);
+                faces.Add(chunk.Vertices[b]); faces.Add(chunk.Vertices[d]); faces.Add(chunk.Vertices[c]);
+            }
+        }
+
+        if (faces.Count < 3)
+            return null;
+
+        var shape = new ConcavePolygonShape3D();
+        shape.SetFaces(faces.ToArray());
+        return shape;
+    }
+
+    /// <summary>
+    /// Lazy full-chunk collision promotion from cached render-only ChunkData (step-1 resolution).
+    /// </summary>
+    public static ConcavePolygonShape3D? ForgeFullChunkCollision(
+        ChunkData chunk,
+        Vector2 worldOffset,
+        IReadOnlyList<WorldFeatureSite>? activeSites = null) =>
+        ForgeLocalCollision(chunk, worldOffset, new Rect2I(0, 0, chunk.GridSize, chunk.GridSize), activeSites);
 
     public static float SampleWorldHeight(int seed, float x, float z, float padRadius = 0f)
     {
@@ -487,9 +553,12 @@ public static class LithoForgeBasalt
         mesh.AddSurfaceFromArrays(Mesh.PrimitiveType.Triangles, meshArrays);
 
         // Build collision shape using ConcavePolygonShape3D
-        var colShape = new ConcavePolygonShape3D();
-        if (colFaces != null && colFaces.Count > 0)
+        ConcavePolygonShape3D? colShape = null;
+        if (buildCollision && colFaces != null && colFaces.Count > 0)
+        {
+            colShape = new ConcavePolygonShape3D();
             colShape.SetFaces(colFaces.ToArray());
+        }
 
         return new ChunkData
         {
@@ -504,6 +573,69 @@ public static class LithoForgeBasalt
     /// <summary>
     /// Sample world height at a given (x, z) coordinate using the same noise function as Forge().
     /// </summary>
+    /// <summary>
+    /// Builds a localized ConcavePolygonShape3D ONLY for quads inside cellBounds (clamped to chunk dimensions).
+    /// Always reads step-1 resolution vertices and honors IsInsideCaveEntrance exclusions identically to Forge().
+    /// </summary>
+    public static ConcavePolygonShape3D? ForgeLocalCollision(
+        ChunkData chunk,
+        Vector2 worldOffset,
+        Rect2I cellBounds,
+        IReadOnlyList<WorldFeatureSite>? activeSites = null)
+    {
+        if (chunk.Vertices == null || chunk.GridSize <= 0)
+            return null;
+
+        int gridSize = chunk.GridSize;
+        int vertsPerSide = gridSize + 1;
+        if (chunk.Vertices.Length < vertsPerSide * vertsPerSide)
+            return null;
+
+        int x0 = Mathf.Clamp(cellBounds.Position.X, 0, gridSize);
+        int z0 = Mathf.Clamp(cellBounds.Position.Y, 0, gridSize);
+        int x1 = Mathf.Clamp(cellBounds.End.X, 0, gridSize);
+        int z1 = Mathf.Clamp(cellBounds.End.Y, 0, gridSize);
+        if (x1 <= x0 || z1 <= z0)
+            return null;
+
+        var faces = new List<Vector3>((x1 - x0) * (z1 - z0) * 6);
+        for (int z = z0; z < z1; z++)
+        {
+            for (int x = x0; x < x1; x++)
+            {
+                if (activeSites != null && activeSites.Count > 0 &&
+                    IsInsideCaveEntrance(worldOffset, x, z, chunk.CellSize, activeSites))
+                {
+                    continue;
+                }
+
+                int a = z * vertsPerSide + x;
+                int b = a + 1;
+                int c = a + vertsPerSide;
+                int d = c + 1;
+
+                faces.Add(chunk.Vertices[a]); faces.Add(chunk.Vertices[b]); faces.Add(chunk.Vertices[c]);
+                faces.Add(chunk.Vertices[b]); faces.Add(chunk.Vertices[d]); faces.Add(chunk.Vertices[c]);
+            }
+        }
+
+        if (faces.Count < 3)
+            return null;
+
+        var shape = new ConcavePolygonShape3D();
+        shape.SetFaces(faces.ToArray());
+        return shape;
+    }
+
+    /// <summary>
+    /// Lazy full-chunk collision promotion from cached render-only ChunkData (step-1 resolution).
+    /// </summary>
+    public static ConcavePolygonShape3D? ForgeFullChunkCollision(
+        ChunkData chunk,
+        Vector2 worldOffset,
+        IReadOnlyList<WorldFeatureSite>? activeSites = null) =>
+        ForgeLocalCollision(chunk, worldOffset, new Rect2I(0, 0, chunk.GridSize, chunk.GridSize), activeSites);
+
     public static float SampleWorldHeight(int seed, float x, float z, float padRadius = 0f)
     {
         float dist = Mathf.Sqrt(x * x + z * z);

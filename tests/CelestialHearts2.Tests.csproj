@@ -17,5 +17,12 @@
     <Compile Include="..\systems\Ships\ShipAiDefinition.cs" Link="ShipAiDefinition.cs" />
     <Compile Include="..\systems\Ships\ShipAiFactory.cs" Link="ShipAiFactory.cs" />
     <Compile Include="..\systems\SpitefulCartography\DualSpeedPocketMesher.cs" Link="DualSpeedPocketMesher.cs" />
+    <Compile Include="..\systems\SpitefulCartography\PaletteMaterialTable.cs" Link="PaletteMaterialTable.cs" />
+    <Compile Include="..\systems\SpitefulCartography\CheckerboardPocketScheduler.cs" Link="CheckerboardPocketScheduler.cs" />
+    <Compile Include="..\systems\SpitefulCartography\TerrainGuardrails.cs" Link="TerrainGuardrails.cs" />
+    <Compile Include="..\systems\SpitefulCartography\HerringboneWangBlueprint.cs" Link="HerringboneWangBlueprint.cs" />
+    <Compile Include="..\systems\SpitefulCartography\SpherifiedCubeMath.cs" Link="SpherifiedCubeMath.cs" />
+    <Compile Include="..\systems\SpitefulCartography\OvergrownVaultBuilder.cs" Link="OvergrownVaultBuilder.cs" />
+    <Compile Include="..\systems\SpitefulCartography\ContourExtrusionForge.cs" Link="ContourExtrusionForge.cs" />
   </ItemGroup>
 </Project>

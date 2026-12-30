@@ -1,7 +1,9 @@
 using Godot;
+using CelestialHearts2.Systems.Audio;
 using CelestialHearts2.Systems.CharacterSheet;
 using CelestialHearts2.Systems.Combat;
 using CelestialHearts2.Systems.Entities;
+using CelestialHearts2.Systems.SpitefulCartography;
 
 public partial class PlayerAvatar : CharacterBody3D
 {
@@ -12,6 +14,8 @@ public partial class PlayerAvatar : CharacterBody3D
 
 	private float _coyoteTimer;
 	private int _airJumpsRemaining;
+	private bool _wasOnFloor;
+	private float _previousVerticalSpeed;
 
 	public System.Action InteractPressed;
 	public System.Action<ShotFiredEvent> ShotFired;
@@ -126,7 +130,16 @@ public partial class PlayerAvatar : CharacterBody3D
 			velocity = new Vector3(0, velocity.Y, 0);
 
 		float dt = (float)delta;
-		if (IsOnFloor())
+		bool onFloor = IsOnFloor();
+		if (onFloor && !_wasOnFloor)
+		{
+			GetNodeOrNull<StarLight>("/root/StarLight")?.Publish(
+				"player.landed",
+				new PlayerLandedEvent(GlobalPosition, _previousVerticalSpeed, PhysicalMaterialType.Stone));
+		}
+		_wasOnFloor = onFloor;
+
+		if (onFloor)
 		{
 			_coyoteTimer = CoyoteTime;
 			_airJumpsRemaining = MaxAirJumps;
@@ -142,11 +155,13 @@ public partial class PlayerAvatar : CharacterBody3D
 			{
 				velocity.Y = JumpVelocity;
 				_coyoteTimer = 0f;
+				GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("player.jumped", GlobalPosition);
 			}
 			else if (_airJumpsRemaining > 0)
 			{
 				velocity.Y = JumpVelocity;
 				_airJumpsRemaining--;
+				GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("player.jumped", GlobalPosition);
 			}
 		}
 		else
@@ -155,7 +170,14 @@ public partial class PlayerAvatar : CharacterBody3D
 		}
 
 		SetVelocity(velocity);
+		_previousVerticalSpeed = System.MathF.Abs(Velocity.Y);
 		MoveAndSlide();
+
+		float horizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
+		bool isSliding = IsOnFloor() && horizSpeed > 1.5f && wish == Vector3.Zero;
+		GetNodeOrNull<StarLight>("/root/StarLight")?.Publish(
+			"player.ground_motion",
+			new PlayerGroundMotionEvent(GlobalPosition, horizSpeed, IsOnFloor(), isSliding, PhysicalMaterialType.Stone));
 
 		if (Input.IsActionJustPressed("interact"))
 			InteractPressed?.Invoke();

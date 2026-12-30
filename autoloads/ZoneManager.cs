@@ -4,6 +4,7 @@ using System.Collections.Generic;
 using System.Linq;
 using CelestialHearts2.Systems.AetherWeave;
 using CelestialHearts2.Systems.Tracery;
+using CelestialHearts2.Systems.Audio;
 using CelestialHearts2.Systems.Zones;
 
 namespace CelestialHearts2.Autoloads;
@@ -187,11 +188,15 @@ public partial class ZoneManager : Node3D
 			newZone.Seed
 		);
 
-		// 2. Publish to Starlight/Constellation Bus (updates ZoneVisualRegistry & PainterAdeptRydia)
-		var bus = GetNodeOrNull(StarlightBusPath);
-		if (bus != null && bus.HasMethod("PublishZoneChanged"))
+		// 2. Publish to Starlight/Constellation Bus (updates ZoneVisualRegistry, PainterAdeptRydia & CelestialMusicConductor)
+		var bus = GetNodeOrNull<StarLight>(StarlightBusPath);
+		if (bus != null)
 		{
-			bus.Call("PublishZoneChanged", newZone.Id, tagArray, newZone.Description, newZone.Seed);
+			if (bus.HasMethod("PublishZoneChanged"))
+				bus.Call("PublishZoneChanged", newZone.Id, tagArray, newZone.Description, newZone.Seed);
+			bus.Publish(
+				"zone.narrative_updated",
+				new ZoneNarrativeEvent(newZone.DerivedPaletteSeed, mergedTags.ToList(), newZone.Description ?? string.Empty));
 		}
 
 		// 3. Notify DungeonRoomManager when entering or leaving a "dungeon" tagged zone

@@ -26,6 +26,8 @@ public partial class MmoPlayerCameraRig : SpringArm3D
     private bool _isGameplayActive;
     private SettingsManager _settingsManager;
     private PlayerAvatar _avatar;
+    private float _shakeTrauma;
+    private float _shakePhase;
 	
 
     public bool IsGameplayActive
@@ -160,6 +162,32 @@ public partial class MmoPlayerCameraRig : SpringArm3D
 
         // Rotate the SpringArm3D rig directly so Camera3D orbits around shoulder height
         GlobalRotation = new Vector3(_pitch, _yaw, 0f);
+
+        // Optional subtle trauma-based screen shake for high-intensity GM mood spikes.
+        if (Camera != null)
+        {
+            if (_shakeTrauma > 0.001f)
+            {
+                _shakePhase += dt * 42f;
+                float mag = _shakeTrauma * _shakeTrauma * 0.14f;
+                Camera.HOffset = Mathf.Sin(_shakePhase) * mag;
+                Camera.VOffset = Mathf.Cos(_shakePhase * 1.37f) * mag * 0.7f;
+                _shakeTrauma = Mathf.Max(0f, _shakeTrauma - dt * 2.8f);
+            }
+            else if (Camera.HOffset != 0f || Camera.VOffset != 0f)
+            {
+                Camera.HOffset = 0f;
+                Camera.VOffset = 0f;
+            }
+        }
+    }
+
+    /// <summary>Subtle trauma-based camera shake triggered only on high-excitement/annoyance mood spikes.</summary>
+    public void AddMoodShake(float intensity)
+    {
+        if (AudioManager.Instance != null && AudioManager.Instance.MoodJuiceMuted)
+            return;
+        _shakeTrauma = Mathf.Clamp(_shakeTrauma + Mathf.Clamp(intensity, 0f, 1f), 0f, 1f);
     }
 
     public void AddYaw(float deltaYaw)

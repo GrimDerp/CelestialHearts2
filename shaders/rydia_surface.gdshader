@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode diffuse_toon, specular_disabled;
+render_mode diffuse_toon;
 
 // Globals registered in project.godot under [shader_globals]
 global uniform vec3 player_world_pos;
@@ -8,7 +8,7 @@ global uniform int rydia_beacon_count;
 global uniform float rydia_reactivity;
 
 // Extended 8x8 RGBA8 LUT (rows 0-3 terrain, 4-5 arch, 6 hull, 7 cycling ramp)
-uniform sampler2D palette_tex : hint_default_white, filter_nearest, repeat_disable;
+uniform sampler2D palette_tex : source_color, hint_default_white, filter_nearest, repeat_disable;
 uniform sampler2D index_tex : hint_default_black, filter_nearest, repeat_disable;
 uniform sampler2D noise_tex : hint_default_black, filter_nearest, repeat_enable;
 uniform sampler2D tile_index_tex : hint_default_black, filter_nearest, repeat_disable;
@@ -25,6 +25,11 @@ uniform float flipbook_blend : hint_range(0.0, 1.0) = 0.0;
 uniform bool animate_row7 = true;
 uniform float light_bands : hint_range(2.0, 4.0) = 3.0;
 uniform float emissive_boost = 0.45;
+uniform float row7_emissive_boost : hint_range(0.5, 3.0) = 1.45;
+uniform float cell_bevel_width : hint_range(0.01, 0.25) = 0.08; // 8% voxel inner bevel
+uniform float cell_bevel_dark : hint_range(0.5, 1.0) = 0.84;
+uniform float specular_threshold : hint_range(0.5, 0.99) = 0.88;
+uniform float specular_strength : hint_range(0.0, 2.0) = 0.55;
 
 // Automatic blend triggers
 uniform float height_min = -1000.0;
@@ -155,7 +160,7 @@ void fragment() {
 	} else if (layout_mode == 3) {
 		// Flipbook index texture
 		int frames = max(flipbook_frames, 1);
-		int frame_idx = (rydia_cycle_frame + int(floor(flipbook_fps * 0.0))) % frames;
+		int frame_idx = rydia_cycle_frame % frames;
 		vec2 idx = sample_index_tex_cell(q_uv, frame_idx, frames);
 		col = int(floor(idx.r * 7.0 + 0.5));
 		row = int(floor(idx.g * 7.0 + 0.5));
@@ -230,15 +235,31 @@ void fragment() {
 		out_col = mix(base_albedo, target_col, dither_mask);
 	}
 
-	ALBEDO = out_col;
+	// 8% voxel inner bevel: crisp dark edge inside every quantized pixel cell.
+	vec2 cell_uv = fract(uv * res);
+	float edge_dist = min(min(cell_uv.x, 1.0 - cell_uv.x), min(cell_uv.y, 1.0 - cell_uv.y));
+	float cell_edge = smoothstep(0.0, cell_bevel_width, edge_dist);
+	float voxel_shade = mix(cell_bevel_dark, 1.0, cell_edge);
+
+	ALBEDO = out_col * voxel_shade;
 	if (animate_row7 && (base_row == 7 || trigger > 0.05)) {
-		EMISSION = out_col * emissive_boost * (base_row == 7 ? 1.0 : trigger);
+		// Row-7 runes stay bright even in deep shadow.
+		float e_boost = base_row == 7 ? row7_emissive_boost : (emissive_boost * trigger);
+		EMISSION = out_col * e_boost;
 	}
 }
 
 void light() {
-	float ndl = max(dot(normalize(NORMAL), normalize(LIGHT)), 0.0);
+	vec3 n = normalize(NORMAL);
+	vec3 l = normalize(LIGHT);
+	vec3 v = normalize(VIEW);
+	float ndl = max(dot(n, l), 0.0);
 	float bands = clamp(floor(light_bands + 0.5), 2.0, 4.0);
 	float stepped = floor(ndl * bands + 0.5) / bands;
 	DIFFUSE_LIGHT += ALBEDO * LIGHT_COLOR * ATTENUATION * stepped;
+
+	// Hard quantized specular glint for tactile pixel masonry pop.
+	vec3 h = normalize(l + v);
+	float spec_step = step(specular_threshold, pow(max(dot(n, h), 0.0), 32.0));
+	SPECULAR_LIGHT += LIGHT_COLOR * ATTENUATION * spec_step * specular_strength;
 }

@@ -57,6 +57,8 @@ public static class PainterAdeptRydia
     {
         var palette = PixelPaletteForge.ForContext(ctx);
         material.SetShaderParameter("palette_tex", palette.Texture);
+        if (palette.MaterialLutTexture != null)
+            material.SetShaderParameter("material_lut", palette.MaterialLutTexture);
 
         var rng = new RandomNumberGenerator();
         rng.Seed = (uint)(ctx.Seed & 0x7FFFFFFF);
@@ -96,6 +98,8 @@ public static class PainterAdeptRydia
 
         var palette = PixelPaletteForge.ForSeed(prompt.Seed);
         material.SetShaderParameter("palette_tex", palette.Texture);
+        if (palette.MaterialLutTexture != null)
+            material.SetShaderParameter("material_lut", palette.MaterialLutTexture);
 
         var rng = new RandomNumberGenerator();
         rng.Seed = (ulong)prompt.Seed;

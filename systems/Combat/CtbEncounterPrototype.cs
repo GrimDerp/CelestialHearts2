@@ -5,6 +5,7 @@ using System.Linq;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using CelestialHearts2.Systems.AetherWeave;
+using CelestialHearts2.Systems.Audio;
 
 namespace CelestialHearts.Combat
 {
@@ -288,6 +289,7 @@ ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded
 };
 _worldRoot.AddChild(_heroSprite);
 _camera.LookAt(_heroSprite.GlobalPosition, Vector3.Up);
+GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("combat.state_changed", new CombatTensionEvent(false, 0.0f, false));
 }
 private void SetupBattleArena()
 {
@@ -536,6 +538,13 @@ var z = zones[_zoneIndex % zones.Count];
 var enemy = z.Owner;
 int dmg = (int)(28 * z.Data.DmgMult);
 enemy.Hp = Mathf.Max(0, enemy.Hp - dmg);
+Vector3 hitPos = IsInstanceValid(z.Node) ? z.Node.GlobalPosition : Vector3.Zero;
+var audioBus = GetNodeOrNull<StarLight>("/root/StarLight");
+audioBus?.Publish("combat.hit", hitPos);
+if (enemy.Hp == 0 && !string.IsNullOrEmpty(z.Data.OnBreakTag))
+    audioBus?.Publish("combat.zone_broken", hitPos);
+if (z.Data.ZoneTags.Contains("WEAKPOINT"))
+    audioBus?.Publish("combat.reaction", new ElementalReactionEvent(hitPos, ReactionSignature.GenericFusion));
 BlinkZone(z, 0.25f);
 TriggerCameraShake(0.2f, 0.15f);
 if (z.Data.ZoneTags.Contains("WEAKPOINT"))
@@ -604,6 +613,8 @@ public void StartEncounter(EncounterRequest request)
     }
 
     EnterBattleFromRequest(request);
+    bool isBoss = request.EncounterId != null && request.EncounterId.Contains("boss", StringComparison.OrdinalIgnoreCase);
+    GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("combat.state_changed", new CombatTensionEvent(true, 0.65f, isBoss));
 }
 
 private async void EnterBattleFromRequest(EncounterRequest request)
@@ -703,6 +714,7 @@ _overworldUi.Visible = true;
 _camera.Fov = 30.0f;
 _camera.Position = _savedCamPos;
 _camera.LookAt(_heroSprite.GlobalPosition, Vector3.Up);
+GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("combat.state_changed", new CombatTensionEvent(false, 0.0f, false));
 
 if (OnEncounterFinished != null)
 {

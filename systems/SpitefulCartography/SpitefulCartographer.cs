@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Godot.Collections;
 using CelestialHearts2.Autoloads;
 using CelestialHearts2.Systems.AetherWeave;
+using CelestialHearts2.Systems.Combat;
 using CelestialHearts2.Systems.Tracery;
 using SpitefulCartography;
 using System.Linq;
@@ -35,9 +36,14 @@ public partial class SpitefulCartographer : Node3D
         public Node? PocketMeshNode;  // Reference to spawned pocket mesh (for cleanup)
         public MultiMeshInstance3D? AnomalySpireNode;  // Reference to crystal anomaly spire (for cleanup)
         public MultiMeshInstance3D? MicroScatter;  // Pooled ground micro-scatter (no lights/shadows)
+        public LithoForgeBasalt.ChunkData? CachedChunkData; // Cached render-only ChunkData for lazy collision promotion
+        public bool HasCollision;
         public ArrayMesh? HoleMesh;  // Mesh for pocket/cave sites
         public Node3D Root;  // Parent node that positions both Mesh and Body together
     }
+
+    /// <summary>Chunks inside Chebyshev radius 1 (3x3) keep active ConcavePolygonShape3D hulls; outer ring stays render-only.</summary>
+    public const int PhysicsChebyshevRadius = 1;
 
     //public const float ChunkGridSize = 16.0f; 
     public readonly List<ChunkPair> _pool = new();
@@ -56,6 +62,7 @@ public partial class SpitefulCartographer : Node3D
     private readonly System.Collections.Generic.HashSet<string> _spawnedPocketSites = new();
     private readonly System.Collections.Generic.HashSet<string> _spawnedAnomalies = new();
     private readonly System.Collections.Generic.Dictionary<Vector2I, System.Collections.Generic.List<string>> _chunkSiteIds = new();
+    private readonly FifoDebrisPoolTracker<RigidBody3D> _debrisPool = new(16);
 
     /// <summary>The starfield skybox dome rendered by the cartography system.</summary>
     private StarfieldSkybox _skybox;
@@ -102,8 +109,107 @@ public partial class SpitefulCartographer : Node3D
         _skybox = skybox;
 
         // Forge the origin chunk synchronously; streaming takes over once Target is set.
+        CartographySettings.Instance.SettingsChanged += OnCartographySettingsChanged;
+        StarLight.Instance?.Subscribe<BusterHitContext>(StarLight.TopicShotHit, OnBusterShotHit);
         var data = LithoForgeBasalt.Forge(_terrainBaseSeed, Vector2.Zero, (int)ChunkGridSize, ChunkCellSize, padRadius: 12f, activeSites: Manifest.GetSitesInBounds(ZoneManager.Instance.CurrentZone!.BoundingRect).ToList());
         SpawnChunk(Vector2I.Zero, data);
+    }
+
+    public override void _ExitTree()
+    {
+        CartographySettings.Instance.SettingsChanged -= OnCartographySettingsChanged;
+        StarLight.Instance?.Unsubscribe<BusterHitContext>(StarLight.TopicShotHit, OnBusterShotHit);
+        foreach (var body in _debrisPool.ClearAll())
+        {
+            if (IsInstanceValid(body))
+                body.QueueFree();
+        }
+    }
+
+    private void OnCartographySettingsChanged()
+    {
+        var cs = CartographySettings.Instance;
+        // Immediately enforce shrinking DebrisPoolCap (evicts oldest FIFO bodies).
+        foreach (var evicted in _debrisPool.SetCapacity(cs.DebrisPoolCap))
+        {
+            if (IsInstanceValid(evicted))
+                evicted.QueueFree();
+        }
+
+        // Safe live-apply: mark active chunks dirty so updates stream through the 2-chunk/frame queue.
+        int size = Mathf.CeilToInt(ChunkGridSize * ChunkCellSize);
+        var fullLocal = new Rect2I(0, 0, size, size);
+        foreach (var cell in _activeChunks.Keys)
+            DeltaRegistry.MarkDirty(cell, fullLocal);
+    }
+
+    private void OnBusterShotHit(BusterHitContext hit)
+    {
+        if (hit.Target == null || !IsInstanceValid(hit.Target))
+            return;
+
+        // Only react to terrain bodies owned by this cartographer.
+        if (!IsAncestorOf(hit.Target) || hit.Target is not StaticBody3D)
+            return;
+
+        float chunkWorldSize = ChunkGridSize * ChunkCellSize;
+        var stamp = new TerrainEditStamp(
+            hit.Point,
+            Radius: Mathf.Max(1.0f, hit.Config.Radius * 6.0f),
+            Strength: Mathf.Max(0.25f, hit.Config.MiningPower),
+            Operation: EditOp.Carve);
+
+        var palette = PixelPaletteForge.ForSeed(_zoneSeed);
+        int toolTier = hit.Config.Kind == ShotKind.MiningBeam ? 2 : 1;
+        var outcome = DeltaRegistry.TryApplyDelta(
+            stamp,
+            chunkWorldSize,
+            palette.Materials,
+            targetPaletteIndex: 4, // Default rock/cliff index
+            toolTier: toolTier);
+
+        if (outcome.Result != DeltaResult.Applied)
+            return;
+
+        var cs = CartographySettings.Instance;
+        if (!cs.EnableLocalExtrudedDebris || cs.DebrisPoolCap <= 0)
+            return;
+
+        int hitCellX = Mathf.FloorToInt(hit.Point.X / chunkWorldSize);
+        int hitCellZ = Mathf.FloorToInt(hit.Point.Z / chunkWorldSize);
+        if (!ContourExtrusionForge.IsActiveForCell(hitCellX, hitCellZ, _lastCenterCell.X, _lastCenterCell.Y))
+            return;
+
+        SpawnDebrisBurst(hit.Point, hit.Normal, palette.Colors.Length > 5 ? palette.Colors[5] : Colors.Gray, 2);
+    }
+
+    private void SpawnDebrisBurst(Vector3 worldPos, Vector3 normal, Color color, int count)
+    {
+        var mat = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.85f };
+        var box = new BoxMesh { Size = new Vector3(0.28f, 0.22f, 0.28f) };
+        var shape = new BoxShape3D { Size = new Vector3(0.28f, 0.22f, 0.28f) };
+        var rng = new RandomNumberGenerator { Seed = (ulong)(uint)System.Environment.TickCount };
+
+        for (int i = 0; i < count; i++)
+        {
+            var body = new RigidBody3D
+            {
+                Mass = 0.4f,
+                // Zero player collision damage / snagging: visual-only layer/mask.
+                CollisionLayer = 0,
+                CollisionMask = 1
+            };
+            body.AddChild(new MeshInstance3D { Mesh = box, MaterialOverride = mat });
+            body.AddChild(new CollisionShape3D { Shape = shape });
+            AddChild(body);
+            body.GlobalPosition = worldPos + normal * 0.35f + new Vector3(rng.RandfRange(-0.2f, 0.2f), 0.1f, rng.RandfRange(-0.2f, 0.2f));
+
+            Vector3 impulse = (normal + new Vector3(rng.RandfRange(-0.6f, 0.6f), rng.RandfRange(0.5f, 1.2f), rng.RandfRange(-0.6f, 0.6f))).Normalized() * rng.RandfRange(2.5f, 5.5f);
+            body.ApplyCentralImpulse(impulse);
+
+            if (_debrisPool.TryPush(body, out var evicted) && evicted != null && IsInstanceValid(evicted))
+                evicted.QueueFree();
+        }
     }
 
     public override void _PhysicsProcess(double delta)
@@ -138,6 +244,40 @@ public partial class SpitefulCartographer : Node3D
         foreach (var cell in toRecycle)
             RecycleChunk(cell);
 
+        // 1b. Emergency zero-fall-through check: ensure chunk directly under Target has collision immediately.
+        if (_activeChunks.TryGetValue(centerCell, out var centerPair) && !centerPair.HasCollision && centerPair.CachedChunkData.HasValue)
+        {
+            PromoteChunkCollision(centerCell, ref centerPair, chunkWorldSize);
+            _activeChunks[centerCell] = centerPair;
+        }
+
+        // 1c. Proximity-gate collision: demote chunks outside PhysicsHullRadius, lazily promote inside.
+        int physRadius = CartographySettings.Instance.PhysicsHullRadius;
+        var activeCellsSnapshot = _activeChunks.Keys.ToList();
+        int colPromotionsThisFrame = 0;
+        foreach (var cell in activeCellsSnapshot)
+        {
+            int chebyshev = Mathf.Max(Mathf.Abs(cell.X - centerCell.X), Mathf.Abs(cell.Y - centerCell.Y));
+            var activePair = _activeChunks[cell];
+
+            if (chebyshev > physRadius && activePair.HasCollision)
+            {
+                if (activePair.Shape != null && IsInstanceValid(activePair.Shape))
+                {
+                    activePair.Shape.Shape = null;
+                    activePair.Shape.Disabled = true;
+                }
+                activePair.HasCollision = false;
+                _activeChunks[cell] = activePair;
+            }
+            else if (chebyshev <= physRadius && !activePair.HasCollision && activePair.CachedChunkData.HasValue && colPromotionsThisFrame < 2)
+            {
+                PromoteChunkCollision(cell, ref activePair, chunkWorldSize);
+                _activeChunks[cell] = activePair;
+                colPromotionsThisFrame++;
+            }
+        }
+
         // 2. Gather missing chunks inside the 5x5 grid and sort closest-first.
         var missing = new List<(Vector2I Cell, float DistSq)>();
         for (int dx = -ActiveChebyshevRadius; dx <= ActiveChebyshevRadius; dx++)
@@ -159,6 +299,32 @@ public partial class SpitefulCartographer : Node3D
         {
             EnsureChunk(missing[i].Cell);
             chunksSpawnedThisFrame++;
+        }
+
+        // 3. Process ONLY non-dormant active chunks with dirty rectangles using remaining budget.
+        if (chunksSpawnedThisFrame < MaxChunksPerFrame && DeltaRegistry.DirtyChunks.Count > 0)
+        {
+            var dirtySnapshot = DeltaRegistry.DirtyChunks.ToList();
+            for (int i = 0; i < dirtySnapshot.Count && chunksSpawnedThisFrame < MaxChunksPerFrame; i++)
+            {
+                var cell = dirtySnapshot[i];
+                if (!_activeChunks.TryGetValue(cell, out var pair))
+                    continue;
+                if (!DeltaRegistry.TryConsumeDirtyRect(cell, out var localRect))
+                    continue;
+
+                if (pair.MicroScatter != null)
+                {
+                    GroundMicroScatter.UpdateDirtyRect(
+                        pair.MicroScatter,
+                        cell,
+                        localRect,
+                        chunkWorldSize,
+                        _terrainBaseSeed,
+                        (wx, wz) => LithoForgeBasalt.SampleWorldHeight(_terrainBaseSeed, wx, wz));
+                }
+                chunksSpawnedThisFrame++;
+            }
         }
 
         // Snap skybox to the active viewport camera so it stays overhead during gameplay
@@ -187,8 +353,27 @@ public partial class SpitefulCartographer : Node3D
         var chunkBounds = new Rect2(worldOffset.X, worldOffset.Y, chunkWorldSize, chunkWorldSize);
         var activeSites = Manifest.GetSitesInBounds(chunkBounds).ToList();
 
-        var data = LithoForgeBasalt.Forge(_terrainBaseSeed, worldOffset, (int)ChunkGridSize, ChunkCellSize, activeSites: activeSites);
+        // Outer chunks (Chebyshev > 1) are forged render-only (buildCollision: false) with zero trimesh cost.
+        int chebyshevDist = Mathf.Max(Mathf.Abs(cell.X - _lastCenterCell.X), Mathf.Abs(cell.Y - _lastCenterCell.Y));
+        bool buildCollision = chebyshevDist <= PhysicsChebyshevRadius;
+
+        var data = LithoForgeBasalt.Forge(_terrainBaseSeed, worldOffset, (int)ChunkGridSize, ChunkCellSize, activeSites: activeSites, buildCollision: buildCollision);
         SpawnChunk(cell, data);
+    }
+
+    private void PromoteChunkCollision(Vector2I cell, ref ChunkPair pair, float chunkWorldSize)
+    {
+        if (!pair.CachedChunkData.HasValue || pair.Shape == null || !IsInstanceValid(pair.Shape))
+            return;
+
+        var worldOffset = new Vector2(cell.X * chunkWorldSize, cell.Y * chunkWorldSize);
+        var chunkBounds = new Rect2(worldOffset.X, worldOffset.Y, chunkWorldSize, chunkWorldSize);
+        var activeSites = Manifest.GetSitesInBounds(chunkBounds).ToList();
+
+        var shape = LithoForgeBasalt.ForgeFullChunkCollision(pair.CachedChunkData.Value, worldOffset, activeSites);
+        pair.Shape.Shape = shape;
+        pair.Shape.Disabled = shape == null;
+        pair.HasCollision = shape != null;
     }
 
     /// <summary>
@@ -216,7 +401,19 @@ public partial class SpitefulCartographer : Node3D
         float chunkWorldSize = ChunkGridSize * ChunkCellSize;
         pair.Root.Position = new Vector3(cell.X * chunkWorldSize, 0, cell.Y * chunkWorldSize);
         
-        pair.Shape.Shape = data.CollisionShape;
+        pair.CachedChunkData = data;
+        if (data.CollisionShape != null)
+        {
+            pair.Shape.Shape = data.CollisionShape;
+            pair.Shape.Disabled = false;
+            pair.HasCollision = true;
+        }
+        else
+        {
+            pair.Shape.Shape = null;
+            pair.Shape.Disabled = true;
+            pair.HasCollision = false;
+        }
         // WHAT: Keep mesh and collision body at unit scale (1, 1, 1).
         // WHY: LithoForgeBasalt.Forge already outputs vertices and heights in world units
         //      (localX = x * stepSize, localZ = z * stepSize, height = Fbm2D * 18).
@@ -237,8 +434,44 @@ public partial class SpitefulCartographer : Node3D
         int chebyshevDist = Mathf.Max(Mathf.Abs(cell.X - _lastCenterCell.X), Mathf.Abs(cell.Y - _lastCenterCell.Y));
 
         // Lightweight palette-matched ground micro-scatter (260 instances, no lights/shadows, disabled past Chebyshev 2).
+        // 50% of chunks deterministically use a Herringbone Wang Tile Ruin Blueprint.
         if (chebyshevDist <= GroundMicroScatter.MaxChebyshevDistance)
         {
+            string zoneId = _zone?.Id ?? "default";
+            var chunkBounds = new Rect2(cell.X * chunkWorldSize, cell.Y * chunkWorldSize, chunkWorldSize, chunkWorldSize);
+            var chunkSites = Manifest != null ? Manifest.GetSitesInBounds(chunkBounds).ToList() : null;
+
+            bool IsCaveExcluded(float wx, float wz)
+            {
+                if (chunkSites == null || chunkSites.Count == 0)
+                    return false;
+                for (int s = 0; s < chunkSites.Count; s++)
+                {
+                    var site = chunkSites[s];
+                    float r = site.EntranceRadius > 0.1f
+                        ? site.EntranceRadius
+                        : (site.Kind == FeatureKind.Cave || site.Kind == FeatureKind.Dungeon ? 5.5f : 0f);
+                    if (r <= 0f) continue;
+                    float dx = wx - site.WorldOrigin.X;
+                    float dz = wz - site.WorldOrigin.Z;
+                    if (dx * dx + dz * dz < r * r)
+                        return true;
+                }
+                return false;
+            }
+
+            RuinBlueprint? blueprint = null;
+            if (HerringboneWangBlueprint.ShouldUseRuinBlueprint(_terrainBaseSeed, zoneId, cell.X, cell.Y, CartographySettings.Instance.RuinBlueprintRatio))
+            {
+                blueprint = HerringboneWangBlueprint.BuildForChunk(
+                    _terrainBaseSeed,
+                    zoneId,
+                    cell.X,
+                    cell.Y,
+                    chunkWorldSize,
+                    isExcludedWorldXZ: IsCaveExcluded);
+            }
+
             MultiMeshInstance3D? pooledScatter = _microScatterPool.Count > 0 ? _microScatterPool.Pop() : null;
             pair.MicroScatter = GroundMicroScatter.PopulateOrCreate(
                 pooledScatter,
@@ -246,12 +479,45 @@ public partial class SpitefulCartographer : Node3D
                 chunkWorldSize,
                 _terrainBaseSeed,
                 _zoneSeed,
-                (wx, wz) => LithoForgeBasalt.SampleWorldHeight(_terrainBaseSeed, wx, wz));
+                (wx, wz) => LithoForgeBasalt.SampleWorldHeight(_terrainBaseSeed, wx, wz),
+                instanceCount: CartographySettings.Instance.GetClampedMicroScatterCount(),
+                blueprint: blueprint,
+                isExcludedWorldXZ: IsCaveExcluded);
 
             if (pair.MicroScatter.GetParent() != pair.Root)
             {
                 pair.MicroScatter.GetParent()?.RemoveChild(pair.MicroScatter);
                 pair.Root.AddChild(pair.MicroScatter);
+            }
+
+            // Spawn capped crystal accents at blueprint AnomalySocket points (guarded against empty lists).
+            if (blueprint != null && blueprint.AnomalyPoints.Count > 0)
+            {
+                var localAnomalies = new List<Vector3>(blueprint.AnomalyPoints.Count);
+                float originX = cell.X * chunkWorldSize;
+                float originZ = cell.Y * chunkWorldSize;
+                for (int i = 0; i < blueprint.AnomalyPoints.Count; i++)
+                {
+                    var pt = blueprint.AnomalyPoints[i];
+                    float wx = originX + pt.LocalX;
+                    float wz = originZ + pt.LocalZ;
+                    float wy = LithoForgeBasalt.SampleWorldHeight(_terrainBaseSeed, wx, wz);
+                    if (float.IsFinite(wy))
+                        localAnomalies.Add(new Vector3(pt.LocalX, wy + 0.25f, pt.LocalZ));
+                }
+
+                if (localAnomalies.Count > 0)
+                {
+                    var pal = PixelPaletteForge.ForSeed(_zoneSeed).Colors;
+                    Color accent = pal.Length > 10 ? pal[10] : new Color(0.4f, 0.85f, 1.0f);
+                    var ruinCrystals = AetherCrystalSpawner.CreateAnomalySpireCluster(localAnomalies, _terrainBaseSeed ^ (cell.X * 73856093 ^ cell.Y * 19349663), accent);
+                    if (ruinCrystals != null)
+                    {
+                        ruinCrystals.Name = $"RuinAnomalies_{cell.X}_{cell.Y}";
+                        pair.AnomalySpireNode = ruinCrystals;
+                        pair.Root.AddChild(ruinCrystals);
+                    }
+                }
             }
         }
         else if (pair.MicroScatter != null)
@@ -466,6 +732,7 @@ public partial class SpitefulCartographer : Node3D
         }
 
         _activeChunks.Remove(cell);
+        DeltaRegistry.ClearDirty(cell);
 
         // Allow returning to this chunk later to reload its caves and crystal anomalies.
         if (_chunkSiteIds.TryGetValue(cell, out var siteIds))
@@ -528,7 +795,12 @@ public partial class SpitefulCartographer : Node3D
         if (pair.Root != null && IsInstanceValid(pair.Root))
             pair.Root.Visible = false;
         if (pair.Shape != null && IsInstanceValid(pair.Shape))
+        {
+            pair.Shape.Shape = null;
             pair.Shape.Disabled = true;
+        }
+        pair.HasCollision = false;
+        pair.CachedChunkData = null;
 
         _pool.Add(pair);
     }

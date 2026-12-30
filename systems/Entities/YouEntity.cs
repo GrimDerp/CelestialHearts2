@@ -74,6 +74,11 @@ public partial class YouEntity : Node3D, ITargetable
         GD.Print($"[You] Presence now: {identity.DisplayName} ({identity.Kind})");
     }
 
+    /// <summary>Diegetic mood read directly from GmBrain (Friday does not own routing state).</summary>
+    public string CurrentMood => GmBrain.Instance?.Mood ?? "Calm";
+    public float CurrentPatience => GmBrain.Instance?.Patience ?? 1.0f;
+    public string LastLine => GmBrain.Instance?.LastLine ?? WorldBlackboard.Instance?.GetFlag("gm.last_line", "") ?? string.Empty;
+
     /// <summary>
     /// Resolve a topic via LineGenerator (e.g. TracerySimulator or DialogueFactory),
     /// falling back to <paramref name="fallbackLine"/> if no generator is bound or it returns empty.
@@ -81,17 +86,38 @@ public partial class YouEntity : Node3D, ITargetable
     public void SayTopic(string topic, string fallbackLine)
     {
         string resolved = LineGenerator?.Invoke(topic);
-        Say(string.IsNullOrEmpty(resolved) ? fallbackLine : resolved);
+        string line = string.IsNullOrEmpty(resolved) ? fallbackLine : resolved;
+        if (GmBrain.Instance != null)
+        {
+            if (GmBrain.Instance.TrySpeak(topic, line, ignoreCooldown: topic == "gm_interact"))
+            {
+                GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("gm.spoke", line);
+                Spoke?.Invoke(line);
+            }
+        }
+        else
+        {
+            Say(line);
+        }
     }
 
     /// <summary>
-    /// Speak one line. Written to the blackboard as a token so dialogue systems and
-    /// saves can reference exactly what the GM said, then surfaced via Spoke for UI.
+    /// Speak one line via GmBrain/WorldBlackboard's shared announcement channel.
     /// </summary>
     public void Say(string line)
     {
-        WorldBlackboard.Instance?.SetFlag("gm.last_line", line);
-        GD.Print($"[GM:{Identity.DisplayName}] {line}");
+        if (GmBrain.Instance != null)
+        {
+            if (GmBrain.Instance.TrySpeak("gm.say", line, ignoreCooldown: true))
+            {
+                GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("gm.spoke", line);
+                Spoke?.Invoke(line);
+            }
+            return;
+        }
+
+        WorldBlackboard.Instance?.Announce(line, Identity.DisplayName);
+        GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("gm.spoke", line);
         Spoke?.Invoke(line);
     }
 

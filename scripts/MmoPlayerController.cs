@@ -1,6 +1,8 @@
 using Godot;
+using CelestialHearts2.Systems.Audio;
 using CelestialHearts2.Systems.CharacterSheet;
 using CelestialHearts2.Systems.Combat;
+using CelestialHearts2.Systems.SpitefulCartography;
 
 public partial class MmoPlayerController : CharacterBody3D
 {
@@ -17,6 +19,8 @@ public partial class MmoPlayerController : CharacterBody3D
     private float _gravity = ProjectSettings.GetSetting("physics/3d/default_gravity").AsSingle();
     private float _coyoteTimer;
     private int _airJumpsRemaining;
+    private bool _wasOnFloor;
+    private float _previousVerticalSpeed;
     private BusterEmitter _buster;
 
     public BusterEmitter Buster => _buster;
@@ -75,7 +79,16 @@ public partial class MmoPlayerController : CharacterBody3D
         Vector3 velocity = Velocity;
 
         // 1. Gravity, Coyote Jump & Air/Double Jump
-        if (IsOnFloor())
+        bool onFloor = IsOnFloor();
+        if (onFloor && !_wasOnFloor)
+        {
+            GetNodeOrNull<StarLight>("/root/StarLight")?.Publish(
+                "player.landed",
+                new PlayerLandedEvent(GlobalPosition, _previousVerticalSpeed, PhysicalMaterialType.Stone));
+        }
+        _wasOnFloor = onFloor;
+
+        if (onFloor)
         {
             _coyoteTimer = CoyoteTime;
             _airJumpsRemaining = MaxAirJumps;
@@ -93,11 +106,13 @@ public partial class MmoPlayerController : CharacterBody3D
             {
                 velocity.Y = JumpVelocity;
                 _coyoteTimer = 0f;
+                GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("player.jumped", GlobalPosition);
             }
             else if (_airJumpsRemaining > 0)
             {
                 velocity.Y = JumpVelocity;
                 _airJumpsRemaining--;
+                GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("player.jumped", GlobalPosition);
             }
         }
 
@@ -152,7 +167,14 @@ public partial class MmoPlayerController : CharacterBody3D
         velocity.Z = moveDir.Z * currentSpeed;
 
         Velocity = velocity;
+        _previousVerticalSpeed = System.MathF.Abs(Velocity.Y);
         MoveAndSlide();
+
+        float horizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
+        bool isSliding = IsOnFloor() && horizSpeed > 1.5f && Mathf.Abs(forwardInput) < 0.01f && Mathf.Abs(strafeInput) < 0.01f;
+        GetNodeOrNull<StarLight>("/root/StarLight")?.Publish(
+            "player.ground_motion",
+            new PlayerGroundMotionEvent(GlobalPosition, horizSpeed, IsOnFloor(), isSliding, PhysicalMaterialType.Stone));
     }
 
     public override void _UnhandledInput(InputEvent @event)

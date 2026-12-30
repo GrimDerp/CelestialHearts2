@@ -20,15 +20,18 @@ public static class PixelPaletteForge
     {
         public StyleProfile Profile;
         public int Seed;
-        public string ThemeTag;      // e.g., "volcanic", "frost", "aether", "lush"
-        public int Width;            // 4 for legacy 4x4 LUT, 8 for extended 8x8 LUT
-        public int Height;           // 4 for legacy 4x4 LUT, 8 for extended 8x8 LUT
-        public Color[] Colors;       // 16 colors (4x4) or 64 colors (8x8)
-        public ImageTexture Texture; // RGBA8 LUT ready to hand to a shader
+        public string ThemeTag;              // e.g., "volcanic", "frost", "aether", "lush"
+        public int Width;                    // 4 for legacy 4x4 LUT, 8 for extended 8x8 LUT
+        public int Height;                   // 4 for legacy 4x4 LUT, 8 for extended 8x8 LUT
+        public Color[] Colors;               // 16 colors (4x4) or 64 colors (8x8)
+        public MaterialEntry[] Materials;    // 16 entries (4x4) or 64 entries (8x8) aligned 1:1 with Colors
+        public ImageTexture Texture;         // RGBA8 LUT ready to hand to a shader
+        public ImageTexture MaterialLutTexture; // Companion 4x4 or 8x8 RGBA8: R=rough, G=emissive, B=reflect, A=bump
     }
 
-    private static readonly System.Collections.Generic.Dictionary<long, PaletteData> _cache = new();
-    private static readonly System.Collections.Generic.Dictionary<int, PaletteData> _cache8x8 = new();
+    // Keyed by (Seed, ThemeTag) to fix the previous 32-bit shift collision (int << 32).
+    private static readonly System.Collections.Generic.Dictionary<(int Seed, string ThemeTag), PaletteData> _cache = new();
+    private static readonly System.Collections.Generic.Dictionary<(int Seed, string ThemeTag), PaletteData> _cache8x8 = new();
 
     /// <summary>
     /// Primary entry point: derives the zone seed via TracerySeedRegistry and applies
@@ -54,16 +57,31 @@ public static class PixelPaletteForge
 
     public static PaletteData ForContext(ZoneVisualContext ctx)
     {
-        if (_cache.TryGetValue((long)(ctx.Seed << 32), out var data))
+        string themeTag = ResolveDominantTheme(ctx.AetherTags, ctx.TraceryDescriptors);
+        var key = (ctx.Seed, themeTag);
+        if (_cache.TryGetValue(key, out var data))
             return data;
 
         // Odd/even split keeps both profiles reachable without a config file to babysit.
         var profile = (StyleProfile)((ctx.Seed % 2 + 2) % 2);
-        var colors = BuildColors(profile, ctx.Seed);
+        var colors = BuildColors(profile, ctx.Seed, themeTag);
+        var materials = PaletteMaterialTable.BuildForTheme(themeTag);
         var texture = BuildTexture(colors);
+        var matLut = PixelTileRecipeForge.BuildMaterialLutTexture(materials);
 
-        data = new PaletteData { Profile = profile, Seed = ctx.Seed, Width = 4, Height = 4, Colors = colors, Texture = texture };
-        _cache[(long)(ctx.Seed << 32)] = data;
+        data = new PaletteData
+        {
+            Profile = profile,
+            Seed = ctx.Seed,
+            ThemeTag = themeTag,
+            Width = 4,
+            Height = 4,
+            Colors = colors,
+            Materials = materials,
+            Texture = texture,
+            MaterialLutTexture = matLut
+        };
+        _cache[key] = data;
         return data;
     }
 
@@ -94,14 +112,17 @@ public static class PixelPaletteForge
 
     public static PaletteData ForContext8x8(ZoneVisualContext ctx)
     {
-        if (_cache8x8.TryGetValue(ctx.Seed, out var cached))
+        string themeTag = ResolveDominantTheme(ctx.AetherTags, ctx.TraceryDescriptors);
+        var key = (ctx.Seed, themeTag);
+        if (_cache8x8.TryGetValue(key, out var cached))
             return cached;
 
         // Reuse the exact 4x4 base palette so rows 0–3 (cols 0–3) stay bit-for-bit identical.
         PaletteData base4 = ForContext(ctx);
-        string themeTag = ResolveDominantTheme(ctx.AetherTags, ctx.TraceryDescriptors);
         Color[] colors64 = BuildColors8x8(base4.Colors, base4.Profile, ctx.Seed, themeTag);
+        MaterialEntry[] materials64 = PaletteMaterialTable.BuildForTheme8x8(themeTag);
         ImageTexture tex = BuildTexture8x8(colors64);
+        ImageTexture matLut8 = PixelTileRecipeForge.BuildMaterialLutTexture8x8(materials64);
 
         var data = new PaletteData
         {
@@ -111,9 +132,11 @@ public static class PixelPaletteForge
             Width = 8,
             Height = 8,
             Colors = colors64,
-            Texture = tex
+            Materials = materials64,
+            Texture = tex,
+            MaterialLutTexture = matLut8
         };
-        _cache8x8[ctx.Seed] = data;
+        _cache8x8[key] = data;
         return data;
     }
 
