@@ -1,0 +1,135 @@
+[gd_scene load_steps=4 format=3]
+
+[ext_resource type="Script" path="res://ui/battle/BattleHudController.cs" id="1_battlehud"]
+[ext_resource type="Script" path="res://ui/theme/AeroCyberPanel.cs" id="2_aeropanel"]
+[ext_resource type="PackedScene" path="res://ui/battle/LimbCalloutCard.tscn" id="3_callout"]
+
+[node name="BattleHud" type="CanvasLayer" node_paths=PackedStringArray("AttackButton", "CalloutCard", "CtbPortraitStack")]
+script = ExtResource("1_battlehud")
+AttackButton = NodePath("HudRoot/CommandDeckFrame/DeckMargin/DeckVBox/AttackButton")
+CalloutCard = NodePath("HudRoot/LimbCalloutCard")
+CtbPortraitStack = NodePath("HudRoot/CtbHeaderFrame/CtbMargin/CtbOuterVBox/CtbPortraitStack")
+
+[node name="HudRoot" type="Control" parent="."]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+
+[node name="LimbCalloutCard" parent="HudRoot" instance=ExtResource("3_callout")]
+visible = false
+layout_mode = 0
+
+[node name="CommandDeckFrame" type="PanelContainer" parent="HudRoot"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 2
+anchor_top = 1.0
+anchor_bottom = 1.0
+offset_left = 28.0
+offset_top = -224.0
+offset_right = 264.0
+offset_bottom = -28.0
+grow_vertical = 0
+script = ExtResource("2_aeropanel")
+ChamferPixels = 14.0
+BorderPixels = 1.5
+
+[node name="DeckMargin" type="MarginContainer" parent="HudRoot/CommandDeckFrame"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 12
+
+[node name="DeckVBox" type="VBoxContainer" parent="HudRoot/CommandDeckFrame/DeckMargin"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="DeckHeader" type="Label" parent="HudRoot/CommandDeckFrame/DeckMargin/DeckVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(0.22, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 11
+text = "CMD.DECK // TACTICAL"
+
+[node name="AttackButton" type="Button" parent="HudRoot/CommandDeckFrame/DeckMargin/DeckVBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(0, 34)
+layout_mode = 2
+alignment = 0
+text = "▶ ATTACK"
+
+[node name="SkillButton" type="Button" parent="HudRoot/CommandDeckFrame/DeckMargin/DeckVBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+disabled = true
+alignment = 0
+text = "   AETHER SKILL [LOCKED]"
+
+[node name="ItemButton" type="Button" parent="HudRoot/CommandDeckFrame/DeckMargin/DeckVBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+disabled = true
+alignment = 0
+text = "   ITEM [LOCKED]"
+
+[node name="GuardButton" type="Button" parent="HudRoot/CommandDeckFrame/DeckMargin/DeckVBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(0, 30)
+layout_mode = 2
+disabled = true
+alignment = 0
+text = "   GUARD [LOCKED]"
+
+[node name="CtbHeaderFrame" type="PanelContainer" parent="HudRoot"]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -244.0
+offset_top = 24.0
+offset_right = -24.0
+offset_bottom = 480.0
+grow_horizontal = 0
+mouse_filter = 2
+script = ExtResource("2_aeropanel")
+ChamferPixels = 12.0
+BorderPixels = 1.5
+
+[node name="CtbMargin" type="MarginContainer" parent="HudRoot/CtbHeaderFrame"]
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 10
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 10
+
+[node name="CtbOuterVBox" type="VBoxContainer" parent="HudRoot/CtbHeaderFrame/CtbMargin"]
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 8
+
+[node name="CtbTitleLabel" type="Label" parent="HudRoot/CtbHeaderFrame/CtbMargin/CtbOuterVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(0.22, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 11
+text = "SYS.CTB // TURN FORECAST"
+
+[node name="CtbPortraitStack" type="VBoxContainer" parent="HudRoot/CtbHeaderFrame/CtbMargin/CtbOuterVBox"]
+texture_filter = 1
+layout_mode = 2
+size_flags_vertical = 3
+mouse_filter = 2

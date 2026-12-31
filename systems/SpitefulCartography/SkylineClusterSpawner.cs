@@ -80,8 +80,14 @@ public static class SkylineClusterSpawner
 		float heroGroundY = sampleGroundY != null ? sampleGroundY(siteCenter.X, siteCenter.Z) : siteCenter.Y;
 		float heroH = rng.RandfRange(7.5f, 16.0f);
 		float heroW = rng.RandfRange(2.2f, 4.2f);
-		hero.Box.Scale = new Vector3(heroW, heroH, heroW);
-		hero.Box.GlobalPosition = new Vector3(siteCenter.X, heroGroundY + heroH * 0.5f - 0.6f, siteCenter.Z);
+		hero.GroundY = heroGroundY;
+		hero.TargetHeight = heroH;
+		hero.TargetScale = new Vector3(heroW, heroH, heroW);
+		hero.TargetY = heroGroundY + heroH * 0.5f - 0.6f;
+		hero.GrowProgress = 0f;
+		hero.IsGrowing = true;
+		hero.Box.Scale = new Vector3(heroW, heroH * 0.05f, heroW);
+		hero.Box.GlobalPosition = new Vector3(siteCenter.X, heroGroundY, siteCenter.Z);
 		hero.Box.Rotation = new Vector3(
 			rng.RandfRange(-0.04f, 0.04f),
 			rng.RandfRange(0f, Mathf.Tau),
@@ -126,8 +132,14 @@ public static class SkylineClusterSpawner
 
 			float satW = rng.RandfRange(1.2f, 2.6f) * distFactor;
 			float satH = rng.RandfRange(3.2f, 9.5f) * distFactor;
-			sat.Box.Scale = new Vector3(satW, satH, satW);
-			sat.Box.GlobalPosition = new Vector3(wx, wy + satH * 0.5f - 0.45f, wz);
+			sat.GroundY = wy;
+			sat.TargetHeight = satH;
+			sat.TargetScale = new Vector3(satW, satH, satW);
+			sat.TargetY = wy + satH * 0.5f - 0.45f;
+			sat.GrowProgress = 0f;
+			sat.IsGrowing = true;
+			sat.Box.Scale = new Vector3(satW, satH * 0.05f, satW);
+			sat.Box.GlobalPosition = new Vector3(wx, wy, wz);
 			sat.Box.Rotation = new Vector3(
 				toHero.Z * lean,
 				rng.RandfRange(0f, Mathf.Tau),

@@ -29,9 +29,12 @@ public partial class CharacterSheetManager : Node
     private readonly EquippedModuleSource _moduleSource = new();
     private readonly ZoneWeaveSource _zoneSource = new();
     private readonly DialogueTagSource _dialogueSource = new();
+    private readonly JobMasterySource _jobMasterySource = new();
     private readonly List<IModifierSource> _externalSources = new();
     private List<StatModifier> _synthesisMods;
     private List<string> _activeAbilities;
+
+    public JobMasterySource JobMastery => _jobMasterySource;
 
     /// <summary>Story tags earned from dialogue. Public so the panel can show what you've promised.</summary>
     public IReadOnlyList<string> StoryTags => new List<string>(_dialogueSource.GrantedTags);
@@ -39,36 +42,78 @@ public partial class CharacterSheetManager : Node
     /// <summary>Flux abilities currently lit up by zone + story + synthesis.</summary>
     public IReadOnlyList<string> ActiveAbilities => _activeAbilities ?? new List<string>();
 
-    // Minimal XP / Level / Perk Points loop (mirrored to WorldBlackboard keys player.xp, player.level, player.perk_points).
+    // Dual-track Level 100 / Job Rank 20 progression (mirrored to WorldBlackboard).
     public int Xp { get; private set; }
     public int Level { get; private set; } = 1;
-    public int PerkPoints { get; private set; } = 1;
-    public int XpForNextLevel => Level * 100;
+    public int PerkPoints => _jobMasterySource.UnspentPerkPoints;
+    public int XpForNextLevel => ProgressionCalculator.XpRequiredForLevel(Level);
 
     public void AwardXp(int amount)
     {
         if (amount <= 0) return;
         Xp += amount;
 
-        while (Xp >= Level * 100)
+        int perkPointsGained = 0;
+        while (Level < ProgressionCalculator.MaxLevel)
         {
-            Xp -= Level * 100;
-            Level++;
-            PerkPoints++;
+            int needed = ProgressionCalculator.XpRequiredForLevel(Level);
+            if (Xp < needed)
+                break;
 
-            WorldBlackboard.Instance?.Announce($"LEVEL UP! Reached LV {Level} (+1 Perk Point, {PerkPoints} available).");
+            Xp -= needed;
+            Level++;
+            int pts = ProgressionCalculator.PerkPointsForLevelUp(Level);
+            perkPointsGained += pts;
+            _jobMasterySource.AddPerkPoints(pts);
+
+            WorldBlackboard.Instance?.Announce($"LEVEL UP! Reached LV {Level} (+{pts} Perk Point{(pts == 1 ? "" : "s")}, {PerkPoints} available).");
             StarLight.Instance?.EmitAction(
                 "player_leveled_up",
                 nameof(CharacterSheetManager),
                 new Dictionary<string, string>
                 {
                     ["level"] = Level.ToString(System.Globalization.CultureInfo.InvariantCulture),
-                    ["perk_points"] = PerkPoints.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                    ["perk_points"] = PerkPoints.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["perk_points_gained"] = perkPointsGained.ToString(System.Globalization.CultureInfo.InvariantCulture)
                 });
         }
 
         SyncProgressionToBlackboard();
-        Changed?.Invoke();
+        Rebuild();
+    }
+
+    public CombatRewardOutput AwardCombatRewards(in CombatRewardInput input)
+    {
+        int beforePoints = _jobMasterySource.UnspentPerkPoints;
+        var reward = ProgressionCalculator.CalculateCombatRewards(input);
+
+        if (reward.XpGained > 0)
+            AwardXp(reward.XpGained);
+
+        int ranksGained = _jobMasterySource.AwardJobJp(reward.JobJpGained, out int newRank);
+        if (ranksGained > 0)
+        {
+            int slots = ProgressionCalculator.CrossJobSlotsForRank(newRank);
+            WorldBlackboard.Instance?.Announce(
+                $"JOB RANK UP! {_jobMasterySource.ActiveJobId} reached Rank {newRank} (Cross-Job Slots: {slots}).");
+            StarLight.Instance?.EmitAction(
+                "job_rank_up",
+                nameof(CharacterSheetManager),
+                new Dictionary<string, string>
+                {
+                    ["job_id"] = _jobMasterySource.ActiveJobId,
+                    ["job_rank"] = newRank.ToString(System.Globalization.CultureInfo.InvariantCulture),
+                    ["cross_job_slots"] = slots.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                });
+        }
+
+        SyncProgressionToBlackboard();
+        Rebuild();
+
+        return new CombatRewardOutput(
+            reward.XpGained,
+            reward.JobJpGained,
+            Mathf.Max(0, _jobMasterySource.UnspentPerkPoints - beforePoints));
     }
 
     private void SyncProgressionToBlackboard()
@@ -78,6 +123,10 @@ public partial class CharacterSheetManager : Node
         bb.SetFlag("player.xp", Xp.ToString(System.Globalization.CultureInfo.InvariantCulture));
         bb.SetFlag("player.level", Level.ToString(System.Globalization.CultureInfo.InvariantCulture));
         bb.SetFlag("player.perk_points", PerkPoints.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        bb.SetFlag("player.job_id", _jobMasterySource.ActiveJobId);
+        bb.SetFlag("player.job_rank", _jobMasterySource.ActiveJobRank.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        bb.SetFlag("player.job_jp", _jobMasterySource.ActiveJobJp.ToString(System.Globalization.CultureInfo.InvariantCulture));
+        bb.SetFlag("player.cross_job_slots", _jobMasterySource.ActiveCrossJobSlots.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 
     public override void _Ready()
@@ -160,6 +209,10 @@ public partial class CharacterSheetManager : Node
         var nav = new CharItem("nav_array", "Starweave Nav", CharItem.ItemKind.Module, "Reads the sky like a gossip reads a letter.");
         Sheet.PaperDoll[0] = core;
         Sheet.PaperDoll[1] = nav;
+
+        // Register dual-track Job Mastery source so job ranks & milestones flow into SheetMath.
+        if (!_externalSources.Contains(_jobMasterySource))
+            _externalSources.Add(_jobMasterySource);
 
         // Overpowered Metroidvania prologue gear (strip later via StripPrologueRelics()).
         GrantPrologueRelics();
@@ -277,7 +330,7 @@ public partial class CharacterSheetManager : Node
 
     public float GetStat(string name) => Sheet.Stats.TryGetValue(name, out var v) ? v : 0f;
 
-    private void Rebuild()
+    public void Rebuild()
     {
         // Sync module source first so newly equipped/stripped items update GrantedTags immediately.
         var modules = new List<CharItem>();

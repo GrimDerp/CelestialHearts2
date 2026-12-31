@@ -136,6 +136,7 @@ public partial class ShipController : CharacterBody3D
 
         Velocity = velocity;
         MoveAndSlide();
+        Game.RecordObstacleHit(this);
 
         if (boosting && desiredDir.LengthSquared() > 0.01f)
         {

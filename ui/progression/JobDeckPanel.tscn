@@ -1,0 +1,237 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/progression/JobDeckPanel.cs" id="1_jobdeck"]
+[ext_resource type="Script" path="res://ui/theme/AeroCyberPanel.cs" id="2_aeropanel"]
+
+[node name="JobDeckPanel" type="Control" node_paths=PackedStringArray("HeaderFrame", "ActiveJobTelemetryLabel", "JobRosterContainer", "CrossJobSlotsContainer", "AvailablePassivesContainer", "DetailPanel", "DetailTitleLabel", "DetailBodyLabel")]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_jobdeck")
+HeaderFrame = NodePath("MainMargin/RootVBox/HeaderFrame")
+ActiveJobTelemetryLabel = NodePath("MainMargin/RootVBox/HeaderFrame/HeaderMargin/HeaderHBox/ActiveJobTelemetryLabel")
+JobRosterContainer = NodePath("MainMargin/RootVBox/ColumnsHBox/LeftRosterFrame/LeftMargin/LeftVBox/RosterScroll/JobRosterContainer")
+CrossJobSlotsContainer = NodePath("MainMargin/RootVBox/ColumnsHBox/CenterSlotsFrame/CenterMargin/CenterVBox/CrossJobSlotsContainer")
+AvailablePassivesContainer = NodePath("MainMargin/RootVBox/ColumnsHBox/RightPoolFrame/RightMargin/RightVBox/PoolScroll/AvailablePassivesContainer")
+DetailPanel = NodePath("MainMargin/RootVBox/DetailPanel")
+DetailTitleLabel = NodePath("MainMargin/RootVBox/DetailPanel/DetailMargin/DetailVBox/DetailTitleLabel")
+DetailBodyLabel = NodePath("MainMargin/RootVBox/DetailPanel/DetailMargin/DetailVBox/DetailBodyLabel")
+
+[node name="MainMargin" type="MarginContainer" parent="."]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="RootVBox" type="VBoxContainer" parent="MainMargin"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="HeaderFrame" type="PanelContainer" parent="MainMargin/RootVBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+script = ExtResource("2_aeropanel")
+ChamferPixels = 12.0
+BorderPixels = 1.5
+
+[node name="HeaderMargin" type="MarginContainer" parent="MainMargin/RootVBox/HeaderFrame"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 8
+
+[node name="HeaderHBox" type="HBoxContainer" parent="MainMargin/RootVBox/HeaderFrame/HeaderMargin"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="ActiveJobPixelIcon" type="TextureRect" parent="MainMargin/RootVBox/HeaderFrame/HeaderMargin/HeaderHBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(32, 32)
+layout_mode = 2
+expand_mode = 1
+stretch_mode = 5
+
+[node name="ActiveJobTelemetryLabel" type="Label" parent="MainMargin/RootVBox/HeaderFrame/HeaderMargin/HeaderHBox"]
+texture_filter = 1
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.94, 0.97, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "JOB.DECK // AETHER BLADE  |  RK 01/20  |  JP 0/100"
+vertical_alignment = 1
+
+[node name="ColumnsHBox" type="HBoxContainer" parent="MainMargin/RootVBox"]
+texture_filter = 1
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="LeftRosterFrame" type="PanelContainer" parent="MainMargin/RootVBox/ColumnsHBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(310, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("2_aeropanel")
+ChamferPixels = 14.0
+BorderPixels = 1.5
+
+[node name="LeftMargin" type="MarginContainer" parent="MainMargin/RootVBox/ColumnsHBox/LeftRosterFrame"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="LeftVBox" type="VBoxContainer" parent="MainMargin/RootVBox/ColumnsHBox/LeftRosterFrame/LeftMargin"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="RosterHeader" type="Label" parent="MainMargin/RootVBox/ColumnsHBox/LeftRosterFrame/LeftMargin/LeftVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(0.22, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "SYS.ROSTER // AVAILABLE JOBS"
+
+[node name="RosterScroll" type="ScrollContainer" parent="MainMargin/RootVBox/ColumnsHBox/LeftRosterFrame/LeftMargin/LeftVBox"]
+texture_filter = 1
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="JobRosterContainer" type="VBoxContainer" parent="MainMargin/RootVBox/ColumnsHBox/LeftRosterFrame/LeftMargin/LeftVBox/RosterScroll"]
+texture_filter = 1
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="CenterSlotsFrame" type="PanelContainer" parent="MainMargin/RootVBox/ColumnsHBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(340, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("2_aeropanel")
+ChamferPixels = 14.0
+BorderPixels = 1.5
+
+[node name="CenterMargin" type="MarginContainer" parent="MainMargin/RootVBox/ColumnsHBox/CenterSlotsFrame"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="CenterVBox" type="VBoxContainer" parent="MainMargin/RootVBox/ColumnsHBox/CenterSlotsFrame/CenterMargin"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="SlotsHeader" type="Label" parent="MainMargin/RootVBox/ColumnsHBox/CenterSlotsFrame/CenterMargin/CenterVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.75, 0.23, 1)
+theme_override_font_sizes/font_size = 13
+text = "FLUX.SOCKETS // CROSS-JOB SLOTS (RK 05/10/15/20)"
+
+[node name="CrossJobSlotsContainer" type="VBoxContainer" parent="MainMargin/RootVBox/ColumnsHBox/CenterSlotsFrame/CenterMargin/CenterVBox"]
+texture_filter = 1
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+theme_override_constants/separation = 10
+
+[node name="RightPoolFrame" type="PanelContainer" parent="MainMargin/RootVBox/ColumnsHBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("2_aeropanel")
+ChamferPixels = 14.0
+BorderPixels = 1.5
+
+[node name="RightMargin" type="MarginContainer" parent="MainMargin/RootVBox/ColumnsHBox/RightPoolFrame"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/margin_left = 14
+theme_override_constants/margin_top = 14
+theme_override_constants/margin_right = 14
+theme_override_constants/margin_bottom = 14
+
+[node name="RightVBox" type="VBoxContainer" parent="MainMargin/RootVBox/ColumnsHBox/RightPoolFrame/RightMargin"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="PoolHeader" type="Label" parent="MainMargin/RootVBox/ColumnsHBox/RightPoolFrame/RightMargin/RightVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(0.22, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 13
+text = "ARCHIVE.PASSIVES // LEARNED CROSS-JOB POOL"
+
+[node name="PoolScroll" type="ScrollContainer" parent="MainMargin/RootVBox/ColumnsHBox/RightPoolFrame/RightMargin/RightVBox"]
+texture_filter = 1
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="AvailablePassivesContainer" type="VBoxContainer" parent="MainMargin/RootVBox/ColumnsHBox/RightPoolFrame/RightMargin/RightVBox/PoolScroll"]
+texture_filter = 1
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 8
+
+[node name="DetailPanel" type="PanelContainer" parent="MainMargin/RootVBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(0, 108)
+layout_mode = 2
+script = ExtResource("2_aeropanel")
+ChamferPixels = 12.0
+BorderPixels = 1.5
+
+[node name="DetailMargin" type="MarginContainer" parent="MainMargin/RootVBox/DetailPanel"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 12
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 12
+
+[node name="DetailVBox" type="VBoxContainer" parent="MainMargin/RootVBox/DetailPanel/DetailMargin"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/separation = 6
+
+[node name="DetailTitleLabel" type="Label" parent="MainMargin/RootVBox/DetailPanel/DetailMargin/DetailVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.75, 0.23, 1)
+theme_override_font_sizes/font_size = 15
+text = "OPTICS.INSPECT // SELECT A JOB OR CROSS-JOB PASSIVE"
+
+[node name="DetailBodyLabel" type="Label" parent="MainMargin/RootVBox/DetailPanel/DetailMargin/DetailVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(0.86, 0.93, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "Hover any Job to inspect Cosmic Pole / Element resonance and Rank progress, or select a Cross-Job Socket to assign learned passives."
+autowrap_mode = 3

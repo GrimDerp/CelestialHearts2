@@ -118,6 +118,28 @@ public partial class GmAnnouncementOverlay : CanvasLayer
 			_ => TerminalUi.ElectricCyan
 		};
 
+		// Phase C: if line begins with [CODENAME], tint announcement border/text to that StarShipAI's AccentColor.
+		if (!string.IsNullOrEmpty(line) && line.StartsWith('['))
+		{
+			int closeIdx = line.IndexOf(']');
+			if (closeIdx > 1)
+			{
+				string speaker = line.Substring(1, closeIdx - 1);
+				var agents = GmBrain.Instance?.ActiveAgents;
+				if (agents != null)
+				{
+					for (int i = 0; i < agents.Count; i++)
+					{
+						if (string.Equals(agents[i].Codename, speaker, System.StringComparison.OrdinalIgnoreCase))
+						{
+							accent = agents[i].AccentColor;
+							break;
+						}
+					}
+				}
+			}
+		}
+
 		_style.BorderColor = accent;
 		_label.AddThemeColorOverride("font_color", accent);
 		_label.Text = $"[{mood.ToUpperInvariant()}] {line}";

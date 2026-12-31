@@ -47,8 +47,7 @@ public partial class AudioManager : Node
 
 	public void PlayMenuMusic()
 	{
-		// Placeholder: no menu track asset yet.
-		GD.Print("[Audio] Menu music requested (placeholder - no asset)");
+		// Menu and overworld music are driven live by CelestialMusicConductor ("Heliotrope Strut").
 	}
 
 	/// <summary>Hook point for GM announcement chime/voice-blip scaled by mood.</summary>

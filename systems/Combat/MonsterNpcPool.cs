@@ -17,6 +17,7 @@ namespace CelestialHearts.Combat
         private readonly Stack<OverworldMonsterNpc> _inactive = new();
         private readonly HashSet<OverworldMonsterNpc> _active = new();
         public int ActiveCount => _active.Count;
+        public IReadOnlyCollection<OverworldMonsterNpc> ActiveNpcs => _active;
         // Dual-evolution cache: one duplicated PainterAdeptRydia biome material per (archetypeId, zoneSeed).
         private readonly Dictionary<(string ArchetypeId, int ZoneSeed), ShaderMaterial> _evolutionMaterials = new();
 

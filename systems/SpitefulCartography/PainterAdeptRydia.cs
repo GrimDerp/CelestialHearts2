@@ -21,7 +21,20 @@ public static class PainterAdeptRydia
 
     private static Shader _biomeShader;
     private static Shader _surfaceShader;
-    private static readonly Dictionary<int, ShaderMaterial> _surfaceMaterialCache = new();
+    private static readonly Dictionary<string, ShaderMaterial> _surfaceMaterialCache = new();
+
+    private static string BuildSurfaceCacheKey(ZoneVisualContext ctx)
+    {
+        var parts = new List<string>();
+        if (ctx.AetherTags != null)
+            foreach (var t in ctx.AetherTags)
+                if (!string.IsNullOrWhiteSpace(t)) parts.Add(t.Trim().ToLowerInvariant());
+        if (ctx.TraceryDescriptors != null)
+            foreach (var d in ctx.TraceryDescriptors)
+                if (!string.IsNullOrWhiteSpace(d)) parts.Add(d.Trim().ToLowerInvariant());
+        parts.Sort(StringComparer.Ordinal);
+        return $"{ctx.Seed}|{ctx.ZoneId}|{string.Join(",", parts)}";
+    }
 
     private static Shader GetBiomeShader()
     {
@@ -96,7 +109,7 @@ public static class PainterAdeptRydia
         var material = new ShaderMaterial();
         material.Shader = GetBiomeShader();
 
-        var palette = PixelPaletteForge.ForSeed(prompt.Seed);
+        var palette = PixelPaletteForge.ForContext(new ZoneVisualContext(prompt.Seed, "", prompt.AetherTags, prompt.TraceryTokens));
         material.SetShaderParameter("palette_tex", palette.Texture);
         if (palette.MaterialLutTexture != null)
             material.SetShaderParameter("material_lut", palette.MaterialLutTexture);
@@ -184,10 +197,11 @@ public static class PainterAdeptRydia
     {
         _surfaceShader ??= GD.Load<Shader>(SurfaceShaderPath);
 
-        if (!_surfaceMaterialCache.TryGetValue(ctx.Seed, out var material) || !GodotObject.IsInstanceValid(material))
+        string cacheKey = BuildSurfaceCacheKey(ctx);
+        if (!_surfaceMaterialCache.TryGetValue(cacheKey, out var material) || !GodotObject.IsInstanceValid(material))
         {
             material = new ShaderMaterial { Shader = _surfaceShader };
-            _surfaceMaterialCache[ctx.Seed] = material;
+            _surfaceMaterialCache[cacheKey] = material;
         }
 
         var palette8 = PixelPaletteForge.ForContext8x8(ctx);
@@ -201,10 +215,54 @@ public static class PainterAdeptRydia
     }
 
     /// <summary>
+    /// Refreshes an existing surface ShaderMaterial's palette_tex and tag-driven grid_res
+    /// when zone tags mutate or a zone transition occurs.
+    /// </summary>
+    public static void RefreshZoneSurfaceMaterial(ShaderMaterial material, ZoneVisualContext ctx)
+    {
+        if (material == null || !GodotObject.IsInstanceValid(material))
+            return;
+
+        var allTags = new List<string>();
+        if (ctx.AetherTags != null) allTags.AddRange(ctx.AetherTags);
+        if (ctx.TraceryDescriptors != null) allTags.AddRange(ctx.TraceryDescriptors);
+
+        var palette8 = PixelPaletteForge.ForContext8x8(ctx);
+        material.SetShaderParameter("palette_tex", palette8.Texture);
+        material.SetShaderParameter("grid_res", ResolveTagDrivenGridRes(allTags));
+    }
+
+    /// <summary>
     /// Creates (or retrieves cached) voxel surface ShaderMaterial using shaders/rydia_surface.gdshader
     /// bound to the extended 8x8 RGBA8 LUT. Maps AetherWeave/Tracery tokens to layout_mode,
     /// sdf_style, and flipbook_blend automatically.
     /// </summary>
+    /// <summary>
+    /// Chooses 4x4 retro vs 8x8 indexed voxel resolution dynamically from active
+    /// Tracery, GM, and AetherWeave tags so zones visually evolve as tags accumulate.
+    /// </summary>
+    public static float ResolveTagDrivenGridRes(IReadOnlyCollection<string> tags)
+    {
+        if (tags == null || tags.Count == 0)
+            return 4.0f;
+
+        bool hasRichTag = false;
+        foreach (var raw in tags)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            string t = raw.ToLowerInvariant();
+            if (t.Contains("boss") || t.Contains("gargant"))
+                return 12.0f;
+            if (t.Contains("awakened") || t.Contains("volatile") || t.Contains("chromatic") ||
+                t.Contains("ruin") || t.Contains("temple") || t.Contains("flux_unstable") ||
+                t.Contains("perk:") || t.Contains("gm.tag."))
+            {
+                hasRichTag = true;
+            }
+        }
+        return hasRichTag || tags.Count >= 4 ? 8.0f : 4.0f;
+    }
+
     public static ShaderMaterial CreateVoxelSurfaceMaterial(
         ZoneVisualContext ctx,
         bool useObjectSpace = true,

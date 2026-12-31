@@ -442,6 +442,18 @@ public partial class SpitefulCartographer : Node3D
         var terrainTags = new List<string>();
         if (_zone?.PrimaryTag?.TagId != null) terrainTags.Add(_zone.PrimaryTag.TagId);
         if (_zone?.PrimaryTag?.FluxAbilityName != null) terrainTags.Add(_zone.PrimaryTag.FluxAbilityName);
+        if (WorldBlackboard.Instance != null)
+        {
+            foreach (var kvp in WorldBlackboard.Instance.Flags)
+            {
+                if (kvp.Key.StartsWith("zone.", System.StringComparison.OrdinalIgnoreCase) ||
+                    kvp.Key.StartsWith("perk:", System.StringComparison.OrdinalIgnoreCase) ||
+                    kvp.Key.StartsWith("gm.tag.", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    terrainTags.Add(kvp.Key);
+                }
+            }
+        }
         var terrainCtx = new ZoneVisualContext
         {
             Seed = _zone != null ? _zone.DerivedPaletteSeed : _zoneSeed,
@@ -449,7 +461,38 @@ public partial class SpitefulCartographer : Node3D
             AetherTags = terrainTags,
             TraceryDescriptors = !string.IsNullOrEmpty(_zone?.Description) ? new[] { _zone.Description } : System.Array.Empty<string>()
         };
-        pair.Mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(terrainCtx);
+        // Dynamically choose 4x4 retro vs 8x8 indexed voxel studio based on active Tracery, GM, and AetherWeave tags.
+        float gridRes = PainterAdeptRydia.ResolveTagDrivenGridRes(terrainTags);
+        var terrainMat = PainterAdeptRydia.CreateVoxelSurfaceMaterial(
+            terrainCtx,
+            useObjectSpace: false,
+            gridRes: gridRes,
+            cycleFps: 4.0f);
+        if (terrainMat != null)
+        {
+            terrainMat.SetShaderParameter("use_object_space", false);
+            terrainMat.SetShaderParameter("grid_res", gridRes);
+            terrainMat.SetShaderParameter("animate_row7", true);
+            terrainMat.SetShaderParameter("invert_wake_blend", true);
+            // Use structured height/slope strata bands (1) or ruin/brick SDFs (2) instead of random confetti hash (0).
+            bool hasStructTag = terrainTags.Exists(t =>
+                t.Contains("ruin", System.StringComparison.OrdinalIgnoreCase) ||
+                t.Contains("temple", System.StringComparison.OrdinalIgnoreCase) ||
+                t.Contains("brick", System.StringComparison.OrdinalIgnoreCase));
+            terrainMat.SetShaderParameter("layout_mode", hasStructTag ? 2 : 1);
+            // Drive the near-player obsidian wake accent from the active ship hull / StarShipAI flux tag.
+            string activeFlux = WorldBlackboard.Instance?.GetFlag("ship.flux", "LunarFlux") ?? "LunarFlux";
+            Color shipAccent = StarShipEvolutionDriver.ResolveFluxAccent(activeFlux);
+            terrainMat.SetShaderParameter("wake_obsidian_color", new Color("#0B0E17"));
+            terrainMat.SetShaderParameter("wake_accent_color", shipAccent);
+            // Always bind the 8x8 LUT for rydia_surface.gdshader (grid_res switches chunky 4x4 vs crisp 8x8 pixel scale).
+            terrainMat.SetShaderParameter("palette_tex", PixelPaletteForge.ForContext8x8(terrainCtx).Texture);
+            pair.Mesh.MaterialOverride = terrainMat;
+        }
+        else
+        {
+            pair.Mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(terrainCtx);
+        }
         
         // Position the Root node (which holds both Mesh and Body)
         float chunkWorldSize = ChunkGridSize * ChunkCellSize;

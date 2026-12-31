@@ -47,6 +47,41 @@ public sealed class ProgressionPerkSource : IModifierSource
 public partial class ProgressionTreeController : AeroCyberPanel
 {
     private const string DefaultTreePath = "res://data/progression_trees.json";
+    public const string OverlayNodeName = "ProgressionTreeOverlay";
+
+    /// <summary>
+    /// Creates (if missing) and toggles the shared ProgressionTreeOverlay CanvasLayer
+    /// on the current scene so [P], CharacterSheetPanel, and F9 GmDebugDeck stay in sync.
+    /// </summary>
+    public static bool ToggleOverlay(SceneTree tree)
+    {
+        var scene = tree?.CurrentScene;
+        if (scene == null)
+            return false;
+
+        var overlay = scene.GetNodeOrNull<CanvasLayer>(OverlayNodeName);
+        if (overlay == null || !IsInstanceValid(overlay))
+        {
+            overlay = new CanvasLayer
+            {
+                Name = OverlayNodeName,
+                Layer = 120,
+                Visible = false
+            };
+            var center = new CenterContainer();
+            center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+            var treeView = new ProgressionTreeController
+            {
+                Name = "ProgressionTreeController"
+            };
+            center.AddChild(treeView);
+            overlay.AddChild(center);
+            scene.AddChild(overlay);
+        }
+
+        overlay.Visible = !overlay.Visible;
+        return overlay.Visible;
+    }
     private const float HoldDurationSeconds = 0.55f;
 
     private sealed class TreeData
@@ -131,8 +166,18 @@ public partial class ProgressionTreeController : AeroCyberPanel
         vbox.AddThemeConstantOverride("separation", 8);
         margin.AddChild(vbox);
 
-        var title = new Label { Text = _tree.Title };
-        vbox.AddChild(title);
+        var headerRow = new HBoxContainer();
+        var title = new Label { Text = _tree.Title, SizeFlagsHorizontal = SizeFlags.ExpandFill };
+        var backBtn = new Button { Text = "← BACK [ESC]" };
+        backBtn.Pressed += () =>
+        {
+            var overlay = GetTree()?.CurrentScene?.GetNodeOrNull<CanvasLayer>(OverlayNodeName);
+            if (overlay != null) overlay.Visible = false;
+            else Visible = false;
+        };
+        headerRow.AddChild(title);
+        headerRow.AddChild(backBtn);
+        vbox.AddChild(headerRow);
 
         _canvas = new Control
         {
@@ -180,6 +225,8 @@ public partial class ProgressionTreeController : AeroCyberPanel
     private bool CanUnlock(NodeDef def)
     {
         if (_unlockedIds.Contains(def.Id)) return false;
+        var sheet = CharacterSheetManager.Instance;
+        if (sheet != null && sheet.JobMastery.UnspentPerkPoints <= 0) return false;
         foreach (var req in def.Prereqs)
             if (!_unlockedIds.Contains(req))
                 return false;
@@ -225,6 +272,13 @@ public partial class ProgressionTreeController : AeroCyberPanel
         if (!_defs.TryGetValue(id, out var def) || !CanUnlock(def))
             return;
 
+        var sheet = CharacterSheetManager.Instance;
+        if (sheet != null && !sheet.JobMastery.TrySpendPerkPoint(1))
+        {
+            _detailLabel.Text = "No unspent Perk Points available.";
+            return;
+        }
+
         _unlockedIds.Add(id);
 
         var mods = new List<StatModifier>();
@@ -251,13 +305,20 @@ public partial class ProgressionTreeController : AeroCyberPanel
                 });
         }
 
-        _detailLabel.Text = $"UNLOCKED: {def.Label} ({def.UnlockTag})";
+        int remaining = sheet?.JobMastery.UnspentPerkPoints ?? 0;
+        _detailLabel.Text = $"UNLOCKED: {def.Label} ({def.UnlockTag}) | Perk Pts: {remaining}";
         RefreshNodeVisuals();
         _canvas.QueueRedraw();
     }
 
     private void RefreshNodeVisuals()
     {
+        var sheet = CharacterSheetManager.Instance;
+        if (_detailLabel != null && sheet != null)
+        {
+            var jm = sheet.JobMastery;
+            _detailLabel.Text = $"LV {sheet.Level} | {jm.ActiveJobId} Rank {jm.ActiveJobRank}/{ProgressionCalculator.MaxJobRank} | Perk Pts: {jm.UnspentPerkPoints} — Hold node 0.55s to unlock";
+        }
         foreach (var (id, btn) in _buttons)
         {
             var def = _defs[id];

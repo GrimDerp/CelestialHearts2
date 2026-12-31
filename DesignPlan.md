@@ -443,6 +443,54 @@ All changes compile cleanly with `dotnet build` (`0 Error(s)`), **41/41** headle
   - `BusterShot.cs`: switched `Monitoring` changes in `Finish()` / `Reactivate(...)` to `SetDeferred(Area3D.PropertyName.Monitoring, ...)` to fix the physics signal-lock error.
   - `MarchingHexField.RebuildVisibleHexes()`: calls `RefreshStreamWindow(forceCenterUpdate: true)` and `ProcessBuildBudget()` so `BattleHexArena` always spawns centered on the active battle location.
 
+### Rydia Wake Polish, Agentic StarShipAIs, Sortie Loop & ControlProfiles
+- **Terrain pixel patterns & ship-keyed obsidian wake (`shaders/rydia_surface.gdshader`, `SpitefulCartographer.cs`, `Game.cs`):**
+  - Replaced collapsed `height_max = 1000.0` `layout_mode == 1` shading with repeating contour waves, 4×4 Bayer dithering, steep cliff strata, and sparse Row-2 accents.
+  - Enabled adaptive `4×4` ↔ `8×8` `grid_res` (`PainterAdeptRydia.ResolveTagDrivenGridRes`), always binding the 8×8 LUT.
+  - Reversed wake aesthetics: calm zone/tag Zelda16 palette across the horizon, pulsing ship-colored obsidian wake near the active controller (`RydiaCycleFps = 5.75f`, PascalCase `FluxTag` mapping, live `player_world_pos` tracking).
+  - Guaranteed **2+ exit monoliths** per post-Cradle zone (`PriorZoneExit` + forward exits) with auto-seeded `quest:find_exit:<zoneId>` (+40 XP on completion).
+- **Agentic StarShipAIs (`ShipAiAgentProfile.cs`, `GmBrain.cs`, `GmAnnouncementOverlay.cs`, `LispCommandParser.cs`):**
+  - Deterministic persona record with `FromDefinition(ShipAiDefinition, worldSeed)` trait weighting.
+  - Round-robin scheduler inside `GmBrain` (capped at 4 active agents, `5.5s` tick), `[CODENAME]` accent tinting on `GmAnnouncementOverlay`, and pure C# McCarthy Lisp S-expression parser (`SubmitLispProgram`).
+- **10-minute Sortie Loop (`ui/sortie/{SortieState,SortieManager,SortieCardHud}.cs`):**
+  - Zero-token local quick-play loop with goal tags, `Scan`/`Build`/`Bond`/`Jump`, quirk badges, 5s Sync Resonance bar, Evolution Progress, `Push Risk`/`Bank XP`, and custom comms/Lisp input. Mounted in both `ShipBayScene` and overworld (`SORTIE` toggle + F9 deck).
+- **ControlProfile consolidation (`scripts/ControlProfile.cs`, `MmoPlayerController.cs`, `MmoPlayerCameraRig.cs`, `Game.cs`):**
+  - Added `HumanoidPreset()`, `ShipCapsulePreset(float)`, and `CubePreset()` with bottom-anchored colliders, hover/boost/spin-pulse flags, `CameraRig.ApplyProfileLimits(...)` preserving `CameraOffsetX`, and visible ship hull reparenting onto `_shipController`.
+  - Added F9 `LastObstacleHit` slide-collision readout across all controllers.
+
+### Visual Fidelity Evolution, Combat Tempo, Overworld Combat, VFX & Horizon Polish
+
+- **Pass 2 — Visual fidelity evolution & HP-based damage reversion (`StarShipEvolutionDriver.cs`, `MmoPlayerController.cs`, `SaveManager.cs`, `Game.cs`, `GmDebugDeck.cs`):**
+  - *What:* Added persisted `UnlockedTier` (`0=Primitive`, `1=Nes8`, `2=Snes16`, `3=Bit32`), damage-driven `DamagePenaltySteps`, `EffectiveTier`, `SetUnlockedTier(...)`, `UpdateHealthRatio(...)` (`>=0.50` → `0`, `>=0.20` → `1`, `<0.20` → `2`), `ApplyFidelityTier(...)` toggling optional `Tier0..Tier3` sub-nodes and Rydia `grid_res` (`4/6/12/24`), `unlocked_fidelity_tier` save key, and F9 buttons (`Tier +1`, `Tier -1`, `Test 40% HP`, `Test 10% HP`, `Repair 100%`).
+  - *Why:* Gives player hulls readable retro-era visual progression and visceral damage feedback without resizing colliders or swapping controllers.
+- **Combat music tempo calibration (`systems/Audio/CelestialMusicConductor.cs`):**
+  - *What:* Softened combat `baseStepTime` (`Lerp(0.165f, 0.140f, _combatTension)`, ~91–107 BPM), boss `baseStepTime` (`Lerp(0.150f, 0.125f, _combatTension)`, ~100–120 BPM), raised swung `stepTime` floor (`0.055f` → `0.095f`), and relaxed `arpInterval` (`Lerp(0.20f, 0.14f, _combatTension)`).
+  - *Why:* Combat and boss fights were running at ~135–200 BPM (up to 2.3× faster than the ~86 BPM overworld groove) and felt frantic; the new curve preserves combat urgency while keeping the bebop swing readable.
+- **Wave 1 — Core overworld stubs (`BusterShot.cs`, `MmoPlayerController.cs`, `OverworldMonsterNpc.cs`, `MonsterNpcPool.cs`, `Game.cs`, `AudioManager.cs`, `WorldSiteDirector.cs`):**
+  - *What:* Added `Gravity` / `BlastRadius` to `ShotConfig` plus `AltFireBolt` (`F`, piercing cyan bolt) and `GrenadeLob` (`G`, arcing timed AoE blast + flash sphere) emitting `alt_fire_fired` / `grenade_fired`; implemented `ITargetable` on `OverworldMonsterNpc` and exposed `MonsterNpcPool.ActiveNpcs` for nearest-first Tab-targeting in `Game.GetTargetsInRange(...)`; removed stale `[Audio] Menu music requested (placeholder - no asset)` print; wired deterministic 0-token Tracery landmark hooks for caves/dungeons/shrines into `WorldBlackboard` (null-safe in headless runs).
+  - *Why:* Closes the remaining overworld input, targeting, audio-log, and site-hook stubs while reusing existing buses, pools, and DTOs.
+- **Wave 2 — Starfall re-entry VFX & Rydia-styled enemy battle zones (`retro_thruster.gdshader`, `ShipLandingController.cs`, `CtbEncounterPrototype.cs`):**
+  - *What:* Added `entry_heat` uniform to `retro_thruster.gdshader` and safe uniform scanning/ramping/cooling in `ShipLandingController.cs` alongside free-fall → retro-burn `ThrusterParticles` intensity, `ShockwaveQuad` touchdown pulse, and `LandingDustRing` burst. Replaced flat enemy zone `StandardMaterial3D` meshes with `PainterAdeptRydia.CreateVoxelSurfaceMaterial(...)` keyed by enemy ID + zone `PrimaryTag.TagId`, mapping Healthy / Primed Magic / Damaged (`<50%`) / Broken states through `emissive_boost`, `row7_emissive_boost`, `wake_accent_color`, `grid_res`, and `palette_shift`.
+  - *Why:* Brings the opening drop and CTB enemy silhouettes in line with the rest of the indexed-voxel aesthetic without altering hitboxes or `BattleHudController` / `LimbCalloutCard` projection.
+- **Skyline grow-in, tag-driven palettes & dynamic zone-exit regeneration (`SkylineClusterSpawner.cs`, `SkylineScatter.cs`, `PainterAdeptRydia.cs`, `Game.cs`):**
+  - *What:* Hero/satellite and simple scatter slots now spawn buried/squashed at ground level and ease-out smoothly to target height over `0.65s`; bumped active `SpawnRadius` (`128` → `192m`) and `RecycleRadius` (`256` → `320m`). Fixed `PainterAdeptRydia.CreateBiomeMaterial(RydiaBiomePrompt)` to call `PixelPaletteForge.ForContext(...)`, keyed `_surfaceMaterialCache` by seed + zoneId + sorted tags/descriptors, and added `RefreshZoneSurfaceMaterial(...)`. Updated `Game.TransitionToZone(...)` to rebuild `SkylineScatter` alongside `SpitefulCartographer`, reposition forward exit monoliths at seed/tag-derived bearings (`104–138m`), and log `[ZoneTransition]` ids, seeds, and tags.
+  - *Why:* Eliminates jarring horizon pop-in, prevents stale same-seed palettes when AetherWeave/Tracery tags change, and ensures every zone jump visibly reshapes terrain, pixel resolution, skyline colors, and exit locations.
+
+### Dual-Track Progression, Hotkeys, Aero-Cyber UI & Scene-Reload Stability
+
+- **F5 Starfall skip & `P` Progression hotkey (`Game.cs`, `ProgressionTreeController.cs`, `CharacterSheetPanel.cs`, `GmDebugDeck.cs`):**
+  - *What:* Switched `F5` (reserved for future beta QuickSave) and `Enter` during Starfall to call `RunQuickStartBypass()` directly (matching `--quick`). Added shared `ProgressionTreeController.ToggleOverlay(SceneTree)` bound to `P`, a `PATH [P]` button on `CharacterSheetPanel`, and the F9 debug deck.
+  - *Why:* Speeds up manual testing and gives players a single unified entry point to allocate perk points without duplicating overlay instances.
+- **Dual-track Level 100 / Job Rank 20 pipeline (`data/jobs_and_talents.json`, `ProgressionCalculator.cs`, `JobMasterySource.cs`, `CharacterSheetManager.cs`, `EncounterResult.cs`, `CtbEncounterPrototype.cs`):**
+  - *What:* Added 5 starter jobs (`aether_blade`, `solar_bastion`, `void_stalker`, `lunar_weaver`, `astral_machinist`) capped at Rank 20 with cross-job talent slots at Ranks 5, 10, 15, and 20; quadratic XP/JP curves and tactical combat reward scaling (`BrokenLimbCount`, `ReactionTriggers`, `TurnCount`); `JobMasterySource : IModifierSource` with cross-job catalog/slot management (`LearnedCatalog`, `EquippedCrossJobTalentIds`, `GetUnlockedCrossJobSlotCount`, `RecordCatalogTalent`, `TryEquipCrossJobTalent`, `ClearCrossJobSlot`, `GetAvailableCrossJobPassives`, `RebuildCache`); wired `ProgressionTreeController` to read/spend `UnspentPerkPoints`.
+  - *Why:* Connects tactical limb-break/reaction play directly to long-term character/job progression while flowing every bonus through the existing `IModifierSource` / `SheetMath` pipeline.
+- **Aero-Cyber `JobDeckPanel` & `.tscn` hygiene (`JobDeckPanel.cs`, `CharacterSheetPanel.cs`, `BattleHud.tscn`):**
+  - *What:* Aligned `JobDeckPanel.cs` with `CelestialHearts2.Ui.Theme` (`AeroPanelState`, `ChamferSize`) and `data/jobs_and_talents.json`, added shared `JobDeckPanel.ToggleOverlay(SceneTree)` wired to a `JOBS` button on `CharacterSheetPanel` (`BindJobMastery` + `OnLoadoutRebuilt += () => CharacterSheetManager.Instance.Rebuild()`), verified zero hardcoded `uid://` headers and `texture_filter = 1` across `LimbCalloutCard.tscn`, `BattleHud.tscn`, `ProgressionView.tscn`, and `JobDeckPanel.tscn`, and removed the broken script ref to missing `CtbTimelineStackController.cs`.
+  - *Why:* Eliminates compile/scene-load mismatches and makes job switching and cross-job slotting live-update the sheet.
+- **Post-ShipBay disposed-node & audio-bridge stability (`Game.cs`, `GmBrain.cs`, `StarLightAudioBridge.cs`, `CelestialMusicConductor.cs`):**
+  - *What:* Guarded `GmBrain` provider lambdas with `IsInstanceValid` and `try/catch (ObjectDisposedException)`; cleared providers and unsubscribed `Game` handlers in `Game._ExitTree()`; reset `Input.MouseMode`, `_avatar.InputLocked`, and `CameraRig.IsGameplayActive` on ShipBay return; stored and unsubscribed all 11 `StarLight` handlers in `StarLightAudioBridge._ExitTree()`; added `CelestialMusicConductor._ExitTree()` and full timer/tension/`PitchScale = 1.0f` reset on `SetCombatState(false)`.
+  - *Why:* Prevents `ObjectDisposedException` crashes when `Game` unloads to `ShipBay` and stops duplicate `StarLight` listeners from stacking and accelerating combat audio after scene reloads.
+
 ---
 
-*Last updated: 2026-12-30 — Saves, ShipAI, SpitefulCartography integration, GmBrain/commands, procedural audio & "Heliotrope Strut" main theme, Rydia shader polish, Phases 1–3, Tactical Aero-Cyber UI, multi-controller/ShipBay fixes, XP/Perk loop, and GM-tagged zone transitions documented (§20).*
+*Last updated: 2026-12-30 — Added F5 Starfall skip, `P` / `PATH [P]` / `JOBS` progression wiring, dual-track Level 100 / Job Rank 20 + cross-job catalog, Aero-Cyber scene hygiene, and ShipBay/audio-bridge lifecycle fixes.*

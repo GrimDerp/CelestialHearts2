@@ -23,6 +23,7 @@ public partial class SaveManager : Node
 	private const string KeyZoneName = "zone_name";
 	private const string KeySelectedShipCodename = "selected_ship_codename";
 	private const string KeySelectedShipConfigPath = "selected_ship_config_path";
+	private const string KeyUnlockedFidelityTier = "unlocked_fidelity_tier";
 	private const string KeyAvatarPos = "avatar_pos";
 	private const string KeyAvatarYaw = "avatar_yaw";
 	private const string KeyBlackboardFlags = "blackboard_flags";
@@ -330,6 +331,22 @@ public partial class SaveManager : Node
 		return removed;
 	}
 
+	public int GetUnlockedFidelityTier()
+	{
+		var save = ActiveSaveData.Count > 0 ? ActiveSaveData : LoadSlotRaw(ActiveSlotId);
+		return Mathf.Clamp(ReadInt(save, KeyUnlockedFidelityTier, 0), 0, 3);
+	}
+
+	public void SetUnlockedFidelityTier(int tier)
+	{
+		var save = LoadSlotRaw(ActiveSlotId);
+		EnsureSaveDefaults(save);
+		int clamped = Mathf.Clamp(tier, 0, 3);
+		save[KeyUnlockedFidelityTier] = clamped;
+		ActiveSaveData = save.Duplicate() as Godot.Collections.Dictionary ?? new Godot.Collections.Dictionary();
+		WriteAtomic(SlotPath(ActiveSlotId), save);
+	}
+
 	public string GetSelectedShipCodename()
 	{
 		var save = ActiveSaveData.Count > 0 ? ActiveSaveData : LoadSlotRaw(ActiveSlotId);
@@ -369,6 +386,8 @@ public partial class SaveManager : Node
 			save[KeySelectedShipConfigPath] = "";
 		if (!save.ContainsKey(KeyBlackboardFlags) || save[KeyBlackboardFlags].VariantType != Variant.Type.Dictionary)
 			save[KeyBlackboardFlags] = new Godot.Collections.Dictionary();
+		if (!save.ContainsKey(KeyUnlockedFidelityTier))
+			save[KeyUnlockedFidelityTier] = 0;
 	}
 
 	private static Godot.Collections.Dictionary LoadSlotRaw(string slotId)

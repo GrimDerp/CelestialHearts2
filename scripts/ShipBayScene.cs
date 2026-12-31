@@ -67,6 +67,18 @@ public partial class ShipBayScene : Node3D
 		SetupCamera();
 		BuildHud();
 
+		// Mount quick-play Sortie Loop card inside ShipBay (zero-token local loop).
+		var sortieLayer = new CanvasLayer { Name = "SortieHudLayer", Layer = 25 };
+		sortieLayer.AddChild(new BackBufferCopy { Name = "SortieBackBuffer", CopyMode = BackBufferCopy.CopyModeEnum.Viewport });
+		var sortieHud = new CelestialHearts2.Ui.Sortie.SortieCardHud();
+		sortieHud.AnchorLeft = 1f;
+		sortieHud.AnchorRight = 1f;
+		sortieHud.OffsetLeft = -336f;
+		sortieHud.OffsetRight = -16f;
+		sortieHud.OffsetTop = 16f;
+		sortieLayer.AddChild(sortieHud);
+		AddChild(sortieLayer);
+
 		GetWindow().FilesDropped += OnFilesDropped;
 
 		// Notify GmBrain (Friday) that the ShipBay showcase was opened.

@@ -13,13 +13,20 @@ public partial class SkylineScatter : Node3D
         public MeshInstance3D Box;
         public OmniLight3D Beacon;
         public bool InUse;
+        public float GroundY;
+        public float TargetY;
+        public float TargetHeight = 1f;
+        public Vector3 TargetScale = Vector3.One;
+        public float GrowProgress = 1f;
+        public bool IsGrowing;
     }
 
     [Export] public int PoolSize { get; set; } = 64;
-    [Export] public float SpawnRadius { get; set; } = 128f;
-    [Export] public float RecycleRadius { get; set; } = 256f;
+    [Export] public float SpawnRadius { get; set; } = 192f;
+    [Export] public float RecycleRadius { get; set; } = 320f;
     [Export] public float ScatterCellSize { get; set; } = 64f;
     [Export(PropertyHint.Range, "0.05,1.0,0.05")] public float SpawnChance { get; set; } = 0.69f;
+    [Export] public float GrowInDurationSeconds { get; set; } = 0.65f;
 
     /// <summary>Optional terrain height lookup (x, z) -> y so structures sit flush on hills.</summary>
     public System.Func<float, float, float> SampleTerrainHeight { get; set; }
@@ -114,7 +121,8 @@ public partial class SkylineScatter : Node3D
             return;
 
         // Gentle deterministic bob + slow spin for additive floating monoliths/asteroids.
-        _floatTime = (_floatTime + (float)delta) % 628.3185f;
+        float dt = (float)delta;
+        _floatTime = (_floatTime + dt) % 628.3185f;
         foreach (var kvp in _activeFloating)
         {
             var fs = kvp.Value;
@@ -122,7 +130,26 @@ public partial class SkylineScatter : Node3D
                 continue;
             float bob = Mathf.Sin(_floatTime * 0.65f + fs.BobPhase) * fs.BobAmp;
             fs.Mesh.Position = new Vector3(fs.BasePos.X, fs.BasePos.Y + bob, fs.BasePos.Z);
-            fs.Mesh.RotateY(fs.RotSpeed * (float)delta);
+            fs.Mesh.RotateY(fs.RotSpeed * dt);
+        }
+
+        // Smooth grow-in animation for newly spawned skyline monoliths & cluster pillars.
+        float growInv = 1f / Mathf.Max(0.1f, GrowInDurationSeconds);
+        for (int i = 0; i < _pool.Count; i++)
+        {
+            var s = _pool[i];
+            if (!s.InUse || !s.IsGrowing || s.Box == null || !GodotObject.IsInstanceValid(s.Box))
+                continue;
+
+            s.GrowProgress = Mathf.Min(1f, s.GrowProgress + dt * growInv);
+            float eased = 1f - Mathf.Pow(1f - s.GrowProgress, 3f);
+            float curY = Mathf.Lerp(s.GroundY, s.TargetY, eased);
+            float curScaleY = Mathf.Lerp(s.TargetScale.Y * 0.05f, s.TargetScale.Y, eased);
+            Vector3 p = s.Box.GlobalPosition;
+            s.Box.GlobalPosition = new Vector3(p.X, curY, p.Z);
+            s.Box.Scale = new Vector3(s.TargetScale.X, curScaleY, s.TargetScale.Z);
+            if (s.GrowProgress >= 1f)
+                s.IsGrowing = false;
         }
 
         Vector3 pos = Target.GlobalPosition;
@@ -320,8 +347,14 @@ public partial class SkylineScatter : Node3D
         float worldZ = (cell.Y + 0.5f) * ScatterCellSize + rng.RandfRange(-halfCell + depth * 0.5f, halfCell - depth * 0.5f);
         float groundY = SampleTerrainHeight?.Invoke(worldX, worldZ) ?? 4.0f;
 
-		slot.Box.Scale = new Vector3(width, height, depth);
-		slot.Box.Position = new Vector3(worldX, groundY + height * 0.5f - sink, worldZ);
+		slot.GroundY = groundY;
+		slot.TargetHeight = height;
+		slot.TargetScale = new Vector3(width, height, depth);
+		slot.TargetY = groundY + height * 0.5f - sink;
+		slot.GrowProgress = 0f;
+		slot.IsGrowing = true;
+		slot.Box.Scale = new Vector3(width, height * 0.05f, depth);
+		slot.Box.Position = new Vector3(worldX, groundY, worldZ);
 		slot.Box.Rotation = new Vector3(0f, rng.RandfRange(0f, Mathf.Tau), 0f);
 		// Beacon is a child of the scaled Box, so local Y=0.5 is the top face.
 		slot.Beacon.Position = new Vector3(0f, 0.5f + (1f / Mathf.Max(height, 0.1f)), 0f);
@@ -332,6 +365,61 @@ public partial class SkylineScatter : Node3D
         // Read-only herringbone Wang tile log (no layout mutation yet).
         HerringboneTileInfo hb = HerringboneTileSelector.GetTileForCell(_worldSeed, _zoneId, cell);
         GD.Print($"[Herringbone] cell={cell} origin={hb.Origin} orient={hb.Orientation} half={hb.HalfIndex} edges(N:{hb.NorthEdgeA}/{hb.NorthEdgeB} S:{hb.SouthEdgeA}/{hb.SouthEdgeB} W:{hb.WestEdgeA}/{hb.WestEdgeB} E:{hb.EastEdgeA}/{hb.EastEdgeB})");
+    }
+
+    public void RebuildForZone(CelestialHearts2.Systems.Zones.Zone zone, IReadOnlyCollection<string> tags)
+    {
+        if (zone == null) return;
+
+        var allCells = new List<Vector2I>(_active.Keys);
+        foreach (var c in _activeClusters.Keys)
+            if (!allCells.Contains(c)) allCells.Add(c);
+        foreach (var c in _activeVaults.Keys)
+            if (!allCells.Contains(c)) allCells.Add(c);
+        foreach (var c in _activeFloating.Keys)
+            if (!allCells.Contains(c)) allCells.Add(c);
+        foreach (var c in allCells)
+            ReleaseScatter(c);
+
+        _worldSeed = zone.DerivedPaletteSeed;
+        _zoneId = zone.Id;
+
+        var ctx = new ZoneVisualContext(
+            _worldSeed,
+            _zoneId,
+            tags ?? System.Array.Empty<string>(),
+            System.Array.Empty<string>());
+        var palette = PixelPaletteForge.ForContext(ctx);
+        _palette16 = palette.Colors;
+        _clusterRecipe = SkylineClusterRecipe.Default(_worldSeed, _zoneId);
+        _zoneMeshBank = SpherifiedCubeMeshForge.BakeZoneBank(_worldSeed, _zoneId, variantCount: 4);
+
+        for (int i = 0; i < _pool.Count; i++)
+        {
+            var s = _pool[i];
+            Color accent = _palette16[8 + (i % 4)];
+            if (s.Box != null && GodotObject.IsInstanceValid(s.Box))
+            {
+                if (s.Box.MaterialOverride is ShaderMaterial sm)
+                    PainterAdeptRydia.RefreshZoneSurfaceMaterial(sm, ctx);
+                else
+                    s.Box.MaterialOverride = CreateBeaconMaterial(accent);
+            }
+            if (s.Beacon != null && GodotObject.IsInstanceValid(s.Beacon))
+                s.Beacon.LightColor = accent;
+        }
+        for (int i = 0; i < _floatingPool.Count; i++)
+        {
+            var fs = _floatingPool[i];
+            Color accent = _palette16[8 + (i % 4)];
+            if (fs.Mesh != null && GodotObject.IsInstanceValid(fs.Mesh))
+            {
+                if (fs.Mesh.MaterialOverride is ShaderMaterial sm)
+                    PainterAdeptRydia.RefreshZoneSurfaceMaterial(sm, ctx);
+                else
+                    fs.Mesh.MaterialOverride = CreateBeaconMaterial(accent);
+            }
+        }
     }
 
     private void ReleaseScatter(Vector2I cell)

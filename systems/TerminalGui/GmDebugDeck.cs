@@ -34,6 +34,7 @@ public partial class GmDebugDeck : CanvasLayer
 	private float _crtGlitchIntensity;
 	private float _crtCurvature = 0.04f;
 	private CanvasLayer _progressionOverlay;
+	private CanvasLayer _sortieOverlay;
 
 	public override void _Ready()
 	{
@@ -160,6 +161,53 @@ public partial class GmDebugDeck : CanvasLayer
 			}
 		});
 		AddBtn(vbox, "Toggle Progression Tree", ToggleProgressionTree);
+		AddBtn(vbox, "Toggle Sortie Card", ToggleSortieCard);
+
+		var tierRow = new HBoxContainer();
+		AddBtn(tierRow, "Tier +1", () =>
+		{
+			if (GetTree()?.CurrentScene is Game g)
+			{
+				g.SetFidelityTier(g.UnlockedFidelityTier + 1);
+				_resultLabel.Text = $"Last [OK]: Tier={g.UnlockedFidelityTier} (eff={g.EffectiveFidelityTier})";
+			}
+		});
+		AddBtn(tierRow, "Tier -1", () =>
+		{
+			if (GetTree()?.CurrentScene is Game g)
+			{
+				g.SetFidelityTier(g.UnlockedFidelityTier - 1);
+				_resultLabel.Text = $"Last [OK]: Tier={g.UnlockedFidelityTier} (eff={g.EffectiveFidelityTier})";
+			}
+		});
+		vbox.AddChild(tierRow);
+
+		var hpRow = new HBoxContainer();
+		AddBtn(hpRow, "Test 40% HP", () =>
+		{
+			if (GetTree()?.CurrentScene is Game g)
+			{
+				g.UpdatePlayerHealthRatio(0.40f);
+				_resultLabel.Text = $"Last [OK]: HP=40% (eff={g.EffectiveFidelityTier})";
+			}
+		});
+		AddBtn(hpRow, "Test 10% HP", () =>
+		{
+			if (GetTree()?.CurrentScene is Game g)
+			{
+				g.UpdatePlayerHealthRatio(0.10f);
+				_resultLabel.Text = $"Last [OK]: HP=10% (eff={g.EffectiveFidelityTier})";
+			}
+		});
+		AddBtn(hpRow, "Repair 100%", () =>
+		{
+			if (GetTree()?.CurrentScene is Game g)
+			{
+				g.UpdatePlayerHealthRatio(1.00f);
+				_resultLabel.Text = $"Last [OK]: HP=100% (eff={g.EffectiveFidelityTier})";
+			}
+		});
+		vbox.AddChild(hpRow);
 
 		vbox.AddChild(new HSeparator());
 		_shaderStatusLabel = new Label { Text = "Rydia: obj=true mode=0 res=16" };
@@ -306,7 +354,7 @@ public partial class GmDebugDeck : CanvasLayer
 		string prog = sheet != null
 			? $" | LV {sheet.Level} XP {sheet.Xp}/{sheet.XpForNextLevel} PT {sheet.PerkPoints}"
 			: "";
-		_statusLabel.Text = $"Mood: {mood} | Patience: {patience} | Cue: {cue}{prog}";
+		_statusLabel.Text = $"Mood: {mood} | Patience: {patience} | Cue: {cue}{prog}\nHit: {Game.LastObstacleHit}";
 	}
 
 	private string NextId(string prefix)
@@ -338,29 +386,29 @@ public partial class GmDebugDeck : CanvasLayer
 			ApplyParamRecursive(node.GetChild(i), paramName, value, ref updated);
 	}
 
+	private void ToggleSortieCard()
+	{
+		if (_sortieOverlay == null || !IsInstanceValid(_sortieOverlay))
+		{
+			_sortieOverlay = new CanvasLayer { Name = "SortieDebugOverlay", Layer = 122, Visible = false };
+			_sortieOverlay.AddChild(new BackBufferCopy { Name = "SortieDbgBackBuffer", CopyMode = BackBufferCopy.CopyModeEnum.Viewport });
+			var card = new CelestialHearts2.Ui.Sortie.SortieCardHud();
+			card.AnchorLeft = 1f;
+			card.AnchorRight = 1f;
+			card.OffsetLeft = -336f;
+			card.OffsetRight = -16f;
+			card.OffsetTop = 16f;
+			_sortieOverlay.AddChild(card);
+			GetTree()?.CurrentScene?.AddChild(_sortieOverlay);
+		}
+		_sortieOverlay.Visible = !_sortieOverlay.Visible;
+		_resultLabel.Text = $"Last [OK]: SortieCard Visible={_sortieOverlay.Visible}";
+	}
+
 	private void ToggleProgressionTree()
 	{
-		if (_progressionOverlay == null || !IsInstanceValid(_progressionOverlay))
-		{
-			_progressionOverlay = new CanvasLayer
-			{
-				Name = "ProgressionTreeOverlay",
-				Layer = 120,
-				Visible = false
-			};
-			var center = new CenterContainer();
-			center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
-			var tree = new CelestialHearts2.Ui.Progression.ProgressionTreeController
-			{
-				Name = "ProgressionTreeController"
-			};
-			center.AddChild(tree);
-			_progressionOverlay.AddChild(center);
-			GetTree()?.CurrentScene?.AddChild(_progressionOverlay);
-		}
-
-		_progressionOverlay.Visible = !_progressionOverlay.Visible;
-		_resultLabel.Text = $"Last [OK]: ProgressionTree Visible={_progressionOverlay.Visible}";
+		bool visible = CelestialHearts2.Ui.Progression.ProgressionTreeController.ToggleOverlay(GetTree());
+		_resultLabel.Text = $"Last [OK]: ProgressionTree Visible={visible}";
 	}
 
 	private void ApplyCrtParam(string paramName, Variant value)
@@ -398,7 +446,7 @@ public partial class GmDebugDeck : CanvasLayer
 		parent.AddChild(row);
 	}
 
-	private static void AddBtn(VBoxContainer parent, string text, System.Action onPressed)
+	private static void AddBtn(BoxContainer parent, string text, System.Action onPressed)
 	{
 		var btn = new Button { Text = text };
 		btn.Pressed += onPressed;

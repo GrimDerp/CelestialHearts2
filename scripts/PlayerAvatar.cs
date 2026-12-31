@@ -171,6 +171,7 @@ public partial class PlayerAvatar : CharacterBody3D
 		SetVelocity(velocity);
 		_previousVerticalSpeed = System.MathF.Abs(Velocity.Y);
 		MoveAndSlide();
+		Game.RecordObstacleHit(this);
 
 		float horizSpeed = new Vector2(Velocity.X, Velocity.Z).Length();
 		bool isSliding = IsOnFloor() && horizSpeed > 1.5f && wish == Vector3.Zero;

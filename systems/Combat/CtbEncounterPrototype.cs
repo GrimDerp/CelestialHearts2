@@ -8,6 +8,7 @@ using System.Text.Json.Serialization;
 using CelestialHearts2.Systems.AetherWeave;
 using CelestialHearts2.Systems.Audio;
 using CelestialHearts2.Systems.MarchingHex;
+using CelestialHearts2.Systems.SpitefulCartography;
 
 namespace CelestialHearts.Combat
 {
@@ -116,7 +117,8 @@ namespace CelestialHearts.Combat
         {
             public ZoneData Data { get; set; } = null!;
             public MeshInstance3D Node { get; set; } = null!;
-            public StandardMaterial3D Material { get; set; } = null!;
+            public StandardMaterial3D? Material { get; set; }
+            public ShaderMaterial? RydiaMaterial { get; set; }
             public Color BaseColor { get; set; }
             public Combatant Owner { get; set; } = null!;
 			// New Magic & Break State
@@ -219,6 +221,9 @@ namespace CelestialHearts.Combat
         private bool _spiritLock = false;
         private bool _playerTurnActive = false;
         private int _turnSequenceId = 0;
+        private int _battleTurnCount = 0;
+        private int _battleReactionsTriggered = 0;
+        private int _consecutiveEnemyTurns = 0;
 
         // ==========================================
         // 4. INITIALIZATION & PROCEDURAL SCENE SETUP
@@ -540,23 +545,27 @@ var baseColor = Color.Color8(
 (byte)zData.ColorRgb[1],
 (byte)zData.ColorRgb[2]
 );
-var mat = new StandardMaterial3D { AlbedoColor = baseColor };
+var (stdMat, rydiaMat) = CreateZoneMaterialPair(enemy.Id, baseColor);
 var zNode = new MeshInstance3D
 {
 Mesh = mesh,
-MaterialOverride = mat,
+MaterialOverride = (Material?)rydiaMat ?? stdMat,
 Position = new Vector3(zData.Offset[0], zData.Offset[1], zData.Offset[2]),
 Scale = new Vector3(zData.Scale[0], zData.Scale[1], zData.Scale[2])
 };
 eRoot.AddChild(zNode);
-enemy.Zones.Add(new ActiveZone
+var az = new ActiveZone
 {
 Data = zData,
 Node = zNode,
-Material = mat,
+Material = stdMat,
+RydiaMaterial = rydiaMat,
 BaseColor = baseColor,
-Owner = enemy
-});
+Owner = enemy,
+CurrentZoneHp = Mathf.Max(1, enemy.MaxHp / Mathf.Max(1, eData.Zones.Count))
+};
+ApplyZoneVisualState(az);
+enemy.Zones.Add(az);
 }
 _combatants.Add(enemy);
 }
@@ -577,6 +586,7 @@ return zones;
 private async void AdvanceCtb()
 {
 int seq = ++_turnSequenceId;
+_battleTurnCount++;
 var enemiesAlive = _combatants.Where(c => c.Team == "enemy" && c.Hp > 0).ToList();
 if (enemiesAlive.Count == 0)
 {
@@ -592,25 +602,37 @@ if (alive.Count == 0)
     return;
 }
 var current = alive[0];
+// Prevent infinite enemy turn loops in higher-danger zones so the player always gets a turn.
+if (current.Team != "party" && _consecutiveEnemyTurns >= 2)
+{
+    var partyFallback = alive.FirstOrDefault(c => c.Team == "party");
+    if (partyFallback != null)
+    {
+        current = partyFallback;
+        _consecutiveEnemyTurns = 0;
+    }
+}
 float dt = current.Av;
 foreach (var c in alive)
 {
-c.Av -= dt;
+    c.Av -= dt;
 }
 UpdateCtbUi();
 if (current.Team == "party")
 {
-_playerTurnActive = true;
-_zoneIndex = 0;
-_spiritLock = false;
-Engine.TimeScale = 0.06; // Slow-mo Vagrant Story / V.A.T.S. window
-_statusBanner.Text = $"{current.Name}'s Turn — Select Target Zone";
-RefreshTargetUi();
-GD.Print($"[CtbTrace] Party turn active: name={current.Name} battleRootVis={_battleRoot.Visible} visible={Visible}");
+    _consecutiveEnemyTurns = 0;
+    _playerTurnActive = true;
+    _zoneIndex = 0;
+    _spiritLock = false;
+    Engine.TimeScale = 0.06; // Slow-mo Vagrant Story / V.A.T.S. window
+    _statusBanner.Text = $"{current.Name}'s Turn — Select Target Zone";
+    RefreshTargetUi();
+    GD.Print($"[CtbTrace] Party turn active: name={current.Name} battleRootVis={_battleRoot.Visible} visible={Visible}");
 }
 else
 {
-_playerTurnActive = false;
+    _consecutiveEnemyTurns++;
+    _playerTurnActive = false;
 Engine.TimeScale = 1.0;
 _statusBanner.Text = $"{current.Name} executes Arc Strike!";
 TriggerCameraShake(0.2f, 0.12f);
@@ -657,6 +679,7 @@ private async void ExecutePlayerAttack()
 {
 if (!_playerTurnActive) return;
 int seq = ++_turnSequenceId;
+_battleTurnCount++;
 _playerTurnActive = false;
 Engine.TimeScale = 1.0;
 OnBattleStateChanged?.Invoke();
@@ -672,7 +695,10 @@ audioBus?.Publish("combat.hit", hitPos);
 if (enemy.Hp == 0 && !string.IsNullOrEmpty(z.Data.OnBreakTag))
     audioBus?.Publish("combat.zone_broken", hitPos);
 if (z.Data.ZoneTags.Contains("WEAKPOINT"))
+{
+    _battleReactionsTriggered++;
     audioBus?.Publish("combat.reaction", new ElementalReactionEvent(hitPos, ReactionSignature.GenericFusion));
+}
 BlinkZone(z, 0.25f);
 TriggerCameraShake(0.2f, 0.15f);
 if (z.Data.ZoneTags.Contains("WEAKPOINT"))
@@ -692,12 +718,122 @@ if (seq == _turnSequenceId && _battleRoot.Visible) AdvanceCtb();
 }
 private async void BlinkZone(ActiveZone zone, float duration)
 {
-zone.Material.AlbedoColor = Colors.White;
-await ToSignal(GetTree().CreateTimer(duration, true, false, true), SceneTreeTimer.SignalName.Timeout);
-if (IsInstanceValid(zone.Node))
-{
-zone.Material.AlbedoColor = zone.BaseColor;
+    if (zone.RydiaMaterial != null && IsInstanceValid(zone.RydiaMaterial))
+    {
+        zone.RydiaMaterial.SetShaderParameter("emissive_boost", 2.6f);
+        zone.RydiaMaterial.SetShaderParameter("row7_emissive_boost", 3.0f);
+        zone.RydiaMaterial.SetShaderParameter("wake_accent_color", Colors.White);
+    }
+    else if (zone.Material != null)
+    {
+        zone.Material.AlbedoColor = Colors.White;
+    }
+
+    await ToSignal(GetTree().CreateTimer(duration, true, false, true), SceneTreeTimer.SignalName.Timeout);
+    if (IsInstanceValid(zone.Node))
+        ApplyZoneVisualState(zone);
 }
+
+private (StandardMaterial3D? StdMat, ShaderMaterial? RydiaMat) CreateZoneMaterialPair(string enemyId, Color baseColor)
+{
+    try
+    {
+        var currentZone = CelestialHearts2.Autoloads.ZoneManager.Instance?.CurrentZone;
+        int seed = (enemyId?.GetHashCode() ?? 1337) ^ (currentZone?.DerivedPaletteSeed ?? 42);
+        var tags = new List<string> { "defender", enemyId ?? "enemy" };
+        if (currentZone?.PrimaryTag != null && !string.IsNullOrWhiteSpace(currentZone.PrimaryTag.TagId))
+            tags.Add(currentZone.PrimaryTag.TagId);
+        var ctx = new ZoneVisualContext(seed, currentZone?.Id ?? "battle", tags, Array.Empty<string>());
+        var baseMat = PainterAdeptRydia.CreateVoxelSurfaceMaterial(
+            ctx,
+            useObjectSpace: true,
+            gridRes: 8.0f,
+            cycleFps: 5.5f);
+        if (baseMat != null)
+        {
+            var zoneMat = baseMat.Duplicate() as ShaderMaterial ?? baseMat;
+            zoneMat.SetShaderParameter("wake_accent_color", baseColor);
+            zoneMat.SetShaderParameter("emissive_boost", 0.45f);
+            zoneMat.SetShaderParameter("row7_emissive_boost", 1.45f);
+            return (null, zoneMat);
+        }
+    }
+    catch (Exception ex)
+    {
+        GD.PrintErr($"[CtbEncounter] Rydia enemy material fallback: {ex.Message}");
+    }
+
+    return (new StandardMaterial3D { AlbedoColor = baseColor }, null);
+}
+
+private static Color GetMagicAccentColor(MagicSignature sig) =>
+    sig.Element switch
+    {
+        TerrestrialElement.Aqua => new Color(0.22f, 0.72f, 1.0f),
+        TerrestrialElement.Ignis => new Color(1.0f, 0.38f, 0.16f),
+        TerrestrialElement.Ventus => new Color(0.35f, 1.0f, 0.58f),
+        TerrestrialElement.Terra => new Color(0.92f, 0.74f, 0.25f),
+        _ => sig.Cosmic switch
+        {
+            CosmicPole.Solar => new Color(1.0f, 0.86f, 0.30f),
+            CosmicPole.Lunar => new Color(0.70f, 0.62f, 1.0f),
+            CosmicPole.Astral => new Color(0.30f, 0.95f, 1.0f),
+            CosmicPole.Abyssal => new Color(0.85f, 0.22f, 0.68f),
+            _ => new Color(0.38f, 0.95f, 1.0f)
+        }
+    };
+
+private void ApplyZoneVisualState(ActiveZone zone)
+{
+    if (zone == null || !IsInstanceValid(zone.Node)) return;
+
+    int zoneCount = Mathf.Max(1, zone.Owner?.Zones?.Count ?? 1);
+    int maxZoneHp = Mathf.Max(1, (zone.Owner?.MaxHp ?? 100) / zoneCount);
+    bool isDamaged = !zone.IsBroken && zone.CurrentZoneHp < maxZoneHp * 0.5f;
+
+    if (zone.RydiaMaterial != null && IsInstanceValid(zone.RydiaMaterial))
+    {
+        var sm = zone.RydiaMaterial;
+        if (zone.IsBroken)
+        {
+            sm.SetShaderParameter("grid_res", 4.0f);
+            sm.SetShaderParameter("emissive_boost", 0.12f);
+            sm.SetShaderParameter("row7_emissive_boost", 0.5f);
+            sm.SetShaderParameter("wake_accent_color", zone.BaseColor * 0.32f);
+            zone.Node.SetInstanceShaderParameter("palette_shift", 3.0f);
+        }
+        else if (!zone.PrimedMagic.IsEmpty)
+        {
+            sm.SetShaderParameter("grid_res", 8.0f);
+            sm.SetShaderParameter("emissive_boost", 1.15f);
+            sm.SetShaderParameter("row7_emissive_boost", 2.2f);
+            sm.SetShaderParameter("wake_accent_color", GetMagicAccentColor(zone.PrimedMagic));
+            zone.Node.SetInstanceShaderParameter("palette_shift", 1.0f);
+        }
+        else if (isDamaged)
+        {
+            sm.SetShaderParameter("grid_res", 6.0f);
+            sm.SetShaderParameter("emissive_boost", 0.65f);
+            sm.SetShaderParameter("row7_emissive_boost", 1.25f);
+            sm.SetShaderParameter("wake_accent_color", zone.BaseColor.Lerp(new Color(1.0f, 0.52f, 0.18f), 0.55f));
+            zone.Node.SetInstanceShaderParameter("palette_shift", 2.0f);
+        }
+        else
+        {
+            sm.SetShaderParameter("grid_res", 8.0f);
+            sm.SetShaderParameter("emissive_boost", 0.45f);
+            sm.SetShaderParameter("row7_emissive_boost", 1.45f);
+            sm.SetShaderParameter("wake_accent_color", zone.BaseColor);
+            zone.Node.SetInstanceShaderParameter("palette_shift", 0.0f);
+        }
+    }
+    else if (zone.Material != null)
+    {
+        if (zone.IsBroken) zone.Material.AlbedoColor = zone.BaseColor * 0.32f;
+        else if (!zone.PrimedMagic.IsEmpty) zone.Material.AlbedoColor = GetMagicAccentColor(zone.PrimedMagic);
+        else if (isDamaged) zone.Material.AlbedoColor = zone.BaseColor.Lerp(new Color(1.0f, 0.52f, 0.18f), 0.45f);
+        else zone.Material.AlbedoColor = zone.BaseColor;
+    }
 }
 private void TriggerCameraShake(float duration, float magnitude)
 {
@@ -757,6 +893,9 @@ public void StartEncounter(EncounterRequest request)
 {
     if (request == null) return;
     _turnSequenceId++; // Cancel any stale timer/tween from previous encounters.
+    _battleTurnCount = 0;
+    _battleReactionsTriggered = 0;
+    _consecutiveEnemyTurns = 0;
     if (EmbeddedInOverworld)
     {
         Visible = true;
@@ -844,23 +983,27 @@ private async void EnterBattleFromRequest(EncounterRequest request)
                 (byte)zData.ColorRgb[1],
                 (byte)zData.ColorRgb[2]
             );
-            var mat = new StandardMaterial3D { AlbedoColor = baseColor };
+            var (stdMat, rydiaMat) = CreateZoneMaterialPair(enemy.Id, baseColor);
             var zNode = new MeshInstance3D
             {
                 Mesh = mesh,
-                MaterialOverride = mat,
+                MaterialOverride = (Material?)rydiaMat ?? stdMat,
                 Position = new Vector3(zData.Offset[0], zData.Offset[1], zData.Offset[2]),
                 Scale = new Vector3(zData.Scale[0], zData.Scale[1], zData.Scale[2])
             };
             eRoot.AddChild(zNode);
-            enemy.Zones.Add(new ActiveZone
+            var az = new ActiveZone
             {
                 Data = zData,
                 Node = zNode,
-                Material = mat,
+                Material = stdMat,
+                RydiaMaterial = rydiaMat,
                 BaseColor = baseColor,
-                Owner = enemy
-            });
+                Owner = enemy,
+                CurrentZoneHp = Mathf.Max(1, enemy.MaxHp / Mathf.Max(1, eData.Zones.Count))
+            };
+            ApplyZoneVisualState(az);
+            enemy.Zones.Add(az);
         }
         _combatants.Add(enemy);
     }
@@ -923,11 +1066,33 @@ if (OnEncounterFinished != null)
         }
     }
 
+    int brokenLimbs = 0;
+    foreach (var c in _combatants)
+    {
+        if (c.Team == "enemy")
+        {
+            foreach (var z in c.Zones)
+                if (z.IsBroken) brokenLimbs++;
+        }
+    }
+
+    bool isVictory = anyPartyAlive && !anyEnemyAlive;
+    var previewReward = CelestialHearts2.Systems.CharacterSheet.ProgressionCalculator.ComputeCombatRewards(
+        new CelestialHearts2.Systems.CharacterSheet.CombatRewardInput(
+            Victory: isVictory,
+            BrokenLimbCount: brokenLimbs,
+            ReactionTriggers: _battleReactionsTriggered,
+            TurnCount: Mathf.Max(1, _battleTurnCount)));
+    GD.Print($"[CombatRewards] victory={isVictory} limbs={brokenLimbs} reactions={_battleReactionsTriggered} turns={Mathf.Max(1, _battleTurnCount)} -> +{previewReward.XpGained} XP / +{previewReward.JobJpGained} JP");
+
     OnEncounterFinished.Invoke(new EncounterResult
     {
         EncounterId = _activeEncounterId,
-        Victory = anyPartyAlive && !anyEnemyAlive,
-        RemainingPartyHp = remainingHp
+        Victory = isVictory,
+        RemainingPartyHp = remainingHp,
+        BrokenLimbCount = brokenLimbs,
+        ReactionTriggers = _battleReactionsTriggered,
+        TurnCount = Mathf.Max(1, _battleTurnCount)
     });
 }
 }

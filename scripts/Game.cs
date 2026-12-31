@@ -28,6 +28,71 @@ public partial class Game : Node3D
 	public ITargetable CurrentTarget => _currentTarget; 
 	public GameEntity PlayerIdentity => _playerEntity?.Identity;
 
+	/// <summary>Last non-floor collider hit by any active controller (shown on F9 deck).</summary>
+	private StarShipEvolutionDriver _evolutionDriver;
+
+	public int UnlockedFidelityTier => _evolutionDriver?.UnlockedTier ?? 0;
+	public int EffectiveFidelityTier => _evolutionDriver?.EffectiveTier ?? 0;
+
+	public void SetFidelityTier(int tier)
+	{
+		EnsureEvolutionDriver();
+		_evolutionDriver.SetUnlockedTier(tier, StarLight.Instance);
+		SaveManager.Instance?.SetUnlockedFidelityTier(_evolutionDriver.UnlockedTier);
+		SyncFidelityVisuals(_evolutionDriver.EffectiveTier, isDamageRevert: false);
+	}
+
+	public void UpdatePlayerHealthRatio(float hpRatio)
+	{
+		EnsureEvolutionDriver();
+		_evolutionDriver.UpdateHealthRatio(hpRatio, StarLight.Instance);
+	}
+
+	private void EnsureEvolutionDriver()
+	{
+		if (_evolutionDriver != null && IsInstanceValid(_evolutionDriver))
+			return;
+		_evolutionDriver = new StarShipEvolutionDriver { Name = "PlayerFidelityDriver" };
+		_evolutionDriver.EffectiveTierChanged += (_, nextTier, isRevert) => SyncFidelityVisuals(nextTier, isRevert);
+		AddChild(_evolutionDriver);
+	}
+
+	private void SyncFidelityVisuals(int effectiveTier, bool isDamageRevert)
+	{
+		if (_avatar != null && IsInstanceValid(_avatar) && _avatar.GetNodeOrNull<MmoPlayerController>("MmoPlayerController") is MmoPlayerController mmo)
+			mmo.ApplyFidelityTier(effectiveTier, isDamageRevert);
+
+		float gridRes = StarShipEvolutionDriver.GridResForTier(effectiveTier);
+		if (_activeShipHull != null && IsInstanceValid(_activeShipHull))
+		{
+			foreach (Node child in _activeShipHull.GetChildren())
+				if (child is GeometryInstance3D gi && gi.MaterialOverride is ShaderMaterial sm &&
+					sm.Shader?.ResourcePath?.Contains("rydia_surface") == true)
+					sm.SetShaderParameter("grid_res", gridRes);
+		}
+	}
+
+	public static string LastObstacleHit { get; set; } = "none";
+
+	public static void RecordObstacleHit(CharacterBody3D body)
+	{
+		if (body == null || body.GetSlideCollisionCount() == 0)
+			return;
+
+		for (int i = 0; i < body.GetSlideCollisionCount(); i++)
+		{
+			var col = body.GetSlideCollision(i);
+			if (col == null) continue;
+			Vector3 n = col.GetNormal();
+			if (n.Y > 0.7f) continue; // Skip walkable floor contacts.
+			var obj = col.GetCollider() as Node;
+			string name = obj != null ? $"{obj.GetParent()?.Name}/{obj.Name}" : (col.GetCollider()?.ToString() ?? "unknown");
+			Vector3 p = col.GetPosition();
+			LastObstacleHit = $"{name} n=({n.X:F2},{n.Y:F2},{n.Z:F2}) @({p.X:F0},{p.Y:F1},{p.Z:F0})";
+			return;
+		}
+	}
+
 	// Starfall state machine: Orbit → Intro (drop) → Handoff → Gameplay
 	public enum StarfallState { Orbit, Intro, Handoff, Gameplay }
 	public StarfallState _starfallState = StarfallState.Orbit;
@@ -56,16 +121,65 @@ public partial class Game : Node3D
 	public static readonly Vector3 AvatarSpawnOffset = new(3f, 24.0f, 2f); // +2.5f clearance like intro camera
 
 	/// <summary>Get terrain height at X/Z using a downward raycast from the camera rig position.</summary>
-	public float GetTerrainHeightAt(float x, float z)
+	/// <summary>Returns true if a terrain collider exists at (x, z), outputting its surface Y.</summary>
+	private bool TrySampleTerrainHitY(float x, float z, out float hitY)
 	{
-		var spaceState = GetWorld3D().DirectSpaceState;
+		hitY = 0f;
+		var world = GetWorld3D();
+		if (world == null) return false;
+		var spaceState = world.DirectSpaceState;
 		var query = PhysicsRayQueryParameters3D.Create(
 			new Vector3(x, 200f, z),
 			new Vector3(x, -100f, z)
 		);
 		var result = spaceState.IntersectRay(query);
 		if (result.Count > 0 && result.ContainsKey("position"))
-			return ((Vector3)result["position"]).Y;
+		{
+			hitY = ((Vector3)result["position"]).Y;
+			return true;
+		}
+		return false;
+	}
+
+	/// <summary>Lifts a body cleanly above terrain if it spawns/falls underneath the surface collider.</summary>
+	private void EnsureBodyAboveTerrain(CharacterBody3D body, float clearance = 2.0f, float minBelowThreshold = 0.0f)
+	{
+		if (body == null || !IsInstanceValid(body)) return;
+		Vector3 pos = body.GlobalPosition;
+		if (TrySampleTerrainHitY(pos.X, pos.Z, out float groundY))
+		{
+			if (pos.Y < groundY - minBelowThreshold)
+			{
+				body.GlobalPosition = new Vector3(pos.X, groundY + clearance, pos.Z);
+				body.Velocity = new Vector3(body.Velocity.X, 0f, body.Velocity.Z);
+			}
+		}
+		else if (pos.Y < -25f)
+		{
+			// No collider hit yet on frame 1; lift to safe height until chunk physics uploads.
+			body.GlobalPosition = new Vector3(pos.X, 24f, pos.Z);
+			body.Velocity = Vector3.Zero;
+		}
+	}
+
+	public override void _PhysicsProcess(double delta)
+	{
+		if (_starfallState != StarfallState.Gameplay || _isZoneTransitioning)
+			return;
+		if (_battleSystem != null && IsInstanceValid(_battleSystem) && _battleSystem.Visible)
+			return;
+		if (ControlMode == ActiveControlMode.Cube)
+			return;
+
+		CharacterBody3D active = ControlMode == ActiveControlMode.ShipCapsule ? _shipController : _avatar;
+		if (active != null && IsInstanceValid(active))
+			EnsureBodyAboveTerrain(active, clearance: 2.2f, minBelowThreshold: 1.5f);
+	}
+
+	public float GetTerrainHeightAt(float x, float z)
+	{
+		if (TrySampleTerrainHitY(x, z, out float hitY))
+			return hitY;
 		return 24f;
 	}
 
@@ -84,8 +198,11 @@ public partial class Game : Node3D
 		float rigHeight = GetTerrainHeightAt(GameplayRigPosBase.X, GameplayRigPosBase.Z);
 		GameplayRigPos = new Vector3(GameplayRigPosBase.X, rigHeight + 7f, GameplayRigPosBase.Z);
 
-		// Snap ship landing to fixed height (4.0f terrain + 0.5f half-height = 4.5f)
-		ShipDropEnd = new Vector3(ShipDropEndBase.X, 4.5f, ShipDropEndBase.Z);
+		// Ground ship landing to actual terrain height when available.
+		float dropTerrainY = TrySampleTerrainHitY(ShipDropEndBase.X, ShipDropEndBase.Z, out float hitDropY)
+			? hitDropY
+			: 4.0f;
+		ShipDropEnd = new Vector3(ShipDropEndBase.X, dropTerrainY + 0.5f, ShipDropEndBase.Z);
 
 		GD.Print($"[Camera Anchors] Intro: {IntroCamAnchor}, Handoff: {HandoffWaypoint}, Rig: {GameplayRigPos}");
 		GD.Print($"[Ship Landing] Fixed drop at Y={ShipDropEnd.Y:F1}");
@@ -219,6 +336,27 @@ public partial class Game : Node3D
 		gmOverlay.BindCameraRig(_avatar?.CameraRig);
 		AddChild(gmOverlay);
 		AddChild(new CelestialHearts2.Systems.TerminalGui.GmDebugDeck { Name = "GmDebugDeck" });
+
+		// Compact overworld Sortie quick-play toggle + card (also available inside ShipBayScene).
+		var sortieLayer = new CanvasLayer { Name = "OverworldSortieLayer", Layer = 28 };
+		sortieLayer.AddChild(new BackBufferCopy { Name = "OverworldSortieBuffer", CopyMode = BackBufferCopy.CopyModeEnum.Viewport });
+		var sortieCard = new CelestialHearts2.Ui.Sortie.SortieCardHud { Visible = false };
+		sortieCard.AnchorLeft = 1f;
+		sortieCard.AnchorRight = 1f;
+		sortieCard.OffsetLeft = -336f;
+		sortieCard.OffsetRight = -16f;
+		sortieCard.OffsetTop = 52f;
+		var sortieToggleBtn = new Button { Text = "SORTIE" };
+		sortieToggleBtn.AnchorLeft = 1f;
+		sortieToggleBtn.AnchorRight = 1f;
+		sortieToggleBtn.OffsetLeft = -96f;
+		sortieToggleBtn.OffsetRight = -16f;
+		sortieToggleBtn.OffsetTop = 16f;
+		sortieToggleBtn.OffsetBottom = 46f;
+		sortieToggleBtn.Pressed += () => sortieCard.Visible = !sortieCard.Visible;
+		sortieLayer.AddChild(sortieToggleBtn);
+		sortieLayer.AddChild(sortieCard);
+		AddChild(sortieLayer);
 		StarLight.Instance?.Subscribe<ActionEventPayload>(StarLight.TopicActionEmitted, OnGameActionEvent);
 
 		// M3 MarchingHexField & CubeController starter test rig (conservative, leaves MmoPlayerController / PlayerAvatar intact).
@@ -475,6 +613,7 @@ public partial class Game : Node3D
 		PlaceMarker("ShipDock", "ship_entry", new Vector3(4f, 4.5f, -6f));
 		PlaceMarker("EastRidgeExit", "zone_exit", new Vector3(112f, GetTerrainHeightAt(112f, 16f), 16f));
 		PlaceMarker("NorthCragExit", "zone_exit", new Vector3(-28f, GetTerrainHeightAt(-28f, -118f), -118f));
+		EnsureExitQuestForZone(ZoneManager.Instance?.CurrentZone);
 
 		// Cinematic runs in UpdateCamera: ~5s watching the drop, ~5s passing it.
 		_ship.Position = ShipDropStart;
@@ -579,9 +718,12 @@ public partial class Game : Node3D
 
 		GD.Print("[Handoff] Cinematic.Current=false, Gameplay.Current=true");
 		_starfallState = StarfallState.Gameplay;
+		Input.MouseMode = Input.MouseModeEnum.Visible;
 		if (SceneManager.Instance != null)
 			SceneManager.Instance.PendingStarfallIntro = false;
 		SetActiveController(ControlMode);
+		if (ControlMode != ActiveControlMode.Cube)
+			EnsureBodyAboveTerrain(ControlMode == ActiveControlMode.ShipCapsule ? _shipController : _avatar, clearance: 2.2f);
 		LogControllerTrace("FinishHandoff");
 	}
 
@@ -610,7 +752,14 @@ public partial class Game : Node3D
 	public override void _ExitTree()
 	{
 		if (GmBrain.Instance != null)
+		{
 			GmBrain.Instance.Spoke -= OnGmSpoke;
+			GmBrain.Instance.EncounterSpawnRequested -= OnGmEncounterSpawnRequested;
+			GmBrain.Instance.IsInCombatOrMenuProvider = null;
+			GmBrain.Instance.ActiveRoamingEnemyCountProvider = null;
+		}
+		if (_battleSystem != null && IsInstanceValid(_battleSystem))
+			_battleSystem.OnEncounterFinished -= OnBattleEncounterFinished;
 		StarLight.Instance?.Unsubscribe<ActionEventPayload>(StarLight.TopicActionEmitted, OnGameActionEvent);
 	}
 
@@ -697,20 +846,32 @@ public partial class Game : Node3D
 		}
 	}
 
-	/// <summary>Get all ITargetable entities within range of the avatar.</summary>
+	/// <summary>Get all ITargetable entities within range of the active player body, sorted nearest-first.</summary>
 	private List<ITargetable> GetTargetsInRange(float range)
 	{
 		var targets = new List<ITargetable>();
-		if (_playerEntity == null || _playerEntity.Identity == null) return targets;
+		if (_playerEntity == null || _playerEntity.Identity == null || _avatar == null) return targets;
 
-		// Collect all known ITargetable entities
+		Vector3 origin = _avatar.GlobalPosition;
+
 		var you = _youEntity as ITargetable;
-		if (you != null && _avatar.GlobalPosition.DistanceTo(you.WorldNode.GlobalPosition) <= range)
-		{
+		if (you != null && origin.DistanceTo(you.WorldNode.GlobalPosition) <= range)
 			targets.Add(you);
+
+		if (_monsterPool != null && IsInstanceValid(_monsterPool))
+		{
+			foreach (var npc in _monsterPool.ActiveNpcs)
+			{
+				if (npc == null || !IsInstanceValid(npc) || !npc.IsTargetableActive)
+					continue;
+				if (origin.DistanceTo(npc.GlobalPosition) <= range)
+					targets.Add(npc);
+			}
 		}
 
-		// TODO: Add NPC targets when implemented
+		targets.Sort((a, b) =>
+			origin.DistanceSquaredTo(a.WorldNode.GlobalPosition)
+				.CompareTo(origin.DistanceSquaredTo(b.WorldNode.GlobalPosition)));
 		return targets;
 	}
 
@@ -718,6 +879,35 @@ public partial class Game : Node3D
 	private bool _isZoneTransitioning;
 	private CanvasLayer _fadeLayer;
 	private ColorRect _fadeRect;
+	private readonly Stack<Zone> _zoneHistory = new();
+	private ZoneMarker _priorZoneExit;
+
+	private void EnsureExitQuestForZone(Zone zone)
+	{
+		if (zone == null) return;
+		var bb = WorldBlackboard.Instance;
+		string qId = $"find_exit:{zone.Id}";
+		if (bb?.GetFlag($"quest:{qId}:state", "") == "done")
+			return;
+		bb?.SetFlag($"quest:{qId}:state", "active");
+		bb?.SetFlag($"quest:{qId}:progress", "0");
+		StarLight.Instance?.EmitAction(
+			"zone_exit_quest_seeded",
+			nameof(Game),
+			new Dictionary<string, string> { ["zone_id"] = zone.Id, ["zone_name"] = zone.Name });
+	}
+
+	private void CompleteExitQuestForZone(Zone zone)
+	{
+		if (zone == null) return;
+		var bb = WorldBlackboard.Instance;
+		string qId = $"find_exit:{zone.Id}";
+		if (bb?.GetFlag($"quest:{qId}:state", "") == "done")
+			return;
+		bb?.SetFlag($"quest:{qId}:state", "done");
+		bb?.SetFlag($"quest:{qId}:progress", "1");
+		CharacterSheetManager.Instance?.AwardXp(40);
+	}
 
 	private void EnsureFadeOverlay()
 	{
@@ -737,10 +927,17 @@ public partial class Game : Node3D
 		AddChild(_fadeLayer);
 	}
 
-	private async void TransitionToZone(Zone nextZone, List<string> derivedTags)
+	private async void TransitionToZone(Zone nextZone, List<string> derivedTags, bool isReturnToPrior = false)
 	{
 		if (_isZoneTransitioning || nextZone == null)
 			return;
+
+		var priorZone = ZoneManager.Instance?.CurrentZone;
+		if (!isReturnToPrior && priorZone != null && priorZone.Id != nextZone.Id)
+		{
+			CompleteExitQuestForZone(priorZone);
+			_zoneHistory.Push(priorZone);
+		}
 
 		_isZoneTransitioning = true;
 		_zoneTransitionCooldown = 3.0f;
@@ -774,6 +971,7 @@ public partial class Game : Node3D
 
 		Vector3 arrival = Vector3.Zero;
 		_cartographer?.RebuildForZone(nextZone, arrival);
+		_scatter?.RebuildForZone(nextZone, derivedTags);
 
 		float groundY = GetTerrainHeightAt(arrival.X, arrival.Z);
 		Vector3 safePos = new Vector3(arrival.X, groundY + 2.0f, arrival.Z);
@@ -781,12 +979,46 @@ public partial class Game : Node3D
 		if (_ship != null && IsInstanceValid(_ship))
 			_ship.GlobalPosition = new Vector3(arrival.X + 4f, groundY + 1.0f, arrival.Z - 6f);
 
+		// Reposition zone-exit monoliths dynamically relative to arrival using tag/seed-derived bearings.
+		int exitSeed = nextZone.DerivedTerrainSeed ^ (nextZone.DerivedPaletteSeed * 31);
+		float eastAngle = (float)((Mathf.Abs(exitSeed) % 360) * Mathf.Pi / 180.0);
+		float northAngle = eastAngle + Mathf.Pi * 0.65f;
+		float eastDist = 104f + (Mathf.Abs(exitSeed >> 3) % 28);
+		float northDist = 108f + (Mathf.Abs(exitSeed >> 7) % 30);
+
 		var east = GetNodeOrNull<ZoneMarker>("EastRidgeExit");
 		if (east != null && IsInstanceValid(east))
-			east.GlobalPosition = new Vector3(112f, GetTerrainHeightAt(112f, 16f), 16f);
+		{
+			float ex = arrival.X + Mathf.Cos(eastAngle) * eastDist;
+			float ez = arrival.Z + Mathf.Sin(eastAngle) * eastDist;
+			east.GlobalPosition = new Vector3(ex, GetTerrainHeightAt(ex, ez), ez);
+		}
 		var north = GetNodeOrNull<ZoneMarker>("NorthCragExit");
 		if (north != null && IsInstanceValid(north))
-			north.GlobalPosition = new Vector3(-28f, GetTerrainHeightAt(-28f, -118f), -118f);
+		{
+			float nx = arrival.X + Mathf.Cos(northAngle) * northDist;
+			float nz = arrival.Z + Mathf.Sin(northAngle) * northDist;
+			north.GlobalPosition = new Vector3(nx, GetTerrainHeightAt(nx, nz), nz);
+		}
+
+		// Every zone after the Cradle always has a return exit near entry spawn leading to the prior zone.
+		if (_zoneHistory.Count > 0)
+		{
+			if (_priorZoneExit == null || !IsInstanceValid(_priorZoneExit))
+			{
+				_priorZoneExit = new ZoneMarker { Name = "PriorZoneExit", MarkerKind = "zone_exit" };
+				_priorZoneExit.Entered += OnMarkerEntered;
+				AddChild(_priorZoneExit);
+			}
+			_priorZoneExit.Visible = true;
+			_priorZoneExit.GlobalPosition = new Vector3(-18f, GetTerrainHeightAt(-18f, 14f), 14f);
+		}
+		else if (_priorZoneExit != null && IsInstanceValid(_priorZoneExit))
+		{
+			_priorZoneExit.Visible = false;
+		}
+
+		EnsureExitQuestForZone(nextZone);
 
 		CharacterBody3D active = ControlMode switch
 		{
@@ -801,7 +1033,7 @@ public partial class Game : Node3D
 		}
 
 		string tagList = string.Join(", ", derivedTags);
-		GD.Print($"[ZoneTransition] Rebuilt chunks with seed={nextZone.DerivedTerrainSeed}, palette={nextZone.DerivedPaletteSeed}, tags=[{tagList}]");
+		GD.Print($"[ZoneTransition] id={nextZone.Id} name='{nextZone.Name}' terrainSeed={nextZone.DerivedTerrainSeed} paletteSeed={nextZone.DerivedPaletteSeed} tags=[{tagList}]");
 
 		var fadeIn = CreateTween();
 		fadeIn.TweenProperty(_fadeRect, "modulate:a", 0f, 0.45f)
@@ -856,6 +1088,16 @@ public partial class Game : Node3D
 		if (zoneMgr == null)
 			return;
 
+		// Return monolith near entry spawn sends the player back to the prior zone.
+		if (zm.Name == "PriorZoneExit" && _zoneHistory.Count > 0)
+		{
+			var backZone = _zoneHistory.Pop();
+			var backTags = new List<string>();
+			if (backZone.PrimaryTag?.TagId != null) backTags.Add(backZone.PrimaryTag.TagId);
+			TransitionToZone(backZone, backTags, isReturnToPrior: true);
+			return;
+		}
+
 		Vector3 dir = (zm.GlobalPosition - ShipDropEnd).Normalized();
 		var derivedTags = GmBrain.Instance?.DeriveNextZoneTags() ?? new List<string> { "frontier", "quiet" };
 		var nextZone = zoneMgr.GenerateNextZone(zm.Name, dir.X, dir.Y, dir.Z);
@@ -863,10 +1105,10 @@ public partial class Game : Node3D
 		if (nextZone.PrimaryTag != null)
 			nextZone.PrimaryTag.TagId = derivedTags[0];
 
-		TransitionToZone(nextZone, derivedTags);
+		TransitionToZone(nextZone, derivedTags, isReturnToPrior: false);
 	}
 
-	private const float RydiaCycleFps = 4.0f;
+	private const float RydiaCycleFps = 5.75f;
 	private float _rydiaCycleAccum;
 	private int _rydiaCycleFrame;
 
@@ -890,8 +1132,14 @@ public partial class Game : Node3D
 			}
 		}
 
-		if (_avatar != null && IsInstanceValid(_avatar))
-			RenderingServer.GlobalShaderParameterSet("player_world_pos", _avatar.GlobalPosition);
+		CharacterBody3D wakeBody = ControlMode switch
+		{
+			ActiveControlMode.ShipCapsule => _shipController,
+			ActiveControlMode.Cube => _cubeAvatar,
+			_ => _avatar
+		};
+		if (wakeBody != null && IsInstanceValid(wakeBody))
+			RenderingServer.GlobalShaderParameterSet("player_world_pos", wakeBody.GlobalPosition);
 
 		if (_dioramaOrbitLight != null && IsInstanceValid(_dioramaOrbitLight))
 		{
@@ -1082,6 +1330,10 @@ public partial class Game : Node3D
 		if (data.TryGetValue("world_seed", out Variant ws) && ZoneManager.Instance != null)
 			ZoneManager.Instance.WorldSeed = ws.AsInt32();
 
+		int savedTier = SaveManager.Instance?.GetUnlockedFidelityTier() ?? 0;
+		EnsureEvolutionDriver();
+		_evolutionDriver.SetUnlockedTier(savedTier, StarLight.Instance);
+
 		if (data.TryGetValue("blackboard_flags", out Variant bf) && bf.VariantType == Variant.Type.Dictionary && WorldBlackboard.Instance != null)
 		{
 			WorldBlackboard.Instance.Flags.Clear();
@@ -1105,6 +1357,15 @@ public partial class Game : Node3D
 
 			if (data.TryGetValue("avatar_yaw", out Variant ay))
 				_avatar.Rotation = new Vector3(_avatar.Rotation.X, ay.AsSingle(), _avatar.Rotation.Z);
+
+			if (SceneManager.Instance != null && !SceneManager.Instance.PendingStarfallIntro)
+			{
+				_avatar.InputLocked = false;
+				if (_avatar.CameraRig != null)
+					_avatar.CameraRig.IsGameplayActive = true;
+				Input.MouseMode = Input.MouseModeEnum.Visible;
+			}
+			EnsureBodyAboveTerrain(_avatar, clearance: 2.2f);
 		}
 		LogControllerTrace("ApplyActiveSave");
 	}
@@ -1169,9 +1430,19 @@ public partial class Game : Node3D
 					// Let active combat prototype handle Escape to exit battle cleanly.
 					if (_battleSystem != null && _battleSystem.Visible)
 						break;
-					// Escape closes the sheet first (it's modal); only when no sheet is
-					// open does it toggle the pause menu. Previously a bare TogglePause()
-					// fired even with the sheet up, pausing the game behind an open panel.
+					// Close topmost open overlay menu first: Jobs -> Path -> Character Sheet -> Pause.
+					var jobsOverlay = GetTree()?.CurrentScene?.GetNodeOrNull<CanvasLayer>(CelestialHearts2.UI.Progression.JobDeckPanel.OverlayNodeName);
+					if (jobsOverlay != null && jobsOverlay.Visible)
+					{
+						jobsOverlay.Visible = false;
+						break;
+					}
+					var pathOverlay = GetTree()?.CurrentScene?.GetNodeOrNull<CanvasLayer>(CelestialHearts2.Ui.Progression.ProgressionTreeController.OverlayNodeName);
+					if (pathOverlay != null && pathOverlay.Visible)
+					{
+						pathOverlay.Visible = false;
+						break;
+					}
 					if (_sheetPanel != null && _sheetPanel.IsOpen)
 						_sheetPanel.Close();
 					else
@@ -1188,13 +1459,16 @@ public partial class Game : Node3D
 				case Key.C:
 					_sheetPanel.Toggle(CharacterSheetPanel.Face.Sheet);
 					break;
+				case Key.P:
+					CelestialHearts2.Ui.Progression.ProgressionTreeController.ToggleOverlay(GetTree());
+					break;
 			}
 
-			// Debug shortcut: press F5 or Enter during Starfall to instantly complete handoff
+			// Pre-beta shortcut: press F5 (future QuickSave) or Enter during Starfall to skip straight to Gameplay like --quick.
 			if ((key.Keycode == Key.F5 || key.Keycode == Key.Enter) && _starfallState != StarfallState.Gameplay)
 			{
-				GD.Print("[Starfall] DEBUG: Instant handoff triggered");
-				OnShipLanded();
+				GD.Print("[Starfall] F5/Enter skip triggered (same as --quick)");
+				RunQuickStartBypass();
 			}
 
 		}
@@ -1439,11 +1713,15 @@ public partial class Game : Node3D
 		if (GmBrain.Instance != null)
 		{
 			GmBrain.Instance.ActiveRoamingEnemyCountProvider = () =>
-				_monsterPool != null && IsInstanceValid(_monsterPool) ? _monsterPool.ActiveCount : 0;
+				IsInstanceValid(this) && _monsterPool != null && IsInstanceValid(_monsterPool) ? _monsterPool.ActiveCount : 0;
 			GmBrain.Instance.IsInCombatOrMenuProvider = () =>
-				(_battleSystem != null && _battleSystem.Visible) ||
-				_starfallState != StarfallState.Gameplay ||
-				GetTree().Paused;
+			{
+				if (!IsInstanceValid(this)) return false;
+				var tree = GetTree();
+				if (tree != null && tree.Paused) return true;
+				if (_starfallState != StarfallState.Gameplay) return true;
+				return _battleSystem != null && IsInstanceValid(_battleSystem) && _battleSystem.Visible;
+			};
 			GmBrain.Instance.EncounterSpawnRequested -= OnGmEncounterSpawnRequested;
 			GmBrain.Instance.EncounterSpawnRequested += OnGmEncounterSpawnRequested;
 		}
@@ -1543,8 +1821,16 @@ public partial class Game : Node3D
 
 	private void OnBattleEncounterFinished(EncounterResult result)
 	{
-		if (result != null && result.Victory)
-			CharacterSheetManager.Instance?.AwardXp(60);
+		if (result != null)
+		{
+			CharacterSheetManager.Instance?.AwardCombatRewards(new CombatRewardInput(
+				Victory: result.Victory,
+				BrokenLimbCount: result.BrokenLimbCount,
+				ReactionTriggers: result.ReactionTriggers,
+				TurnCount: Mathf.Max(1, result.TurnCount)));
+		}
+		if (result?.RemainingPartyHp != null && result.RemainingPartyHp.TryGetValue("player_pilot", out int remHp))
+			UpdatePlayerHealthRatio(remHp / 120.0f);
 
 		if (_battleSystem != null)
 			_battleSystem.Visible = false;
@@ -1664,6 +1950,21 @@ public partial class Game : Node3D
 			_shipController.Visible = on;
 			if (on) { if (!_shipController.IsInGroup("player")) _shipController.AddToGroup("player"); }
 			else { if (_shipController.IsInGroup("player")) _shipController.RemoveFromGroup("player"); }
+
+			// Reparent the visible ship hull onto the active ShipCapsuleController so the ship moves with physics.
+			if (_activeShipHull != null && IsInstanceValid(_activeShipHull))
+			{
+				Node desiredParent = on ? _shipController : _ship;
+				if (desiredParent != null && IsInstanceValid(desiredParent) && _activeShipHull.GetParent() != desiredParent)
+				{
+					_activeShipHull.GetParent()?.RemoveChild(_activeShipHull);
+					desiredParent.AddChild(_activeShipHull);
+					_activeShipHull.Position = Vector3.Zero;
+					_activeShipHull.Rotation = Vector3.Zero;
+				}
+			}
+			if (_ship != null && IsInstanceValid(_ship))
+				_ship.Visible = !on;
 		}
 		if (_cubeAvatar != null && IsInstanceValid(_cubeAvatar))
 		{
@@ -1678,6 +1979,23 @@ public partial class Game : Node3D
 		// Zero downward Y spike on swap.
 		if (activeBody.Velocity.Y < 0f)
 			activeBody.Velocity = new Vector3(activeBody.Velocity.X, 0f, activeBody.Velocity.Z);
+
+		// Push ControlProfile camera limits onto the shared CameraRig without overwriting CameraOffsetX.
+		ControlProfile profile = mode switch
+		{
+			ActiveControlMode.ShipCapsule => ControlProfile.ShipCapsulePreset(),
+			ActiveControlMode.Cube => ControlProfile.CubePreset(),
+			_ => ControlProfile.HumanoidPreset()
+		};
+		_avatar?.CameraRig?.ApplyProfileLimits(
+			profile.MinZoom,
+			profile.MaxZoom,
+			profile.DefaultZoom,
+			profile.TargetOffsetY,
+			profile.MinPitchDegrees,
+			profile.MaxPitchDegrees);
+		if (_avatar != null && IsInstanceValid(_avatar) && _avatar.GetNodeOrNull<MmoPlayerController>("MmoPlayerController") is MmoPlayerController mmo)
+			mmo.ApplyProfile(profile);
 
 		SetStreamTarget(activeBody);
 		_avatar?.CameraRig?.RetargetBody(activeBody);
@@ -1714,7 +2032,28 @@ public partial class Game : Node3D
 				NarrativeTagIds: System.Array.Empty<string>(),
 				Traits: new System.Collections.Generic.Dictionary<string, string>());
 			_activeShipHull = ShipAssembler.BuildHull(cfg);
-			_ship.AddChild(_activeShipHull);
+			Node hullParent = (ControlMode == ActiveControlMode.ShipCapsule && _shipController != null && IsInstanceValid(_shipController))
+				? _shipController
+				: _ship;
+			hullParent.AddChild(_activeShipHull);
+			_activeShipHull.Position = Vector3.Zero;
+			_activeShipHull.Rotation = Vector3.Zero;
+		}
+
+		string upper = safe.ToUpperInvariant();
+		string fluxTag = upper.Contains("VOID") ? "VoidFlux"
+			: upper.Contains("SOL") ? "SolarFlux"
+			: upper.Contains("ASTR") ? "AstralFlux"
+			: upper.Contains("TERRA") ? "TerraNova"
+			: "LunarFlux";
+		WorldBlackboard.Instance?.SetFlag("ship.flux", fluxTag);
+		GmBrain.Instance?.SyncActiveShipAgent(safe);
+		Color wakeAccent = StarShipEvolutionDriver.ResolveFluxAccent(fluxTag);
+		if (_cartographer != null && IsInstanceValid(_cartographer))
+		{
+			foreach (var pair in _cartographer._activeChunks.Values)
+				if (pair.Mesh?.MaterialOverride is ShaderMaterial sm && sm.Shader?.ResourcePath?.Contains("rydia_surface") == true)
+					sm.SetShaderParameter("wake_accent_color", wakeAccent);
 		}
 
 		if (emitEvent)

@@ -169,6 +169,7 @@ public partial class CubeController : CharacterBody3D
 
         Velocity = vel;
         MoveAndSlide();
+        Game.RecordObstacleHit(this);
 
         // Lightweight fall-through clamp: snap cleanly above current hex surface if >5m below.
         if (_hexField is not null)

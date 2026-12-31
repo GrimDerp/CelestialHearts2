@@ -74,11 +74,19 @@ public partial class CharacterSheetPanel : Control
         titleRow.AddChild(MakeTab("INVENTORY [I]", Face.Inventory));
         titleRow.AddChild(MakeTab("SHEET [C]", Face.Sheet));
 
+        var pathBtn = new Button { Text = "PATH [P]" };
+        pathBtn.Pressed += () => CelestialHearts2.Ui.Progression.ProgressionTreeController.ToggleOverlay(GetTree());
+        titleRow.AddChild(pathBtn);
+
+        var jobsBtn = new Button { Text = "JOBS" };
+        jobsBtn.Pressed += () => CelestialHearts2.UI.Progression.JobDeckPanel.ToggleOverlay(GetTree());
+        titleRow.AddChild(jobsBtn);
+
         var spacer = new Control();
         spacer.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         titleRow.AddChild(spacer);
 
-        var closeBtn = new Button { Text = "CLOSE" };
+        var closeBtn = new Button { Text = "← BACK [ESC]" };
         closeBtn.Pressed += Close;
         titleRow.AddChild(closeBtn);
 

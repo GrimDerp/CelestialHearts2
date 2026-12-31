@@ -131,14 +131,22 @@ namespace CelestialHearts2.Systems.Audio
             GenerateRhythmPattern(derivedSeed, _inCombat, _isBossEncounter);
         }
 
+        public override void _ExitTree()
+        {
+            SetCombatState(false, 0f, false);
+        }
+
         public void SetCombatState(bool inCombat, float tension = 0.65f, bool isBoss = false)
         {
             _inCombat = inCombat;
             _isBossEncounter = inCombat && isBoss;
-            _combatTension = Math.Clamp(tension, 0.1f, 1.0f);
+            _combatTension = inCombat ? Math.Clamp(tension, 0.1f, 1.0f) : 0f;
             _arpStep = 0;
             _arpTimer = 0f;
             _rhythmStepIndex = 0;
+            _rhythmStepTimer = 0f;
+            _chordTimer = 0f;
+            PitchScale = 1.0f;
 
             for (int i = 0; i < TableSize; i++)
             {
@@ -354,10 +362,10 @@ namespace CelestialHearts2.Systems.Audio
 
             // Advance 16-Step Generative Rhythm / Boss Drum Sequencer with bebop swing feel
             float baseStepTime = _isBossEncounter
-                ? Mathf.Lerp(0.115f, 0.075f, _combatTension)
-                : (_inCombat ? Mathf.Lerp(0.14f, 0.095f, _combatTension) : 0.175f);
+                ? Mathf.Lerp(0.150f, 0.125f, _combatTension)
+                : (_inCombat ? Mathf.Lerp(0.165f, 0.140f, _combatTension) : 0.175f);
             float swingOffset = ((_rhythmStepIndex & 1) == 1) ? (1f + SwingAmount) : (1f - SwingAmount * 0.65f);
-            float stepTime = MathF.Max(0.055f, baseStepTime * swingOffset);
+            float stepTime = MathF.Max(0.095f, baseStepTime * swingOffset);
 
             _rhythmStepTimer += dt;
             if (_rhythmStepTimer >= stepTime)
@@ -413,7 +421,7 @@ namespace CelestialHearts2.Systems.Audio
             // Advance Combat Arpeggiator on Ch2
             if (_inCombat)
             {
-                float arpInterval = Mathf.Lerp(0.16f, 0.075f, _combatTension);
+                float arpInterval = Mathf.Lerp(0.20f, 0.14f, _combatTension);
                 _arpTimer += dt;
                 if (_arpTimer >= arpInterval)
                 {
