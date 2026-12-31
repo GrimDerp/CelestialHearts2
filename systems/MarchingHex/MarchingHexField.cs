@@ -26,7 +26,7 @@ public partial class MarchingHexField : Node3D
 
     [ExportGroup("Surface Synthesis (Deterministic)")]
     [Export] public ulong WorldSeed { get; set; } = 133742UL;
-    [Export] public float VerticalOffsetMeters { get; set; } = -100.0f; // Offset below existing non-hex terrain
+    [Export] public float VerticalOffsetMeters { get; set; } = -69.0f; // Offset below existing non-hex terrain
     [Export] public float ElevationScaleMeters { get; set; } = 0.65f;
     [Export] public float SkirtDepthMeters { get; set; } = 1.6f;
     [Export] public float WaveAmplitudeMeters { get; set; } = 0.22f;

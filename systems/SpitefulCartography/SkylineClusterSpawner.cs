@@ -39,7 +39,8 @@ public static class SkylineClusterSpawner
 		Vector3 siteCenter,
 		Func<float, float, float> sampleGroundY,
 		out ClusterHandle handle,
-		Func<float, float, bool> isExcludedWorldXZ = null)
+		Func<float, float, bool> isExcludedWorldXZ = null,
+		HashSet<string> destroyedKeys = null)
 	{
 		handle = default;
 		if (pool == null || pool.Count == 0)
@@ -97,6 +98,21 @@ public static class SkylineClusterSpawner
 			hero.Box.Mesh = zoneMeshes[Mathf.PosMod(clusterIndex, zoneMeshes.Length)];
 
 		hero.Box.Visible = true;
+		string heroKey = $"cl:{clusterIndex}:hero:{hero.Index}";
+		bool heroDestroyed = destroyedKeys != null && destroyedKeys.Contains(heroKey);
+		float heroHp = Mathf.Clamp(heroW * heroH * 0.45f, 45f, 360f);
+		hero.PersistKey = heroKey;
+		hero.MaxHp = heroHp;
+		hero.Hp = heroDestroyed ? 0f : heroHp;
+		if (hero.HitBody != null)
+		{
+			hero.HitBody.PersistKey = heroKey;
+			hero.HitBody.MaxHp = heroHp;
+			hero.HitBody.CurrentHp = hero.Hp;
+			hero.HitBody.CollisionLayer = heroDestroyed ? 0u : 1u;
+		}
+		if (heroDestroyed)
+			hero.Box.Visible = false;
 		if (hero.Beacon != null)
 		{
 			hero.Beacon.LightColor = SamplePalette(palette16, heroAccent);
@@ -149,6 +165,21 @@ public static class SkylineClusterSpawner
 				sat.Box.Mesh = zoneMeshes[Mathf.PosMod(clusterIndex + 1 + (s % 2), zoneMeshes.Length)];
 
 			sat.Box.Visible = true;
+			string satKey = $"cl:{clusterIndex}:sat:{s}:{sat.Index}";
+			bool satDestroyed = destroyedKeys != null && destroyedKeys.Contains(satKey);
+			float satHp = Mathf.Clamp(satW * satH * 0.45f, 30f, 220f);
+			sat.PersistKey = satKey;
+			sat.MaxHp = satHp;
+			sat.Hp = satDestroyed ? 0f : satHp;
+			if (sat.HitBody != null)
+			{
+				sat.HitBody.PersistKey = satKey;
+				sat.HitBody.MaxHp = satHp;
+				sat.HitBody.CurrentHp = sat.Hp;
+				sat.HitBody.CollisionLayer = satDestroyed ? 0u : 1u;
+			}
+			if (satDestroyed)
+				sat.Box.Visible = false;
 			if (sat.Beacon != null)
 			{
 				sat.Beacon.LightColor = SamplePalette(palette16, satAccent);
@@ -178,6 +209,8 @@ public static class SkylineClusterSpawner
 
 			var slot = pool[idx];
 			slot.InUse = false;
+			if (slot.HitBody != null)
+				slot.HitBody.CollisionLayer = 0;
 			if (slot.Box != null && GodotObject.IsInstanceValid(slot.Box))
 				slot.Box.Visible = false;
 			if (slot.Beacon != null && GodotObject.IsInstanceValid(slot.Beacon))

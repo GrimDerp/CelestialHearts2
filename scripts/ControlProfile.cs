@@ -42,16 +42,16 @@ public sealed record ControlProfile(
     public static ControlProfile HumanoidPreset() => new(
         Mode: Game.ActiveControlMode.Humanoid,
         DisplayName: "Humanoid",
-        RunSpeed: 15.0f,
+        RunSpeed: 6.9f, // Base walk speed; Shift sprint = 2x (13.8 base, 41.4 with Chrono-Strider Greaves 3x)
         BackpedalMultiplier: 0.69f,
         KeyboardTurnSpeed: 2.6f,
         Acceleration: 60.0f,
         Deceleration: 60.0f,
-        JumpVelocity: 25.0f,
+        JumpVelocity: 17.0f,
         GravityScale: 1.0f,
         HoverHeight: 0.0f,
         CanFly: false,
-        BoostMultiplier: 1.0f,
+        BoostMultiplier: 2.0f,
         PulseAmplitude: 0.0f,
         PulseFrequencyHz: 0.0f,
         SpinSpeedRadians: 0.0f,
@@ -79,7 +79,7 @@ public sealed record ControlProfile(
             KeyboardTurnSpeed: 2.1f,
             Acceleration: 24.0f,
             Deceleration: 18.0f,
-            JumpVelocity: 18.0f,
+            JumpVelocity: 25.5f, // 1.5x base vertical lift (still works with double-jump item)
             GravityScale: 0.65f,
             HoverHeight: 1.35f * scale,
             CanFly: true,

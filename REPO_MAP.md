@@ -314,76 +314,79 @@
 - L107: `public static readonly Vector3 ShipDropEndBase = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
 - L118: `public static Vector3 ShipDropEnd = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
 - L121: `public static readonly Vector3 AvatarSpawnOffset = new(3f, 24.0f, 2f); // +2.5f clearance like intro camera`
-- L125: `private bool TrySampleTerrainHitY(float x, float z, out float hitY)`
-- L145: `private void EnsureBodyAboveTerrain(CharacterBody3D body, float clearance = 2.0f, float minBelowThreshold = 0.0f)`
-- L165: `public override void _PhysicsProcess(double delta)`
-- L176: `public float GetTerrainHeightAt(float x, float z)`
-- L184: `public void SetupCameraAnchors()`
-- L209: `[Export] public bool QuickStartInDebug { get; set; } = false;`
-- L210: `public const float OrbitDuration = 9.0f; // Slow, high vulture circle`
-- L228: `public static readonly string[] GmStatusMessages = {`
-- L234: `public static readonly string[] GmInteractFallbacks = {`
-- L251: `public static void BootWorld()`
-- L265: `public override void _Ready()`
-- L530: `public void Ready_StarfallSetup()`
-- L619: `public void PlaceMarker(string name, string kind, Vector3 position)`
-- L627: `public void OnShipLanded()`
-- L669: `public void StartHandoffTween()`
-- L687: `public void FinishHandoff()`
-- L727: `public void DeliverGmStatusMessage()`
-- L738: `public float SmoothStep(float t)`
-- L743: `public void OnGmSpoke(string line)`
-- L749: `public override void _ExitTree()`
-- L763: `public void SetStreamTarget(Node3D target)`
-- L771: `public void OnInteractPressed()`
-- L801: `public void OnKeyTabPressed()`
-- L847: `private List<ITargetable> GetTargetsInRange(float range)`
-- L882: `private void EnsureExitQuestForZone(Zone zone)`
-- L897: `private void CompleteExitQuestForZone(Zone zone)`
-- L909: `private void EnsureFadeOverlay()`
-- L927: `private async void TransitionToZone(Zone nextZone, List<string> derivedTags, bool isReturnToPrior = false)`
-- L1049: `public void WarpToEastExit()`
-- L1069: `public void OnMarkerEntered(Node3D marker)`
-- L1112: `public override void _Process(double delta)`
-- L1157: `public void UpdateStarfallSequence(float delta)`
-- L1188: `public void UpdateOrbit(float delta)`
-- L1217: `public void UpdateStarfallIntro(float delta)`
-- L1269: `public void UpdateStarfallHandoff(float delta)`
-- L1274: `public void UpdateGameplayCamera(float delta)`
-- L1283: `public void OnResumePressed()`
-- L1288: `public void OnSavePressed()`
-- L1310: `private void ApplyActiveSave()`
-- L1372: `private void OnEscapeWhenPaused()`
-- L1380: `public void OnSettingsPressed()`
-- L1407: `public void OnMainMenuPressed()`
-- L1413: `public void OnQuitPressed()`
-- L1418: `public override void _UnhandledInput(InputEvent @event)`
-- L1498: `private void TogglePause()`
-- L1506: `private void SetPause(bool paused)`
-- L1523: `public void LogCameraState()`
-- L1542: `public void OnNewGame()`
-- L1564: `private void SpawnInitialChunks()`
-- L1623: `private void SetupMonsters()`
-- L1727: `private void OnGmEncounterSpawnRequested(SkeletonGreen.Core.Commands.SpawnEncounterCommand cmd)`
-- L1785: `private void OnBattleEncounterStarted()`
-- L1819: `private void OnBattleEncounterFinished(EncounterResult result)`
-- L1847: `public enum ActiveControlMode`
-- L1865: `private void ApplySpawnClearanceGuard()`
-- L1889: `private void LogControllerTrace(string source)`
-- L1905: `public static ActiveControlMode ControlModeFromPrimitive(CelestialHearts2.ShipAi.PrimitiveGeometryType geometry) =>`
-- L1917: `public void SetActiveController(ActiveControlMode mode)`
-- L1977: `public void SwapActiveShip(string codename, bool emitEvent = true)`
-- L2035: `public void SwapActiveIdentity(GameEntity next)`
-- L2043: `public void WarpToActiveHook()`
-- L2055: `private void OnGameActionEvent(ActionEventPayload evt)`
-- L2086: `private sealed partial class HookBeaconTarget : StaticBody3D, CelestialHearts2.Systems.Combat.IBusterTarget`
-- L2088: `public void OnBusterHit(CelestialHearts2.Systems.Combat.BusterHitContext hit)`
-- L2097: `private void SetupDioramaAtmosphere()`
-- L2129: `private bool ShouldQuickStart()`
-- L2147: `private void RunQuickStartBypass()`
-- L2166: `private void StartOrbitSequence()`
-- L2173: `private void SpawnShip()`
-- L2193: `private void LockCameraToShip()`
+- L125: `private bool TrySampleTerrainHitY(float x, float z, out float hitY, Rid excludeRid = default)`
+- L148: `private void EnsureBodyAboveTerrain(CharacterBody3D body, float clearance = 2.0f, float minBelowThreshold = 0.0f)`
+- L168: `public override void _PhysicsProcess(double delta)`
+- L179: `public float GetTerrainHeightAt(float x, float z)`
+- L188: `public void SetupCameraAnchors()`
+- L213: `[Export] public bool QuickStartInDebug { get; set; } = false;`
+- L214: `public const float OrbitDuration = 9.0f; // Slow, high vulture circle`
+- L232: `public static readonly string[] GmStatusMessages = {`
+- L238: `public static readonly string[] GmInteractFallbacks = {`
+- L255: `public static void BootWorld()`
+- L269: `public override void _Ready()`
+- L534: `public void Ready_StarfallSetup()`
+- L623: `public void PlaceMarker(string name, string kind, Vector3 position)`
+- L631: `private Vector2 ComputeArrivalXZ()`
+- L638: `private void DisableDecorativeShipCollision()`
+- L644: `private static void DisableCollisionRecursive(Node node)`
+- L657: `public void OnShipLanded()`
+- L701: `public void StartHandoffTween()`
+- L719: `public void FinishHandoff()`
+- L764: `public void DeliverGmStatusMessage()`
+- L775: `public float SmoothStep(float t)`
+- L780: `public void OnGmSpoke(string line)`
+- L786: `public override void _ExitTree()`
+- L800: `public void SetStreamTarget(Node3D target)`
+- L808: `public void OnInteractPressed()`
+- L838: `public void OnKeyTabPressed()`
+- L884: `private List<ITargetable> GetTargetsInRange(float range)`
+- L919: `private void EnsureExitQuestForZone(Zone zone)`
+- L934: `private void CompleteExitQuestForZone(Zone zone)`
+- L946: `private void EnsureFadeOverlay()`
+- L964: `private async void TransitionToZone(Zone nextZone, List<string> derivedTags, bool isReturnToPrior = false)`
+- L1086: `public void WarpToEastExit()`
+- L1106: `public void OnMarkerEntered(Node3D marker)`
+- L1149: `public override void _Process(double delta)`
+- L1194: `public void UpdateStarfallSequence(float delta)`
+- L1225: `public void UpdateOrbit(float delta)`
+- L1254: `public void UpdateStarfallIntro(float delta)`
+- L1306: `public void UpdateStarfallHandoff(float delta)`
+- L1311: `public void UpdateGameplayCamera(float delta)`
+- L1320: `public void OnResumePressed()`
+- L1325: `public void OnSavePressed()`
+- L1347: `private void ApplyActiveSave()`
+- L1409: `private void OnEscapeWhenPaused()`
+- L1417: `public void OnSettingsPressed()`
+- L1444: `public void OnMainMenuPressed()`
+- L1450: `public void OnQuitPressed()`
+- L1455: `public override void _UnhandledInput(InputEvent @event)`
+- L1535: `private void TogglePause()`
+- L1543: `private void SetPause(bool paused)`
+- L1560: `public void LogCameraState()`
+- L1579: `public void OnNewGame()`
+- L1601: `private void SpawnInitialChunks()`
+- L1660: `private void SetupMonsters()`
+- L1764: `private void OnGmEncounterSpawnRequested(SkeletonGreen.Core.Commands.SpawnEncounterCommand cmd)`
+- L1822: `private void OnBattleEncounterStarted()`
+- L1856: `private void OnBattleEncounterFinished(EncounterResult result)`
+- L1884: `public enum ActiveControlMode`
+- L1902: `private void ApplySpawnClearanceGuard()`
+- L1926: `private void LogControllerTrace(string source)`
+- L1942: `public static ActiveControlMode ControlModeFromPrimitive(CelestialHearts2.ShipAi.PrimitiveGeometryType geometry) =>`
+- L1954: `public void SetActiveController(ActiveControlMode mode)`
+- L2014: `public void SwapActiveShip(string codename, bool emitEvent = true)`
+- L2072: `public void SwapActiveIdentity(GameEntity next)`
+- L2080: `public void WarpToActiveHook()`
+- L2092: `private void OnGameActionEvent(ActionEventPayload evt)`
+- L2123: `private sealed partial class HookBeaconTarget : StaticBody3D, CelestialHearts2.Systems.Combat.IBusterTarget`
+- L2125: `public void OnBusterHit(CelestialHearts2.Systems.Combat.BusterHitContext hit)`
+- L2134: `private void SetupDioramaAtmosphere()`
+- L2166: `private bool ShouldQuickStart()`
+- L2184: `private void RunQuickStartBypass()`
+- L2203: `private void StartOrbitSequence()`
+- L2210: `private void SpawnShip()`
+- L2230: `private void LockCameraToShip()`
 
 ## .\scripts\IntroCameraRig.cs
 - L3: `public partial class IntroCameraRig : Camera3D`
@@ -515,18 +518,20 @@
 - L12: `[Export] public float CoyoteTime { get; set; } = 0.16f;`
 - L13: `[Export] public int MaxAirJumps { get; set; } = 0;`
 - L26: `public bool InputLocked { get; set; }`
-- L44: `public Vector3 MouseWish { get; set; }`
-- L46: `public override void _Ready()`
-- L106: `public void ApplyControlProfile(ControlProfile profile, Node3D shipHull = null, Node3D parkedShipNode = null)`
-- L165: `public override void _ExitTree()`
-- L174: `public void SyncStatsFromSheet()`
-- L193: `public override void _PhysicsProcess(double delta)`
-- L273: `public override void _UnhandledInput(InputEvent @event)`
-- L288: `public bool PlayerShoot(Vector3? directionOverride = null, ShotConfig configOverride = null) =>`
-- L292: `public bool PlayerAltFire()`
-- L309: `public bool PlayerGrenade()`
-- L328: `private Vector3 CameraForward()`
-- L334: `private Vector3 CameraRight()`
+- L48: `public Vector3 MouseWish { get; set; }`
+- L50: `public override void _Ready()`
+- L109: `public void ApplyControlProfile(ControlProfile profile, Node3D shipHull = null, Node3D parkedShipNode = null)`
+- L171: `private void EnsurePlayerRydiaMaterial(Game.ActiveControlMode mode)`
+- L197: `private void UpdateRow7ActionState(float horizSpeed, bool onFloor, bool isSliding)`
+- L263: `public override void _ExitTree()`
+- L272: `public void SyncStatsFromSheet()`
+- L291: `public override void _PhysicsProcess(double delta)`
+- L389: `public override void _UnhandledInput(InputEvent @event)`
+- L404: `public bool PlayerShoot(Vector3? directionOverride = null, ShotConfig configOverride = null) =>`
+- L408: `public bool PlayerAltFire()`
+- L425: `public bool PlayerGrenade()`
+- L444: `private Vector3 CameraForward()`
+- L450: `private Vector3 CameraRight()`
 
 ## .\scripts\SettingsMenu.cs
 - L4: `public partial class SettingsMenu : Control`
@@ -746,6 +751,7 @@
 
 ## .\systems\CharacterSheet\CharacterSheetData.cs
 - L10: `public sealed class CharacterSheetData`
+- L23: `public static readonly string[] PaperDollSlotNames =`
 
 ## .\systems\CharacterSheet\CharacterSheetManager.cs
 - L15: `public partial class CharacterSheetManager : Node`
@@ -758,17 +764,18 @@
 - L140: `private void RegisterCapabilities()`
 - L164: `private void SeedSheet()`
 - L228: `public void GrantPrologueRelics()`
-- L268: `public void StripPrologueRelics()`
-- L282: `public void SyncZone()`
-- L292: `public void AddStoryTag(string tag)`
-- L301: `public int MaxAirJumps`
-- L317: `public void RegisterModifierSource(IModifierSource source)`
-- L325: `public void UnregisterModifierSource(IModifierSource source)`
-- L333: `public void Rebuild()`
-- L375: `public void AddItem(CharItem item)`
-- L381: `public bool RemoveItem(string id)`
-- L395: `public void EquipToSlot(int slot, CharItem item)`
-- L405: `public void UnequipFromSlot(int slot)`
+- L276: `public bool HasRelicTag(string tag)`
+- L297: `public void StripPrologueRelics()`
+- L311: `public void SyncZone()`
+- L321: `public void AddStoryTag(string tag)`
+- L330: `public int MaxAirJumps`
+- L346: `public void RegisterModifierSource(IModifierSource source)`
+- L354: `public void UnregisterModifierSource(IModifierSource source)`
+- L362: `public void Rebuild()`
+- L404: `public void AddItem(CharItem item)`
+- L410: `public bool RemoveItem(string id)`
+- L424: `public void EquipToSlot(int slot, CharItem item)`
+- L434: `public void UnequipFromSlot(int slot)`
 
 ## .\systems\CharacterSheet\CharacterSheetPanel.cs
 - L15: `public partial class CharacterSheetPanel : Control`
@@ -901,21 +908,24 @@
 - L29: `public readonly record struct BusterHitContext(`
 - L40: `public readonly record struct ShotFiredEvent(`
 - L51: `public sealed class ShotConfig`
-- L71: `public static ShotConfig AltFireBolt { get; } = new()`
-- L87: `public static ShotConfig GrenadeLob { get; } = new()`
-- L109: `public partial class BusterProjectile : Area3D`
-- L125: `public void Initialize(`
-- L145: `private void BuildVisualAndCollider()`
-- L173: `private void ApplyConfigVisuals()`
-- L189: `public override void _PhysicsProcess(double delta)`
-- L213: `private void OnBodyEntered(Node3D body)`
-- L219: `private void OnAreaEntered(Area3D area)`
-- L225: `private void HandleHit(Node3D target)`
-- L253: `private void DetonateAreaOfEffect()`
-- L282: `private void SpawnBlastFlash(Vector3 center, float radius, Color color)`
-- L315: `public bool IsPooled { get; private set; }`
-- L318: `public void Reactivate(Vector3 origin, Vector3 direction, ShotConfig config, Node3D shooter, System.Action onDone)`
-- L335: `private void Finish()`
+- L72: `public static ShotConfig RapidBuster { get; } = new()`
+- L87: `public static ShotConfig DefenderBolt { get; } = new()`
+- L104: `public static ShotConfig AltFireBolt { get; } = new()`
+- L120: `public static ShotConfig GrenadeLob { get; } = new()`
+- L142: `public partial class BusterProjectile : Area3D`
+- L162: `public void Initialize(`
+- L182: `private void BuildVisualAndCollider()`
+- L231: `private void ApplyConfigVisuals()`
+- L282: `private static (Color A, Color B, Color C) ResolveDefenderPalette()`
+- L306: `public override void _PhysicsProcess(double delta)`
+- L330: `private void OnBodyEntered(Node3D body)`
+- L336: `private void OnAreaEntered(Area3D area)`
+- L342: `private void HandleHit(Node3D target)`
+- L370: `private void DetonateAreaOfEffect()`
+- L399: `private void SpawnBlastFlash(Vector3 center, float radius, Color color)`
+- L432: `public bool IsPooled { get; private set; }`
+- L435: `public void Reactivate(Vector3 origin, Vector3 direction, ShotConfig config, Node3D shooter, System.Action onDone)`
+- L452: `private void Finish()`
 
 ## .\systems\Combat\CombatNarrativeBridge.cs
 - L7: `public partial class CombatNarrativeBridge : Node`
@@ -1488,6 +1498,13 @@
 - L116: `public bool TryPush(T item, out T? evicted)`
 - L132: `public List<T> ClearAll()`
 
+## .\systems\SpitefulCartography\DestructibleScatterBody.cs
+- L12: `public partial class DestructibleScatterBody : StaticBody3D, IBusterTarget`
+- L14: `public int SlotIndex { get; set; }`
+- L18: `public Action<int, BusterHitContext> OnHit { get; set; }`
+- L20: `public override void _Ready()`
+- L32: `public void OnBusterHit(BusterHitContext hit)`
+
 ## .\systems\SpitefulCartography\DualSpeedPocketMesher.cs
 - L10: `public enum PocketMeshState`
 - L21: `public sealed class PocketMeshBuildResult`
@@ -1712,44 +1729,48 @@
 - L24: `public static class SkylineClusterSpawner`
 - L26: `public struct ClusterHandle`
 - L33: `public static bool TrySpawnCluster(`
-- L168: `public static void RecycleCluster(List<SkylineScatter.ScatterSlot> pool, in ClusterHandle handle)`
-- L188: `public static float Halton(int index, int baseValue)`
-- L201: `private static Color SamplePalette(Color[] palette, int index)`
+- L199: `public static void RecycleCluster(List<SkylineScatter.ScatterSlot> pool, in ClusterHandle handle)`
+- L221: `public static float Halton(int index, int baseValue)`
+- L234: `private static Color SamplePalette(Color[] palette, int index)`
 
 ## .\systems\SpitefulCartography\SkylineScatter.cs
-- L8: `public partial class SkylineScatter : Node3D`
-- L10: `public sealed class ScatterSlot`
-- L24: `[Export] public int PoolSize { get; set; } = 64;`
-- L25: `[Export] public float SpawnRadius { get; set; } = 192f;`
-- L26: `[Export] public float RecycleRadius { get; set; } = 320f;`
-- L27: `[Export] public float ScatterCellSize { get; set; } = 64f;`
-- L29: `[Export] public float GrowInDurationSeconds { get; set; } = 0.65f;`
-- L32: `public System.Func<float, float, float> SampleTerrainHeight { get; set; }`
-- L35: `public Node3D Target { get; set; }`
-- L37: `private sealed class FloatingSlot`
-- L48: `[Export] public int FloatingPoolSize { get; set; } = 16;`
-- L66: `public override void _Ready()`
-- L118: `public override void _PhysicsProcess(double delta)`
-- L213: `private void EnsureScatter(Vector2I cell)`
-- L370: `public void RebuildForZone(CelestialHearts2.Systems.Zones.Zone zone, IReadOnlyCollection<string> tags)`
-- L425: `private void ReleaseScatter(Vector2I cell)`
-- L461: `private void TrySpawnFloatingBody(Vector2I cell)`
-- L529: `private bool HasFreeSlot()`
-- L536: `private ScatterSlot ClaimFreeSlot()`
-- L549: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
-- L576: `public partial class SkylineScatter : Node3D`
-- L578: `private struct ScatterSlot`
-- L585: `[Export] public int PoolSize { get; set; } = 24;`
-- L586: `[Export] public float SpawnRadius { get; set; } = 128f;`
-- L587: `[Export] public float RecycleRadius { get; set; } = 256f;`
-- L588: `[Export] public float ScatterCellSize { get; set; } = 32f;`
-- L591: `public Node3D Target { get; set; }`
-- L598: `public override void _Ready()`
-- L636: `public override void _PhysicsProcess(double delta)`
-- L662: `private void EnsureScatter(Vector2I cell)`
-- L703: `private void ReleaseScatter(Vector2I cell)`
-- L712: `private int GetFreeSlot()`
-- L727: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
+- L10: `public partial class SkylineScatter : Node3D`
+- L12: `public sealed class ScatterSlot`
+- L33: `[Export] public int PoolSize { get; set; } = 64;`
+- L34: `[Export] public float SpawnRadius { get; set; } = 192f;`
+- L35: `[Export] public float RecycleRadius { get; set; } = 320f;`
+- L36: `[Export] public float ScatterCellSize { get; set; } = 64f;`
+- L38: `[Export] public float GrowInDurationSeconds { get; set; } = 0.65f;`
+- L41: `public System.Func<float, float, float> SampleTerrainHeight { get; set; }`
+- L44: `public Node3D Target { get; set; }`
+- L46: `private sealed class FloatingSlot`
+- L57: `[Export] public int FloatingPoolSize { get; set; } = 16;`
+- L77: `public override void _Ready()`
+- L139: `private void HandleSlotHit(int slotIndex, BusterHitContext hit)`
+- L174: `private void ShatterSlot(ScatterSlot slot, Vector3 hitPoint, Vector3 hitNormal, Color color)`
+- L211: `protected virtual void TrySpawnLootDrop(Vector3 worldPos, string persistKey, float maxHp) { }`
+- L213: `private void SpawnDebrisBurst(Vector3 worldPos, Vector3 normal, Color color, int count, float forceScale)`
+- L242: `public override void _PhysicsProcess(double delta)`
+- L337: `private void EnsureScatter(Vector2I cell)`
+- L515: `public void RebuildForZone(CelestialHearts2.Systems.Zones.Zone zone, IReadOnlyCollection<string> tags)`
+- L571: `private void ReleaseScatter(Vector2I cell)`
+- L608: `private void TrySpawnFloatingBody(Vector2I cell)`
+- L676: `private bool HasFreeSlot()`
+- L683: `private ScatterSlot ClaimFreeSlot()`
+- L696: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
+- L723: `public partial class SkylineScatter : Node3D`
+- L725: `private struct ScatterSlot`
+- L732: `[Export] public int PoolSize { get; set; } = 24;`
+- L733: `[Export] public float SpawnRadius { get; set; } = 128f;`
+- L734: `[Export] public float RecycleRadius { get; set; } = 256f;`
+- L735: `[Export] public float ScatterCellSize { get; set; } = 32f;`
+- L738: `public Node3D Target { get; set; }`
+- L745: `public override void _Ready()`
+- L783: `public override void _PhysicsProcess(double delta)`
+- L809: `private void EnsureScatter(Vector2I cell)`
+- L850: `private void ReleaseScatter(Vector2I cell)`
+- L859: `private int GetFreeSlot()`
+- L874: `private static StandardMaterial3D CreateBeaconMaterial(Color accent)`
 
 ## .\systems\SpitefulCartography\SpherifiedCubeMath.cs
 - L7: `public enum SpherifiedBodyKind : byte`

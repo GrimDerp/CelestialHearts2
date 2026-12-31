@@ -93,28 +93,28 @@ public static class SubterraneanPocketForge
 
         if (roll < 0.65f)
         {
-            roomCount = rng.RandiRange(1, 3);
-            maxRadiusCap = 14f;
+            roomCount = rng.RandiRange(2, 4);
+            maxRadiusCap = 26f;
         }
         else if (roll < 0.88f)
         {
-            roomCount = rng.RandiRange(3, 5);
-            maxRadiusCap = 22f;
+            roomCount = rng.RandiRange(4, 7);
+            maxRadiusCap = 40f;
         }
         else if (roll < 0.98f)
         {
-            roomCount = rng.RandiRange(5, 15);
-            maxRadiusCap = 34f;
+            roomCount = rng.RandiRange(6, 16);
+            maxRadiusCap = 60f;
         }
         else
         {
-            roomCount = rng.RandiRange(5, 30);
-            maxRadiusCap = 48f;
+            roomCount = rng.RandiRange(8, 30);
+            maxRadiusCap = 84f;
         }
 
-        effectiveMaxRadius = Mathf.Min(Mathf.Max(site.Radius, 8f), maxRadiusCap);
+        effectiveMaxRadius = Mathf.Min(Mathf.Max(site.Radius, 14f), maxRadiusCap);
         var rooms = new RoomNode[roomCount];
-        float rootRadius = Mathf.Clamp(effectiveMaxRadius * 0.35f, 3.0f, 7.5f);
+        float rootRadius = Mathf.Clamp(effectiveMaxRadius * 0.38f, 5.5f, 14.0f);
         rooms[0] = new RoomNode(site.WorldOrigin, rootRadius, -1);
 
         float yaw = rng.RandfRange(0f, Mathf.Tau);
@@ -130,8 +130,8 @@ public static class SubterraneanPocketForge
                 ? rng.RandfRange(-0.55f, -0.15f)
                 : rng.RandfRange(-0.10f, 0.25f);
 
-            float r = rng.RandfRange(2.8f, 6.2f);
-            float stepDist = parent.Radius + r * 0.7f;
+            float r = rng.RandfRange(4.8f, 11.0f);
+            float stepDist = parent.Radius + r * 0.72f;
 
             Vector3 dir = new Vector3(
                 Mathf.Cos(yaw) * Mathf.Cos(pitch),
@@ -203,7 +203,7 @@ public static class SubterraneanPocketForge
                 {
                     float effectiveEntrance = site.EntranceRadius > 0.1f
                         ? site.EntranceRadius
-                        : Mathf.Clamp(site.Radius * 0.35f, 4.0f, 8.0f);
+                        : Mathf.Clamp(site.Radius * 0.38f, 6.5f, 14.0f);
                     float throatDist = new Vector2(
                         worldPos.X - site.WorldOrigin.X,
                         worldPos.Z - site.WorldOrigin.Z
@@ -240,7 +240,7 @@ public static class SubterraneanPocketForge
 
                 float effectiveEntrance = site.EntranceRadius > 0.1f
                     ? site.EntranceRadius
-                    : Mathf.Clamp(site.Radius * 0.35f, 4.0f, 8.0f);
+                    : Mathf.Clamp(site.Radius * 0.38f, 6.5f, 14.0f);
                 float throat = (worldPos.Y >= site.WorldOrigin.Y - 4.0f && throatDist < effectiveEntrance)
                     ? (effectiveEntrance - throatDist) * 2.5f
                     : -10f;

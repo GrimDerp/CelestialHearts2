@@ -122,7 +122,7 @@ public partial class Game : Node3D
 
 	/// <summary>Get terrain height at X/Z using a downward raycast from the camera rig position.</summary>
 	/// <summary>Returns true if a terrain collider exists at (x, z), outputting its surface Y.</summary>
-	private bool TrySampleTerrainHitY(float x, float z, out float hitY)
+	private bool TrySampleTerrainHitY(float x, float z, out float hitY, Rid excludeRid = default)
 	{
 		hitY = 0f;
 		var world = GetWorld3D();
@@ -132,6 +132,9 @@ public partial class Game : Node3D
 			new Vector3(x, 200f, z),
 			new Vector3(x, -100f, z)
 		);
+		query.CollisionMask = 1;
+		if (excludeRid.IsValid)
+			query.Exclude = new Godot.Collections.Array<Rid> { excludeRid };
 		var result = spaceState.IntersectRay(query);
 		if (result.Count > 0 && result.ContainsKey("position"))
 		{
@@ -146,7 +149,7 @@ public partial class Game : Node3D
 	{
 		if (body == null || !IsInstanceValid(body)) return;
 		Vector3 pos = body.GlobalPosition;
-		if (TrySampleTerrainHitY(pos.X, pos.Z, out float groundY))
+		if (TrySampleTerrainHitY(pos.X, pos.Z, out float groundY, body.GetRid()))
 		{
 			if (pos.Y < groundY - minBelowThreshold)
 			{
@@ -164,18 +167,14 @@ public partial class Game : Node3D
 
 	public override void _PhysicsProcess(double delta)
 	{
-		if (_starfallState != StarfallState.Gameplay || _isZoneTransitioning)
-			return;
-		if (_battleSystem != null && IsInstanceValid(_battleSystem) && _battleSystem.Visible)
-			return;
-
-		if (_avatar != null && IsInstanceValid(_avatar))
-			EnsureBodyAboveTerrain(_avatar, clearance: 2.2f, minBelowThreshold: 1.5f);
+		// Deliberately no mid-air teleport rescue here so falling through a terrain gap
+		// reaches the MarchingHexField fall-catcher floor at Y = -69 naturally.
 	}
 
 	public float GetTerrainHeightAt(float x, float z)
 	{
-		if (TrySampleTerrainHitY(x, z, out float hitY))
+		Rid exclude = (_avatar != null && IsInstanceValid(_avatar)) ? _avatar.GetRid() : default;
+		if (TrySampleTerrainHitY(x, z, out float hitY, exclude))
 			return hitY;
 		return 24f;
 	}
@@ -624,6 +623,32 @@ public partial class Game : Node3D
 		AddChild(marker);
 	}
 
+	private Vector2 ComputeArrivalXZ()
+	{
+		if (_ship != null && IsInstanceValid(_ship))
+			return new Vector2(_ship.GlobalPosition.X + 4.5f, _ship.GlobalPosition.Z + 4.5f);
+		return new Vector2(ShipDropEndBase.X + 4.5f, ShipDropEndBase.Z + 4.5f);
+	}
+
+	private void DisableDecorativeShipCollision()
+	{
+		if (_ship == null || !IsInstanceValid(_ship)) return;
+		DisableCollisionRecursive(_ship);
+	}
+
+	private static void DisableCollisionRecursive(Node node)
+	{
+		if (node is CollisionShape3D cs)
+			cs.Disabled = true;
+		else if (node is CollisionObject3D co)
+		{
+			co.CollisionLayer = 0;
+			co.CollisionMask = 0;
+		}
+		for (int i = 0; i < node.GetChildCount(); i++)
+			DisableCollisionRecursive(node.GetChild(i));
+	}
+
 	public void OnShipLanded()
 	{
 		if (_introDone)
@@ -633,14 +658,16 @@ public partial class Game : Node3D
 		var lines = LandingNarrative.ResolveLandingLines(_storySeed);
 		string first = lines.Count > 0 ? lines[0] : "The outcrop is yours, for now.";
 		if (_statusLabel != null)
-			_statusLabel.Text = first + "  [WASD move / Space jump / E interact]";		// The pilot steps out where the ship came to rest; the ship stays put as a dock.
-		// Ensure avatar is grounded at its actual spawn X/Z before enabling physics and showing it.
-		float spawnX = _ship.Position.X + AvatarSpawnOffset.X;
-		float spawnZ = _ship.Position.Z + AvatarSpawnOffset.Z;
-		float landingHeight = GetTerrainHeightAt(spawnX, spawnZ);
-		Vector3 spawnPos = new Vector3(spawnX, landingHeight + 1.5f, spawnZ);
+			_statusLabel.Text = first + "  [WASD move / Space jump / E interact]";
+
+		// Ensure avatar spawns cleanly outside the landed ship's footprint.
+		DisableDecorativeShipCollision();
+		Vector2 spawnXZ = ComputeArrivalXZ();
+		float landingHeight = GetTerrainHeightAt(spawnXZ.X, spawnXZ.Y);
+		Vector3 spawnPos = new Vector3(spawnXZ.X, landingHeight + 0.5f, spawnXZ.Y);
 		_avatar.GlobalPosition = spawnPos;
 		_avatar.Velocity = Vector3.Zero;
+		_avatar.ResetPhysicsInterpolation();
 
 		SetStreamTarget(_avatar);
 
@@ -692,9 +719,16 @@ public partial class Game : Node3D
 		if (_camera != null)
 			_camera.Current = true;
 
-		// Hatch opens: pilot is visible, physics wakes, input unlocks.
+		DisableDecorativeShipCollision();
+		Vector2 spawnXZ = ComputeArrivalXZ();
+		float groundY = GetTerrainHeightAt(spawnXZ.X, spawnXZ.Y);
+
+		// Hatch opens: position cleanly outside ship footprint before waking physics.
 		if (_avatar != null)
 		{
+			_avatar.GlobalPosition = new Vector3(spawnXZ.X, groundY + 0.5f, spawnXZ.Y);
+			_avatar.Velocity = Vector3.Zero;
+			_avatar.ResetPhysicsInterpolation();
 			_avatar.Visible = true;
 			_avatar.SetPhysicsProcess(true);
 			_avatar.InputLocked = false;
@@ -704,8 +738,6 @@ public partial class Game : Node3D
 				_avatar.CameraRig.PlayerBody = _avatar;
 				_avatar.CameraRig.IsGameplayActive = true;
 			}
-
-			GD.Print($"[Handoff] Avatar: Visible={_avatar.Visible}, Physics={_avatar.IsPhysicsProcessing()}, InputLocked={_avatar.InputLocked}, RigActive={_avatar.CameraRig?.IsGameplayActive}");
 		}
 
 		if (_statusLabel != null)
@@ -713,14 +745,14 @@ public partial class Game : Node3D
 			_statusLabel.Text = "[LMB shoot / F alt-fire / G grenade / RMB drag: look+move / WASD / Space / E]";
 		}
 
-		GD.Print("[Handoff] Cinematic.Current=false, Gameplay.Current=true");
 		_starfallState = StarfallState.Gameplay;
 		Input.MouseMode = Input.MouseModeEnum.Visible;
 		if (SceneManager.Instance != null)
 			SceneManager.Instance.PendingStarfallIntro = false;
 		SetActiveController(ControlMode);
-		if (ControlMode != ActiveControlMode.Cube)
-			EnsureBodyAboveTerrain(_avatar, clearance: 2.2f);
+
+		if (_avatar != null)
+			GD.Print($"[HandoffTrace] mode={ControlMode} playerPos={_avatar.GlobalPosition} groundY={groundY:F2} shipPos={_ship?.GlobalPosition} vel={_avatar.Velocity} onFloor={_avatar.IsOnFloor()}");
 		LogControllerTrace("FinishHandoff");
 	}
 
@@ -1129,14 +1161,12 @@ public partial class Game : Node3D
 			}
 		}
 
-		CharacterBody3D wakeBody = ControlMode switch
+		// All control modes (Humanoid, ShipCapsule, Cube) are unified on _avatar.
+		if (_avatar != null && IsInstanceValid(_avatar))
 		{
-			ActiveControlMode.ShipCapsule => _shipController,
-			ActiveControlMode.Cube => _cubeAvatar,
-			_ => _avatar
-		};
-		if (wakeBody != null && IsInstanceValid(wakeBody))
-			RenderingServer.GlobalShaderParameterSet("player_world_pos", wakeBody.GlobalPosition);
+			RenderingServer.GlobalShaderParameterSet("player_world_pos", _avatar.GlobalPosition);
+			RenderingServer.GlobalShaderParameterSet("rydia_reactivity", 0.85f);
+		}
 
 		if (_dioramaOrbitLight != null && IsInstanceValid(_dioramaOrbitLight))
 		{
@@ -1860,7 +1890,7 @@ public partial class Game : Node3D
 	private CelestialHearts2.Scripts.CubeController _cubeAvatar;
 	private CelestialHearts2.Scripts.ShipController _shipController;
 	private ZoneMarker _shipBayMarker;
-	public ActiveControlMode ControlMode { get; private set; } = ActiveControlMode.Humanoid;
+	public ActiveControlMode ControlMode { get; private set; } = ActiveControlMode.ShipCapsule;
 
 	private void ApplySpawnClearanceGuard()
 	{
@@ -1957,7 +1987,7 @@ public partial class Game : Node3D
 		// Zero downward Y spike on swap and ensure we sit cleanly above terrain.
 		if (_avatar.Velocity.Y < 0f)
 			_avatar.Velocity = new Vector3(_avatar.Velocity.X, 0f, _avatar.Velocity.Z);
-		EnsureBodyAboveTerrain(_avatar, clearance: 2.2f);
+		EnsureBodyAboveTerrain(_avatar, clearance: 0.35f, minBelowThreshold: 0.5f);
 
 		SetStreamTarget(_avatar);
 		_avatar.CameraRig?.RetargetBody(_avatar);
@@ -1998,12 +2028,12 @@ public partial class Game : Node3D
 				NarrativeTagIds: System.Array.Empty<string>(),
 				Traits: new System.Collections.Generic.Dictionary<string, string>());
 			_activeShipHull = ShipAssembler.BuildHull(cfg);
-			Node hullParent = (ControlMode == ActiveControlMode.ShipCapsule && _shipController != null && IsInstanceValid(_shipController))
-				? _shipController
-				: _ship;
+			Node hullParent = _ship;
 			hullParent.AddChild(_activeShipHull);
 			_activeShipHull.Position = Vector3.Zero;
 			_activeShipHull.Rotation = Vector3.Zero;
+			if (ControlMode == ActiveControlMode.ShipCapsule && _avatar != null && IsInstanceValid(_avatar))
+				_avatar.ApplyControlProfile(ControlProfile.ShipCapsulePreset(), _activeShipHull, _ship);
 		}
 
 		string upper = safe.ToUpperInvariant();
@@ -2014,6 +2044,13 @@ public partial class Game : Node3D
 			: "LunarFlux";
 		WorldBlackboard.Instance?.SetFlag("ship.flux", fluxTag);
 		GmBrain.Instance?.SyncActiveShipAgent(safe);
+		if (_avatar != null && IsInstanceValid(_avatar))
+		{
+			var sprite = _avatar.GetNodeOrNull<CelestialHearts2.Systems.Visuals.RetroSpriteAnimator3D>("RetroSpriteAnimator3D")
+				?? _avatar.GetNodeOrNull<CelestialHearts2.Systems.Visuals.RetroSpriteAnimator3D>("MmoPlayerController/RetroSpriteAnimator3D");
+			if (sprite != null && IsInstanceValid(sprite))
+				sprite.Configure(safe, ControlMode == ActiveControlMode.ShipCapsule, _avatar.ActiveProfile?.VisualScale ?? 1.0f);
+		}
 		Color wakeAccent = StarShipEvolutionDriver.ResolveFluxAccent(fluxTag);
 		if (_cartographer != null && IsInstanceValid(_cartographer))
 		{

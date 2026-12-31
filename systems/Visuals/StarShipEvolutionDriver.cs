@@ -125,7 +125,7 @@ public partial class StarShipEvolutionDriver : Node
 
     public static Color ResolveFluxAccent(string? fluxTag) => fluxTag switch
     {
-        "SolarFlux"  => new Color("#F5B971"), // Lantern Amber
+        "SolarFlux"  => new Color("#FFD84D"), // Sunlit Solar Gold-Yellow
         "LunarFlux"  => new Color("#4FD1E8"), // Electric Cyan
         "VoidFlux"   => new Color("#D13438"), // Crimson Eye Accent
         "AstralFlux" => new Color("#F09CA5"), // Sparkler Rose

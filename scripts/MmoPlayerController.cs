@@ -3,6 +3,7 @@ using CelestialHearts2.Systems.Audio;
 using CelestialHearts2.Systems.CharacterSheet;
 using CelestialHearts2.Systems.Combat;
 using CelestialHearts2.Systems.SpitefulCartography;
+using CelestialHearts2.Systems.Visuals;
 
 public partial class MmoPlayerController : CharacterBody3D
 {
@@ -34,6 +35,7 @@ public partial class MmoPlayerController : CharacterBody3D
     private float _pulsePhase;
     private float _altFireCooldownRemaining;
     private float _grenadeCooldownRemaining;
+    private RetroSpriteAnimator3D _retroSprite;
     private BusterEmitter _buster;
     private Node3D _humanoidVisual;
     private Node3D _shipVisual;
@@ -64,6 +66,7 @@ public partial class MmoPlayerController : CharacterBody3D
         _humanoidCollider = ResolveOptional<CollisionShape3D>(HumanoidColliderPath);
         _shipCollider = ResolveOptional<CollisionShape3D>(ShipColliderPath);
         _cubeCollider = ResolveOptional<CollisionShape3D>(CubeColliderPath);
+        _retroSprite = GetNodeOrNull<RetroSpriteAnimator3D>("RetroSpriteAnimator3D");
         if (_humanoidCollider == null && _shipCollider == null && _cubeCollider == null)
             _singleCollider = GetNodeOrNull<CollisionShape3D>("CollisionShape3D");
 
@@ -140,6 +143,12 @@ public partial class MmoPlayerController : CharacterBody3D
             profile.MaxPitchDegrees);
 
         SyncStatsFromSheet();
+
+        if (_retroSprite != null && IsInstanceValid(_retroSprite))
+        {
+            string codename = SaveManager.Instance?.GetSelectedShipCodename() ?? "KEEL-0";
+            _retroSprite.Configure(codename, profile.Mode == Game.ActiveControlMode.ShipCapsule, profile.VisualScale);
+        }
 
         GetNodeOrNull<StarLight>("/root/StarLight")?.EmitAction(
             "control_profile_changed",
@@ -299,6 +308,9 @@ public partial class MmoPlayerController : CharacterBody3D
         _previousVerticalSpeed = System.MathF.Abs(Velocity.Y);
         MoveAndSlide();
 
+        if (_retroSprite != null && IsInstanceValid(_retroSprite))
+            _retroSprite.UpdateMotion(dt, Velocity, GetViewport()?.GetCamera3D());
+
         // Optional Cube pulse/spin visual feel strictly gated by ActiveProfile.
         if (ActiveProfile != null && ActiveProfile.PulseAmplitude > 0.001f && _cubeVisual != null && IsInstanceValid(_cubeVisual))
         {
@@ -357,31 +369,70 @@ public partial class MmoPlayerController : CharacterBody3D
             _ => _humanoidVisual
         };
 
-        if (activeVisual != null && IsInstanceValid(activeVisual))
+        bool useRetroSprite = tier >= 1 && _retroSprite != null && IsInstanceValid(_retroSprite);
+        if (_retroSprite != null && IsInstanceValid(_retroSprite))
         {
-            // Toggle optional per-tier sub-nodes (Tier0..Tier3) if authored.
-            bool anyTierNode = false;
-            for (int t = 0; t <= 3; t++)
+            _retroSprite.Visible = useRetroSprite;
+            if (useRetroSprite)
             {
-                var node = activeVisual.GetNodeOrNull<Node3D>($"Tier{t}");
-                if (node != null)
+                string codename = SaveManager.Instance?.GetSelectedShipCodename() ?? "KEEL-0";
+                bool isShip = ActiveProfile?.Mode == Game.ActiveControlMode.ShipCapsule;
+                float tierScale = tier switch
                 {
-                    anyTierNode = true;
-                    node.Visible = t == tier;
+                    2 => 1.08f, // Snes16 placeholder tint/scale until 16x16 sheets land
+                    3 => 1.16f, // Bit32 placeholder tint/scale until 32x32 sheets land
+                    _ => 1.0f
+                };
+                _retroSprite.Configure(codename, isShip, (ActiveProfile?.VisualScale ?? 1.0f) * tierScale);
+                if (_retroSprite.Sprite != null && IsInstanceValid(_retroSprite.Sprite))
+                {
+                    _retroSprite.Sprite.Modulate = tier switch
+                    {
+                        2 => new Color(1.06f, 1.08f, 1.14f, 1.0f),
+                        3 => new Color(1.12f, 1.12f, 1.22f, 1.0f),
+                        _ => Colors.White
+                    };
+                }
+                if (isDamageRevert)
+                {
+                    _retroSprite.TriggerHitFlash(0.14f);
+                    _retroSprite.TriggerSquash(new Vector3(1.22f, 0.78f, 1.0f));
                 }
             }
-            if (!anyTierNode)
-                activeVisual.Visible = true;
+        }
 
-            // Update shader grid_res on active meshes.
-            ApplyGridResRecursive(activeVisual, gridRes);
-
-            if (isDamageRevert)
+        if (activeVisual != null && IsInstanceValid(activeVisual))
+        {
+            if (useRetroSprite)
             {
-                var tween = CreateTween();
-                Vector3 baseScale = Vector3.One * (ActiveProfile?.VisualScale ?? 1.0f);
-                tween.TweenProperty(activeVisual, "scale", baseScale * 1.12f, 0.08f);
-                tween.TweenProperty(activeVisual, "scale", baseScale, 0.16f);
+                activeVisual.Visible = false;
+            }
+            else
+            {
+                // Toggle optional per-tier sub-nodes (Tier0..Tier3) if authored.
+                bool anyTierNode = false;
+                for (int t = 0; t <= 3; t++)
+                {
+                    var node = activeVisual.GetNodeOrNull<Node3D>($"Tier{t}");
+                    if (node != null)
+                    {
+                        anyTierNode = true;
+                        node.Visible = t == tier;
+                    }
+                }
+                if (!anyTierNode)
+                    activeVisual.Visible = true;
+
+                // Update shader grid_res on active meshes.
+                ApplyGridResRecursive(activeVisual, gridRes);
+
+                if (isDamageRevert)
+                {
+                    var tween = CreateTween();
+                    Vector3 baseScale = Vector3.One * (ActiveProfile?.VisualScale ?? 1.0f);
+                    tween.TweenProperty(activeVisual, "scale", baseScale * 1.12f, 0.08f);
+                    tween.TweenProperty(activeVisual, "scale", baseScale, 0.16f);
+                }
             }
         }
     }

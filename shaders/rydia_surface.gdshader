@@ -26,6 +26,8 @@ uniform bool animate_row7 = true;
 uniform float light_bands : hint_range(2.0, 4.0) = 3.0;
 uniform float emissive_boost = 0.45;
 uniform float row7_emissive_boost : hint_range(0.5, 3.0) = 1.45;
+uniform int row7_action_state = 0; // 0=Idle, 1=Moving, 2=Running, 3=Jumping, 4=Sliding, 5=Shooting, 6=DefenderCharge
+uniform vec3 row7_action_tint : source_color = vec3(1.0, 1.0, 1.0);
 uniform float cell_bevel_width : hint_range(0.01, 0.25) = 0.08; // 8% voxel inner bevel
 uniform float cell_bevel_dark : hint_range(0.5, 1.0) = 0.84;
 uniform float specular_threshold : hint_range(0.5, 0.99) = 0.88;
@@ -239,9 +241,14 @@ void fragment() {
 
 	vec3 base_albedo = fetch_lut(base_col, base_row);
 
-	// Row-7 palette cycling driven by global wrapped integer rydia_cycle_frame + proximity boost
+	// Row-7 palette cycling driven by global wrapped integer rydia_cycle_frame + proximity boost + player action state
 	if (animate_row7 && base_row == 7) {
-		base_albedo = fetch_lut(base_col + active_cycle, 7);
+		int action_offset = row7_action_state * 2;
+		base_albedo = fetch_lut(base_col + active_cycle + action_offset, 7);
+		if (row7_action_state > 0) {
+			float action_blend = row7_action_state >= 5 ? 0.52 : 0.28;
+			base_albedo = mix(base_albedo, row7_action_tint, action_blend);
+		}
 	}
 
 	vec3 out_col = base_albedo;

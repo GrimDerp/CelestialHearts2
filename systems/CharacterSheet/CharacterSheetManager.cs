@@ -172,8 +172,8 @@ public partial class CharacterSheetManager : Node
         _baseStats["Hull Integrity"] = rng.RandfRange(85f, 100f);
         _baseStats["Flux Reserve"] = rng.RandfRange(60f, 95f);
         _baseStats["Reactor Output"] = rng.RandfRange(70f, 100f);
-        // Mobility stats: paper-doll modules, XP/level-up, and synthesis rules can modify these via the pipeline.
-        _baseStats["Move Speed"] = 13.8f;
+        // Mobility stats: base walk speed = 6.9 m/s. Boots (+200% = 3x) -> 20.7 walk / 41.4 sprint (2x).
+        _baseStats["Move Speed"] = 6.9f;
         _baseStats["Jump Velocity"] = 17.0f;
 
         // Flavor pool from the prototype: pick 3-4 by rng index instead of hardcoding.
@@ -256,10 +256,39 @@ public partial class CharacterSheetManager : Node
             BaseStatModifiers = { new StatModifier("Jump Velocity", ModOp.PercentAdd, 0.732f) }
         };
 
-        Sheet.PaperDoll[2] = skyvaultCoil;   // SHIELD
-        Sheet.PaperDoll[4] = jumpThrusters;  // AUX-1
-        Sheet.PaperDoll[5] = chronoGreaves;  // AUX-2
+        var defenderBeamCoil = new CharItem(
+            "defender_beam_coil",
+            "Defender Beam Coil",
+            CharItem.ItemKind.Module,
+            "Hold LMB 1.7s: constant buster fire. Hold 5s: long rotating Defender laser bolts.")
+        {
+            Tags = { "relic:defender_beam_coil", "prologue:overpowered" }
+        };
+
+        Sheet.PaperDoll[2] = skyvaultCoil;     // SHIELD
+        Sheet.PaperDoll[3] = defenderBeamCoil; // WEAPON
+        Sheet.PaperDoll[4] = jumpThrusters;    // AUX-1
+        Sheet.PaperDoll[5] = chronoGreaves;    // AUX-2
         Rebuild();
+    }
+
+    /// <summary>Returns true if any equipped PaperDoll slot or cargo Inventory item carries the given tag.</summary>
+    public bool HasRelicTag(string tag)
+    {
+        if (string.IsNullOrEmpty(tag)) return false;
+        if (Sheet.PaperDoll != null)
+        {
+            foreach (var item in Sheet.PaperDoll)
+                if (item?.Tags != null && item.Tags.Contains(tag))
+                    return true;
+        }
+        if (Sheet.Inventory != null)
+        {
+            foreach (var item in Sheet.Inventory)
+                if (item?.Tags != null && item.Tags.Contains(tag))
+                    return true;
+        }
+        return false;
     }
 
     /// <summary>

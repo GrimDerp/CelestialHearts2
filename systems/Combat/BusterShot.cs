@@ -63,9 +63,42 @@ public sealed class ShotConfig
 	public bool Pierce { get; init; } = false;
 	public float Gravity { get; init; } = 0f;
 	public float BlastRadius { get; init; } = 0f;
+	public bool IsDefenderBolt { get; init; } = false;
 
 	/// <summary>Classic MegaMan buster lemon: crisp, snappy, max 3 active shots.</summary>
 	public static ShotConfig BasicBuster { get; } = new();
+
+	/// <summary>Rapid buster preset used when Defender Beam Coil is held 3–5 seconds.</summary>
+	public static ShotConfig RapidBuster { get; } = new()
+	{
+		Id = "rapid_buster",
+		Kind = ShotKind.Buster,
+		Speed = 34f,
+		Damage = 12f,
+		MiningPower = 1.2f,
+		Lifetime = 1.4f,
+		Cooldown = 0.08f,
+		Radius = 0.19f,
+		Color = new(1.0f, 0.90f, 0.30f),
+		MaxActiveShots = 10
+	};
+
+	/// <summary>Defender-style long beam bolt unlocked after holding LMB 5s with Defender Beam Coil.</summary>
+	public static ShotConfig DefenderBolt { get; } = new()
+	{
+		Id = "defender_bolt",
+		Kind = ShotKind.ChargedBuster,
+		Speed = 58f,
+		Damage = 24f,
+		MiningPower = 2.0f,
+		Lifetime = 1.8f,
+		Cooldown = 0.08f,
+		Radius = 0.22f,
+		Color = new(0.22f, 0.95f, 1.0f),
+		MaxActiveShots = 12,
+		Pierce = true,
+		IsDefenderBolt = true
+	};
 
 	/// <summary>Alt-Fire (F): high-speed piercing heavy energy bolt.</summary>
 	public static ShotConfig AltFireBolt { get; } = new()
@@ -116,9 +149,13 @@ public partial class BusterProjectile : Area3D
 	private bool _finished;
 	private System.Action _onDone;
 	private MeshInstance3D _mesh;
+	private MeshInstance3D _glowHalo;
 	private SphereMesh _sphereMesh;
+	private BoxMesh _beamMesh;
 	private StandardMaterial3D _material;
+	private ShaderMaterial _defenderMaterial;
 	private SphereShape3D _colShape;
+	private static Shader _defenderShader;
 
 	public ShotConfig Config => _config;
 
@@ -151,6 +188,10 @@ public partial class BusterProjectile : Area3D
 			RadialSegments = 10,
 			Rings = 6
 		};
+		_beamMesh = new BoxMesh
+		{
+			Size = new Vector3(_config.Radius * 0.85f, _config.Radius * 0.85f, 3.8f)
+		};
 		_material = new StandardMaterial3D
 		{
 			AlbedoColor = _config.Color,
@@ -161,13 +202,30 @@ public partial class BusterProjectile : Area3D
 		};
 		_mesh = new MeshInstance3D
 		{
-			Mesh = _sphereMesh,
+			Mesh = _config.IsDefenderBolt ? _beamMesh : _sphereMesh,
 			MaterialOverride = _material
 		};
 		AddChild(_mesh);
 
+		_glowHalo = new MeshInstance3D
+		{
+			Name = "FakeLightHalo",
+			Visible = false,
+			Mesh = new BoxMesh { Size = new Vector3(0.55f, 0.55f, 4.4f) },
+			MaterialOverride = new StandardMaterial3D
+			{
+				AlbedoColor = new Color(0.25f, 0.95f, 1.0f, 0.22f),
+				Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+				BlendMode = BaseMaterial3D.BlendModeEnum.Add,
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				NoDepthTest = false
+			}
+		};
+		AddChild(_glowHalo);
+
 		_colShape = new SphereShape3D { Radius = _config.Radius };
 		AddChild(new CollisionShape3D { Shape = _colShape });
+		ApplyConfigVisuals();
 	}
 
 	private void ApplyConfigVisuals()
@@ -179,11 +237,70 @@ public partial class BusterProjectile : Area3D
 		}
 		if (_colShape != null)
 			_colShape.Radius = _config.Radius;
-		if (_material != null)
+
+		if (_config.IsDefenderBolt)
 		{
-			_material.AlbedoColor = _config.Color;
-			_material.Emission = _config.Color;
+			_defenderShader ??= GD.Load<Shader>("res://shaders/defender_bolt.gdshader");
+			var (colA, colB, colC) = ResolveDefenderPalette();
+			if (_defenderShader != null)
+			{
+				_defenderMaterial ??= new ShaderMaterial { Shader = _defenderShader };
+				_defenderMaterial.SetShaderParameter("color_a", colA);
+				_defenderMaterial.SetShaderParameter("color_b", colB);
+				_defenderMaterial.SetShaderParameter("color_c", colC);
+			}
+			if (_mesh != null)
+			{
+				_mesh.Mesh = _beamMesh;
+				_mesh.MaterialOverride = (Material)_defenderMaterial ?? _material;
+			}
+			if (_glowHalo != null)
+			{
+				_glowHalo.Visible = true;
+				if (_glowHalo.MaterialOverride is StandardMaterial3D hm)
+					hm.AlbedoColor = new Color(colA.R, colA.G, colA.B, 0.24f);
+			}
+			LookAt(GlobalPosition + _direction, Vector3.Up);
 		}
+		else
+		{
+			if (_material != null)
+			{
+				_material.AlbedoColor = _config.Color;
+				_material.Emission = _config.Color;
+			}
+			if (_mesh != null)
+			{
+				_mesh.Mesh = _sphereMesh;
+				_mesh.MaterialOverride = _material;
+			}
+			if (_glowHalo != null)
+				_glowHalo.Visible = false;
+		}
+	}
+
+	private static (Color A, Color B, Color C) ResolveDefenderPalette()
+	{
+		string ship = SaveManager.Instance?.GetSelectedShipCodename() ?? "KEEL-0";
+		string flux = CelestialHearts2.Autoloads.WorldBlackboard.Instance?.GetFlag("ship.flux", "") ?? "";
+
+		(Color a, Color b, Color c) baseCols = flux switch
+		{
+			"VoidFlux" => (new Color(0.75f, 0.22f, 1.0f), new Color(0.22f, 0.95f, 1.0f), new Color(1.0f, 0.22f, 0.62f)),
+			"SolarFlux" => (new Color(1.0f, 0.85f, 0.20f), new Color(1.0f, 0.42f, 0.14f), new Color(1.0f, 0.98f, 0.72f)),
+			"LunarFlux" => (new Color(0.56f, 0.72f, 1.0f), new Color(0.82f, 0.56f, 1.0f), new Color(0.35f, 0.96f, 0.95f)),
+			"TerraNova" => (new Color(0.30f, 1.0f, 0.48f), new Color(1.0f, 0.84f, 0.24f), new Color(0.24f, 0.88f, 1.0f)),
+			_ => (new Color(0.22f, 0.95f, 1.0f), new Color(1.0f, 0.78f, 0.22f), new Color(1.0f, 0.24f, 0.56f))
+		};
+
+		// Rotate starting hue order deterministically by StarShipAI codename hash.
+		int rot = System.Math.Abs(ship.GetHashCode()) % 3;
+		return rot switch
+		{
+			1 => (baseCols.b, baseCols.c, baseCols.a),
+			2 => (baseCols.c, baseCols.a, baseCols.b),
+			_ => baseCols
+		};
 	}
 
 	public override void _PhysicsProcess(double delta)
