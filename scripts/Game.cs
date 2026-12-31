@@ -168,12 +168,9 @@ public partial class Game : Node3D
 			return;
 		if (_battleSystem != null && IsInstanceValid(_battleSystem) && _battleSystem.Visible)
 			return;
-		if (ControlMode == ActiveControlMode.Cube)
-			return;
 
-		CharacterBody3D active = ControlMode == ActiveControlMode.ShipCapsule ? _shipController : _avatar;
-		if (active != null && IsInstanceValid(active))
-			EnsureBodyAboveTerrain(active, clearance: 2.2f, minBelowThreshold: 1.5f);
+		if (_avatar != null && IsInstanceValid(_avatar))
+			EnsureBodyAboveTerrain(_avatar, clearance: 2.2f, minBelowThreshold: 1.5f);
 	}
 
 	public float GetTerrainHeightAt(float x, float z)
@@ -723,7 +720,7 @@ public partial class Game : Node3D
 			SceneManager.Instance.PendingStarfallIntro = false;
 		SetActiveController(ControlMode);
 		if (ControlMode != ActiveControlMode.Cube)
-			EnsureBodyAboveTerrain(ControlMode == ActiveControlMode.ShipCapsule ? _shipController : _avatar, clearance: 2.2f);
+			EnsureBodyAboveTerrain(_avatar, clearance: 2.2f);
 		LogControllerTrace("FinishHandoff");
 	}
 
@@ -1914,96 +1911,65 @@ public partial class Game : Node3D
 		};
 
 	/// <summary>
-	/// Switches live movement ownership between Humanoid, ShipCapsule, and Cube,
-	/// retargeting the shared camera rig and stream target cleanly without fall spikes.
+	/// Routes ALL control modes (Humanoid, ShipCapsule, Cube) through the single unified PlayerAvatar MMO body
+	/// using ControlProfile presets. Legacy ShipController and CubeController nodes remain parked and inert.
 	/// </summary>
 	public void SetActiveController(ActiveControlMode mode)
 	{
 		ControlMode = mode;
-
-		CharacterBody3D activeBody = mode switch
-		{
-			ActiveControlMode.ShipCapsule => _shipController,
-			ActiveControlMode.Cube => _cubeAvatar,
-			_ => _avatar
-		};
-		if (activeBody == null || !IsInstanceValid(activeBody))
+		if (_avatar == null || !IsInstanceValid(_avatar))
 			return;
 
-		// Only the active body runs physics/input/unhandled input and holds the "player" group
-		// so OverworldMonsterNpc / EncounterTriggerBridge / ZoneMarker always track the live body.
-		if (_avatar != null && IsInstanceValid(_avatar))
-		{
-			bool on = mode == ActiveControlMode.Humanoid;
-			_avatar.InputLocked = !on;
-			_avatar.SetPhysicsProcess(on);
-			_avatar.SetProcessUnhandledInput(on);
-			_avatar.Visible = on;
-			if (on) { if (!_avatar.IsInGroup("player")) _avatar.AddToGroup("player"); }
-			else { if (_avatar.IsInGroup("player")) _avatar.RemoveFromGroup("player"); }
-		}
+		// Keep legacy separate controller bodies inert so only the unified MMO body owns physics, input, and "player" group.
 		if (_shipController != null && IsInstanceValid(_shipController))
 		{
-			bool on = mode == ActiveControlMode.ShipCapsule;
-			_shipController.SetPhysicsProcess(on);
-			_shipController.SetProcessUnhandledInput(on);
-			_shipController.Visible = on;
-			if (on) { if (!_shipController.IsInGroup("player")) _shipController.AddToGroup("player"); }
-			else { if (_shipController.IsInGroup("player")) _shipController.RemoveFromGroup("player"); }
-
-			// Reparent the visible ship hull onto the active ShipCapsuleController so the ship moves with physics.
-			if (_activeShipHull != null && IsInstanceValid(_activeShipHull))
-			{
-				Node desiredParent = on ? _shipController : _ship;
-				if (desiredParent != null && IsInstanceValid(desiredParent) && _activeShipHull.GetParent() != desiredParent)
-				{
-					_activeShipHull.GetParent()?.RemoveChild(_activeShipHull);
-					desiredParent.AddChild(_activeShipHull);
-					_activeShipHull.Position = Vector3.Zero;
-					_activeShipHull.Rotation = Vector3.Zero;
-				}
-			}
-			if (_ship != null && IsInstanceValid(_ship))
-				_ship.Visible = !on;
+			_shipController.SetPhysicsProcess(false);
+			_shipController.SetProcessUnhandledInput(false);
+			_shipController.Visible = false;
+			if (_shipController.IsInGroup("player")) _shipController.RemoveFromGroup("player");
 		}
 		if (_cubeAvatar != null && IsInstanceValid(_cubeAvatar))
 		{
-			bool on = mode == ActiveControlMode.Cube;
-			_cubeAvatar.SetPhysicsProcess(on);
-			_cubeAvatar.SetProcessUnhandledInput(on);
-			_cubeAvatar.Visible = on;
-			if (on) { if (!_cubeAvatar.IsInGroup("player")) _cubeAvatar.AddToGroup("player"); }
-			else { if (_cubeAvatar.IsInGroup("player")) _cubeAvatar.RemoveFromGroup("player"); }
+			_cubeAvatar.SetPhysicsProcess(false);
+			_cubeAvatar.SetProcessUnhandledInput(false);
+			_cubeAvatar.Visible = false;
+			if (_cubeAvatar.IsInGroup("player")) _cubeAvatar.RemoveFromGroup("player");
 		}
 
-		// Zero downward Y spike on swap.
-		if (activeBody.Velocity.Y < 0f)
-			activeBody.Velocity = new Vector3(activeBody.Velocity.X, 0f, activeBody.Velocity.Z);
+		// Unified _avatar owns all gameplay modes.
+		_avatar.InputLocked = false;
+		_avatar.SetPhysicsProcess(true);
+		_avatar.SetProcessUnhandledInput(true);
+		_avatar.Visible = true;
+		if (!_avatar.IsInGroup("player")) _avatar.AddToGroup("player");
 
-		// Push ControlProfile camera limits onto the shared CameraRig without overwriting CameraOffsetX.
+		if (_ship != null && IsInstanceValid(_ship))
+			_ship.Visible = mode != ActiveControlMode.ShipCapsule;
+
 		ControlProfile profile = mode switch
 		{
 			ActiveControlMode.ShipCapsule => ControlProfile.ShipCapsulePreset(),
 			ActiveControlMode.Cube => ControlProfile.CubePreset(),
 			_ => ControlProfile.HumanoidPreset()
 		};
-		_avatar?.CameraRig?.ApplyProfileLimits(
-			profile.MinZoom,
-			profile.MaxZoom,
-			profile.DefaultZoom,
-			profile.TargetOffsetY,
-			profile.MinPitchDegrees,
-			profile.MaxPitchDegrees);
-		if (_avatar != null && IsInstanceValid(_avatar) && _avatar.GetNodeOrNull<MmoPlayerController>("MmoPlayerController") is MmoPlayerController mmo)
-			mmo.ApplyProfile(profile);
+		_avatar.ApplyControlProfile(profile, _activeShipHull, _ship);
 
-		SetStreamTarget(activeBody);
-		_avatar?.CameraRig?.RetargetBody(activeBody);
+		// Zero downward Y spike on swap and ensure we sit cleanly above terrain.
+		if (_avatar.Velocity.Y < 0f)
+			_avatar.Velocity = new Vector3(_avatar.Velocity.X, 0f, _avatar.Velocity.Z);
+		EnsureBodyAboveTerrain(_avatar, clearance: 2.2f);
+
+		SetStreamTarget(_avatar);
+		_avatar.CameraRig?.RetargetBody(_avatar);
 
 		StarLight.Instance?.EmitAction(
 			"controller_swapped",
 			nameof(Game),
-			new System.Collections.Generic.Dictionary<string, string> { ["mode"] = mode.ToString() });
+			new System.Collections.Generic.Dictionary<string, string>
+			{
+				["mode"] = mode.ToString(),
+				["unified_mmo"] = "true"
+			});
 		LogControllerTrace("SetActiveController");
 	}
 

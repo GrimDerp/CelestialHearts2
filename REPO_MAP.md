@@ -53,16 +53,16 @@
 - L91: `public void SyncActiveShipAgent(string codename)`
 - L114: `public List<GmCommandResult> SubmitLispProgram(string sexp, string rationale = "lisp_bridge")`
 - L124: `public override void _Process(double delta)`
-- L155: `private void TickNextShipAgent()`
-- L213: `public List<string> DeriveNextZoneTags()`
-- L254: `public GmCommandResult ForceTagSpawnNow()`
-- L279: `public GmCommandResult ExecuteCommand(IGmCommand command)`
-- L391: `public bool TrySpeak(`
-- L424: `private bool TrySpeakInternal(string tag, string line, double tagCooldownSeconds, bool ignoreCooldown)`
-- L450: `public Dictionary<string, string> GetSnapshot() => new()`
-- L458: `private void OnActionEmitted(ActionEventPayload evt)`
-- L513: `private void OnZoneChanged(ZoneChangedEvent evt)`
-- L534: `private void SyncMoodToBlackboard()`
+- L177: `private void TickNextShipAgent()`
+- L235: `public List<string> DeriveNextZoneTags()`
+- L276: `public GmCommandResult ForceTagSpawnNow()`
+- L301: `public GmCommandResult ExecuteCommand(IGmCommand command)`
+- L413: `public bool TrySpeak(`
+- L446: `private bool TrySpeakInternal(string tag, string line, double tagCooldownSeconds, bool ignoreCooldown)`
+- L472: `public Dictionary<string, string> GetSnapshot() => new()`
+- L480: `private void OnActionEmitted(ActionEventPayload evt)`
+- L535: `private void OnZoneChanged(ZoneChangedEvent evt)`
+- L556: `private void SyncMoodToBlackboard()`
 
 ## .\autoloads\SaveManager.cs
 - L7: `public partial class SaveManager : Node`
@@ -314,73 +314,76 @@
 - L107: `public static readonly Vector3 ShipDropEndBase = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
 - L118: `public static Vector3 ShipDropEnd = new(4f, 0f, -6f); // Base X/Z for terrain-aware Y`
 - L121: `public static readonly Vector3 AvatarSpawnOffset = new(3f, 24.0f, 2f); // +2.5f clearance like intro camera`
-- L124: `public float GetTerrainHeightAt(float x, float z)`
-- L138: `public void SetupCameraAnchors()`
-- L160: `[Export] public bool QuickStartInDebug { get; set; } = false;`
-- L161: `public const float OrbitDuration = 9.0f; // Slow, high vulture circle`
-- L179: `public static readonly string[] GmStatusMessages = {`
-- L185: `public static readonly string[] GmInteractFallbacks = {`
-- L202: `public static void BootWorld()`
-- L216: `public override void _Ready()`
-- L481: `public void Ready_StarfallSetup()`
-- L570: `public void PlaceMarker(string name, string kind, Vector3 position)`
-- L578: `public void OnShipLanded()`
-- L620: `public void StartHandoffTween()`
-- L638: `public void FinishHandoff()`
-- L675: `public void DeliverGmStatusMessage()`
-- L686: `public float SmoothStep(float t)`
-- L691: `public void OnGmSpoke(string line)`
-- L697: `public override void _ExitTree()`
-- L704: `public void SetStreamTarget(Node3D target)`
-- L712: `public void OnInteractPressed()`
-- L742: `public void OnKeyTabPressed()`
-- L788: `private List<ITargetable> GetTargetsInRange(float range)`
-- L823: `private void EnsureExitQuestForZone(Zone zone)`
-- L838: `private void CompleteExitQuestForZone(Zone zone)`
-- L850: `private void EnsureFadeOverlay()`
-- L868: `private async void TransitionToZone(Zone nextZone, List<string> derivedTags, bool isReturnToPrior = false)`
-- L990: `public void WarpToEastExit()`
-- L1010: `public void OnMarkerEntered(Node3D marker)`
-- L1053: `public override void _Process(double delta)`
-- L1098: `public void UpdateStarfallSequence(float delta)`
-- L1129: `public void UpdateOrbit(float delta)`
-- L1158: `public void UpdateStarfallIntro(float delta)`
-- L1210: `public void UpdateStarfallHandoff(float delta)`
-- L1215: `public void UpdateGameplayCamera(float delta)`
-- L1224: `public void OnResumePressed()`
-- L1229: `public void OnSavePressed()`
-- L1251: `private void ApplyActiveSave()`
-- L1304: `private void OnEscapeWhenPaused()`
-- L1312: `public void OnSettingsPressed()`
-- L1339: `public void OnMainMenuPressed()`
-- L1345: `public void OnQuitPressed()`
-- L1350: `public override void _UnhandledInput(InputEvent @event)`
-- L1420: `private void TogglePause()`
-- L1428: `private void SetPause(bool paused)`
-- L1445: `public void LogCameraState()`
-- L1464: `public void OnNewGame()`
-- L1486: `private void SpawnInitialChunks()`
-- L1545: `private void SetupMonsters()`
-- L1645: `private void OnGmEncounterSpawnRequested(SkeletonGreen.Core.Commands.SpawnEncounterCommand cmd)`
-- L1703: `private void OnBattleEncounterStarted()`
-- L1737: `private void OnBattleEncounterFinished(EncounterResult result)`
-- L1765: `public enum ActiveControlMode`
-- L1783: `private void ApplySpawnClearanceGuard()`
-- L1807: `private void LogControllerTrace(string source)`
-- L1823: `public static ActiveControlMode ControlModeFromPrimitive(CelestialHearts2.ShipAi.PrimitiveGeometryType geometry) =>`
-- L1835: `public void SetActiveController(ActiveControlMode mode)`
-- L1926: `public void SwapActiveShip(string codename, bool emitEvent = true)`
-- L1984: `public void SwapActiveIdentity(GameEntity next)`
-- L1992: `public void WarpToActiveHook()`
-- L2004: `private void OnGameActionEvent(ActionEventPayload evt)`
-- L2035: `private sealed partial class HookBeaconTarget : StaticBody3D, CelestialHearts2.Systems.Combat.IBusterTarget`
-- L2037: `public void OnBusterHit(CelestialHearts2.Systems.Combat.BusterHitContext hit)`
-- L2046: `private void SetupDioramaAtmosphere()`
-- L2078: `private bool ShouldQuickStart()`
-- L2096: `private void RunQuickStartBypass()`
-- L2115: `private void StartOrbitSequence()`
-- L2122: `private void SpawnShip()`
-- L2142: `private void LockCameraToShip()`
+- L125: `private bool TrySampleTerrainHitY(float x, float z, out float hitY)`
+- L145: `private void EnsureBodyAboveTerrain(CharacterBody3D body, float clearance = 2.0f, float minBelowThreshold = 0.0f)`
+- L165: `public override void _PhysicsProcess(double delta)`
+- L176: `public float GetTerrainHeightAt(float x, float z)`
+- L184: `public void SetupCameraAnchors()`
+- L209: `[Export] public bool QuickStartInDebug { get; set; } = false;`
+- L210: `public const float OrbitDuration = 9.0f; // Slow, high vulture circle`
+- L228: `public static readonly string[] GmStatusMessages = {`
+- L234: `public static readonly string[] GmInteractFallbacks = {`
+- L251: `public static void BootWorld()`
+- L265: `public override void _Ready()`
+- L530: `public void Ready_StarfallSetup()`
+- L619: `public void PlaceMarker(string name, string kind, Vector3 position)`
+- L627: `public void OnShipLanded()`
+- L669: `public void StartHandoffTween()`
+- L687: `public void FinishHandoff()`
+- L727: `public void DeliverGmStatusMessage()`
+- L738: `public float SmoothStep(float t)`
+- L743: `public void OnGmSpoke(string line)`
+- L749: `public override void _ExitTree()`
+- L763: `public void SetStreamTarget(Node3D target)`
+- L771: `public void OnInteractPressed()`
+- L801: `public void OnKeyTabPressed()`
+- L847: `private List<ITargetable> GetTargetsInRange(float range)`
+- L882: `private void EnsureExitQuestForZone(Zone zone)`
+- L897: `private void CompleteExitQuestForZone(Zone zone)`
+- L909: `private void EnsureFadeOverlay()`
+- L927: `private async void TransitionToZone(Zone nextZone, List<string> derivedTags, bool isReturnToPrior = false)`
+- L1049: `public void WarpToEastExit()`
+- L1069: `public void OnMarkerEntered(Node3D marker)`
+- L1112: `public override void _Process(double delta)`
+- L1157: `public void UpdateStarfallSequence(float delta)`
+- L1188: `public void UpdateOrbit(float delta)`
+- L1217: `public void UpdateStarfallIntro(float delta)`
+- L1269: `public void UpdateStarfallHandoff(float delta)`
+- L1274: `public void UpdateGameplayCamera(float delta)`
+- L1283: `public void OnResumePressed()`
+- L1288: `public void OnSavePressed()`
+- L1310: `private void ApplyActiveSave()`
+- L1372: `private void OnEscapeWhenPaused()`
+- L1380: `public void OnSettingsPressed()`
+- L1407: `public void OnMainMenuPressed()`
+- L1413: `public void OnQuitPressed()`
+- L1418: `public override void _UnhandledInput(InputEvent @event)`
+- L1498: `private void TogglePause()`
+- L1506: `private void SetPause(bool paused)`
+- L1523: `public void LogCameraState()`
+- L1542: `public void OnNewGame()`
+- L1564: `private void SpawnInitialChunks()`
+- L1623: `private void SetupMonsters()`
+- L1727: `private void OnGmEncounterSpawnRequested(SkeletonGreen.Core.Commands.SpawnEncounterCommand cmd)`
+- L1785: `private void OnBattleEncounterStarted()`
+- L1819: `private void OnBattleEncounterFinished(EncounterResult result)`
+- L1847: `public enum ActiveControlMode`
+- L1865: `private void ApplySpawnClearanceGuard()`
+- L1889: `private void LogControllerTrace(string source)`
+- L1905: `public static ActiveControlMode ControlModeFromPrimitive(CelestialHearts2.ShipAi.PrimitiveGeometryType geometry) =>`
+- L1917: `public void SetActiveController(ActiveControlMode mode)`
+- L1977: `public void SwapActiveShip(string codename, bool emitEvent = true)`
+- L2035: `public void SwapActiveIdentity(GameEntity next)`
+- L2043: `public void WarpToActiveHook()`
+- L2055: `private void OnGameActionEvent(ActionEventPayload evt)`
+- L2086: `private sealed partial class HookBeaconTarget : StaticBody3D, CelestialHearts2.Systems.Combat.IBusterTarget`
+- L2088: `public void OnBusterHit(CelestialHearts2.Systems.Combat.BusterHitContext hit)`
+- L2097: `private void SetupDioramaAtmosphere()`
+- L2129: `private bool ShouldQuickStart()`
+- L2147: `private void RunQuickStartBypass()`
+- L2166: `private void StartOrbitSequence()`
+- L2173: `private void SpawnShip()`
+- L2193: `private void LockCameraToShip()`
 
 ## .\scripts\IntroCameraRig.cs
 - L3: `public partial class IntroCameraRig : Camera3D`
@@ -512,17 +515,18 @@
 - L12: `[Export] public float CoyoteTime { get; set; } = 0.16f;`
 - L13: `[Export] public int MaxAirJumps { get; set; } = 0;`
 - L26: `public bool InputLocked { get; set; }`
-- L37: `public Vector3 MouseWish { get; set; }`
-- L39: `public override void _Ready()`
-- L80: `public override void _ExitTree()`
-- L89: `public void SyncStatsFromSheet()`
-- L108: `public override void _PhysicsProcess(double delta)`
-- L186: `public override void _UnhandledInput(InputEvent @event)`
-- L201: `public bool PlayerShoot(Vector3? directionOverride = null, ShotConfig configOverride = null) =>`
-- L205: `public bool PlayerAltFire()`
-- L212: `public bool PlayerGrenade()`
-- L218: `private Vector3 CameraForward()`
-- L224: `private Vector3 CameraRight()`
+- L44: `public Vector3 MouseWish { get; set; }`
+- L46: `public override void _Ready()`
+- L106: `public void ApplyControlProfile(ControlProfile profile, Node3D shipHull = null, Node3D parkedShipNode = null)`
+- L165: `public override void _ExitTree()`
+- L174: `public void SyncStatsFromSheet()`
+- L193: `public override void _PhysicsProcess(double delta)`
+- L273: `public override void _UnhandledInput(InputEvent @event)`
+- L288: `public bool PlayerShoot(Vector3? directionOverride = null, ShotConfig configOverride = null) =>`
+- L292: `public bool PlayerAltFire()`
+- L309: `public bool PlayerGrenade()`
+- L328: `private Vector3 CameraForward()`
+- L334: `private Vector3 CameraRight()`
 
 ## .\scripts\SettingsMenu.cs
 - L4: `public partial class SettingsMenu : Control`
@@ -692,20 +696,21 @@
 - L30: `private static readonly int[] MainThemeBass =`
 - L91: `public override void _Ready()`
 - L107: `public void UpdateZoneContext(int derivedSeed, IReadOnlyCollection<string> tags, string tracerySummary)`
-- L134: `public void SetCombatState(bool inCombat, float tension = 0.65f, bool isBoss = false)`
-- L154: `public void TriggerGmSpeechMotif(string line)`
-- L180: `public void RestartThemeWithFade(float fadeInSeconds = 1.2f)`
-- L196: `public void FadeOut(float fadeOutSeconds = 0.35f)`
-- L205: `public void TriggerMainThemeQuote()`
-- L217: `public void TriggerReactionStinger(ReactionSignature sig)`
-- L232: `private void PlayNextStingerNote()`
-- L240: `private void BuildAetherTagWavetables(string tags)`
-- L279: `private void GenerateRhythmPattern(int seed, bool inCombat, bool isBoss)`
-- L319: `private void ApplyCurrentChord()`
-- L327: `public override void _Process(double delta)`
-- L439: `private void FillBuffer(int count)`
-- L517: `private float SampleChannel(int ch, float freq)`
-- L528: `private static bool ContainsAny(string text, params string[] words)`
+- L134: `public override void _ExitTree()`
+- L139: `public void SetCombatState(bool inCombat, float tension = 0.65f, bool isBoss = false)`
+- L162: `public void TriggerGmSpeechMotif(string line)`
+- L188: `public void RestartThemeWithFade(float fadeInSeconds = 1.2f)`
+- L204: `public void FadeOut(float fadeOutSeconds = 0.35f)`
+- L213: `public void TriggerMainThemeQuote()`
+- L225: `public void TriggerReactionStinger(ReactionSignature sig)`
+- L240: `private void PlayNextStingerNote()`
+- L248: `private void BuildAetherTagWavetables(string tags)`
+- L287: `private void GenerateRhythmPattern(int seed, bool inCombat, bool isBoss)`
+- L327: `private void ApplyCurrentChord()`
+- L335: `public override void _Process(double delta)`
+- L447: `private void FillBuffer(int count)`
+- L525: `private float SampleChannel(int ch, float freq)`
+- L536: `private static bool ContainsAny(string text, params string[] words)`
 
 ## .\systems\Audio\ProceduralAudioDebugDock.cs
 - L10: `public partial class ProceduralAudioDebugDock : PanelContainer`
@@ -719,10 +724,10 @@
 - L10: `public partial class StarLightAudioBridge : Node`
 - L12: `[Export] public NodePath MusicConductorPath { get; set; } = new();`
 - L13: `[Export] public NodePath FoleyEnginePath { get; set; } = new();`
-- L18: `public override void _Ready()`
-- L72: `public override void _ExitTree()`
-- L79: `private void OnZoneChanged(string id, string description, Godot.Collections.Array<string> tags, int seed)`
-- L90: `private void OnZoneChangedFromZone(Zone zone)`
+- L33: `public override void _Ready()`
+- L79: `public override void _ExitTree()`
+- L105: `private void OnZoneChanged(string id, string description, Godot.Collections.Array<string> tags, int seed)`
+- L117: `private void OnZoneChangedFromZone(Zone zone)`
 
 ## .\systems\Bridge\IResonanceBridge.cs
 - L7: `public interface IResonanceBridge`
@@ -2131,16 +2136,16 @@
 - L37: `[Export] public Label DetailBodyLabel { get; set; }`
 - L48: `public static bool ToggleOverlay(SceneTree tree)`
 - L82: `public override void _Ready()`
-- L92: `public void BindJobMastery(JobMasterySource jobMastery)`
-- L99: `private void LoadJobDefinitions(string resPath)`
-- L117: `public void RefreshAll()`
-- L136: `private void RebuildJobRoster()`
-- L173: `private void RebuildCrossJobSlots()`
-- L245: `private void RebuildAvailablePassivePool()`
-- L283: `private void SwitchToJob(string jobId)`
-- L299: `private void ShowJobPreview(JobJsonDef def, JobProgressRecord rec)`
-- L310: `private void ShowPassivePreview(LearnedTalentEntry entry)`
-- L320: `private static void ClearChildren(Node container)`
+- L104: `public void BindJobMastery(JobMasterySource jobMastery)`
+- L111: `private void LoadJobDefinitions(string resPath)`
+- L129: `public void RefreshAll()`
+- L148: `private void RebuildJobRoster()`
+- L185: `private void RebuildCrossJobSlots()`
+- L257: `private void RebuildAvailablePassivePool()`
+- L295: `private void SwitchToJob(string jobId)`
+- L311: `private void ShowJobPreview(JobJsonDef def, JobProgressRecord rec)`
+- L322: `private void ShowPassivePreview(LearnedTalentEntry entry)`
+- L332: `private static void ClearChildren(Node container)`
 
 ## .\ui\progression\ProgressionTreeController.cs
 - L17: `public sealed class ProgressionPerkSource : IModifierSource`
@@ -2158,13 +2163,13 @@
 - L136: `public override void _ExitTree()`
 - L141: `private void LoadTree(string path)`
 - L156: `private void BuildUi()`
-- L215: `private bool CanUnlock(NodeDef def)`
-- L226: `private void BeginHold(string id)`
-- L236: `private void EndHold()`
-- L244: `public override void _Process(double delta)`
-- L260: `private void UnlockNode(string id)`
-- L304: `private void RefreshNodeVisuals()`
-- L323: `private void OnDrawConnectors()`
+- L225: `private bool CanUnlock(NodeDef def)`
+- L236: `private void BeginHold(string id)`
+- L246: `private void EndHold()`
+- L254: `public override void _Process(double delta)`
+- L270: `private void UnlockNode(string id)`
+- L314: `private void RefreshNodeVisuals()`
+- L333: `private void OnDrawConnectors()`
 
 ## .\ui\sortie\SortieCardHud.cs
 - L10: `public partial class SortieCardHud : PanelContainer`
