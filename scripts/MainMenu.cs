@@ -12,11 +12,16 @@ public partial class MainMenu : Control
 	private Button _creditsButton;
 	private Button _quitButton;
 	private LoadGamePanel _loadOverlay;
+	private CelestialHearts2.Systems.Audio.CelestialMusicConductor _menuMusic;
 
 	public override void _Ready()
 	{
 		TerminalUi.ApplyTheme(this);
 		TerminalUi.AddCrtOverlay(this);
+
+		_menuMusic = new CelestialHearts2.Systems.Audio.CelestialMusicConductor { Name = "MenuMusicConductor" };
+		AddChild(_menuMusic);
+		_menuMusic.RestartThemeWithFade(1.4f);
 
 		_newGameButton = GetNode<Button>("CenterBox/VBox/NewGameButton");
 		_continueButton = GetNode<Button>("CenterBox/VBox/ContinueButton");
@@ -49,6 +54,7 @@ public partial class MainMenu : Control
 
 	private void OnNewGamePressed()
 	{
+		_menuMusic?.FadeOut(0.30f);
 		SaveManager.Instance.NewGame();
 		SceneManager.Instance.PendingStarfallIntro = true;
 		SceneManager.Instance.GoTo(SceneManager.GamePath);
@@ -62,6 +68,7 @@ public partial class MainMenu : Control
 
 		if (SaveManager.Instance.LoadSlot(recentSlot))
 		{
+			_menuMusic?.FadeOut(0.30f);
 			SceneManager.Instance.PendingStarfallIntro = false;
 			SceneManager.Instance.GoTo(SceneManager.GamePath);
 		}

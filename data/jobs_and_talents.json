@@ -1,0 +1,97 @@
+{
+  "max_level": 100,
+  "max_job_rank": 20,
+  "cross_job_slot_ranks": [5, 10, 15, 20],
+  "jobs": [
+    {
+      "id": "aether_blade",
+      "name": "Aether Blade",
+      "role": "Striker",
+      "description": "Precision duelist channeling Aether arcs through weakpoints and broken limbs.",
+      "primary_stat": "Reactor Output",
+      "rank_bonuses": [
+        { "stat": "Reactor Output", "op": "Flat", "per_rank": 1.5 },
+        { "stat": "Move Speed", "op": "Flat", "per_rank": 0.12 }
+      ],
+      "milestones": [
+        { "rank": 1, "id": "ab_edge", "title": "Aetheric Edge", "type": "talent", "description": "Strikes against primed zones spark +1 bonus break pressure.", "tag": "job:aether_blade:edge", "stat_mods": [{ "stat": "Reactor Output", "op": "Flat", "value": 4.0 }] },
+        { "rank": 5, "id": "ab_slot_5", "title": "Cross-Job Slot I", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot I (Shadowdark-style feat slot).", "tag": "cross_job:slot:1", "stat_mods": [] },
+        { "rank": 10, "id": "ab_slot_10", "title": "Cross-Job Slot II", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot II.", "tag": "cross_job:slot:2", "stat_mods": [{ "stat": "Move Speed", "op": "PercentAdd", "value": 0.06 }] },
+        { "rank": 15, "id": "ab_slot_15", "title": "Cross-Job Slot III", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot III.", "tag": "cross_job:slot:3", "stat_mods": [{ "stat": "Reactor Output", "op": "PercentAdd", "value": 0.10 }] },
+        { "rank": 20, "id": "ab_slot_20", "title": "Cross-Job Slot IV & Sovereign Cut", "type": "cross_job_slot", "description": "Mastery rank: unlocks Slot IV and permanent Aether Blade resonance.", "tag": "cross_job:slot:4", "stat_mods": [{ "stat": "Reactor Output", "op": "PercentMult", "value": 1.15 }] }
+      ]
+    },
+    {
+      "id": "solar_bastion",
+      "name": "Solar Bastion",
+      "role": "Vanguard",
+      "description": "Ironclad bulwark radiating solar flare shields and holding contested hexes.",
+      "primary_stat": "Hull Integrity",
+      "rank_bonuses": [
+        { "stat": "Hull Integrity", "op": "Flat", "per_rank": 2.5 },
+        { "stat": "Flux Reserve", "op": "Flat", "per_rank": 0.8 }
+      ],
+      "milestones": [
+        { "rank": 1, "id": "sb_aegis", "title": "Solar Aegis", "type": "talent", "description": "Reinforces hull plating when holding frontline formation.", "tag": "job:solar_bastion:aegis", "stat_mods": [{ "stat": "Hull Integrity", "op": "Flat", "value": 8.0 }] },
+        { "rank": 5, "id": "sb_slot_5", "title": "Cross-Job Slot I", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot I.", "tag": "cross_job:slot:1", "stat_mods": [] },
+        { "rank": 10, "id": "sb_slot_10", "title": "Cross-Job Slot II", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot II.", "tag": "cross_job:slot:2", "stat_mods": [{ "stat": "Hull Integrity", "op": "PercentAdd", "value": 0.08 }] },
+        { "rank": 15, "id": "sb_slot_15", "title": "Cross-Job Slot III", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot III.", "tag": "cross_job:slot:3", "stat_mods": [{ "stat": "Flux Reserve", "op": "PercentAdd", "value": 0.08 }] },
+        { "rank": 20, "id": "sb_slot_20", "title": "Cross-Job Slot IV & Helios Wall", "type": "cross_job_slot", "description": "Mastery rank: unlocks Slot IV and permanent Solar Bastion resilience.", "tag": "cross_job:slot:4", "stat_mods": [{ "stat": "Hull Integrity", "op": "PercentMult", "value": 1.15 }] }
+      ]
+    },
+    {
+      "id": "void_stalker",
+      "name": "Void Stalker",
+      "role": "Skirmisher",
+      "description": "High-mobility ambush specialist exploiting Abyssal flanks and CTB delay windows.",
+      "primary_stat": "Move Speed",
+      "rank_bonuses": [
+        { "stat": "Move Speed", "op": "Flat", "per_rank": 0.2 },
+        { "stat": "Jump Velocity", "op": "Flat", "per_rank": 0.25 }
+      ],
+      "milestones": [
+        { "rank": 1, "id": "vs_step", "title": "Phase Step", "type": "talent", "description": "Extends ambush thrust and vertical clearance.", "tag": "job:void_stalker:phase_step", "stat_mods": [{ "stat": "Move Speed", "op": "Flat", "value": 1.0 }] },
+        { "rank": 5, "id": "vs_slot_5", "title": "Cross-Job Slot I", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot I.", "tag": "cross_job:slot:1", "stat_mods": [] },
+        { "rank": 10, "id": "vs_slot_10", "title": "Cross-Job Slot II", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot II.", "tag": "cross_job:slot:2", "stat_mods": [{ "stat": "Jump Velocity", "op": "PercentAdd", "value": 0.08 }] },
+        { "rank": 15, "id": "vs_slot_15", "title": "Cross-Job Slot III", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot III.", "tag": "cross_job:slot:3", "stat_mods": [{ "stat": "Move Speed", "op": "PercentAdd", "value": 0.10 }] },
+        { "rank": 20, "id": "vs_slot_20", "title": "Cross-Job Slot IV & Night Slip", "type": "cross_job_slot", "description": "Mastery rank: unlocks Slot IV and permanent Void Stalker tempo.", "tag": "cross_job:slot:4", "stat_mods": [{ "stat": "Move Speed", "op": "PercentMult", "value": 1.12 }] }
+      ]
+    },
+    {
+      "id": "lunar_weaver",
+      "name": "Lunar Weaver",
+      "role": "Arcanist",
+      "description": "Tide-and-resonance caster amplifying Flux reserves and elemental reaction chains.",
+      "primary_stat": "Flux Reserve",
+      "rank_bonuses": [
+        { "stat": "Flux Reserve", "op": "Flat", "per_rank": 2.2 },
+        { "stat": "Reactor Output", "op": "Flat", "per_rank": 0.9 }
+      ],
+      "milestones": [
+        { "rank": 1, "id": "lw_attune", "title": "Tidal Attunement", "type": "talent", "description": "Widens Flux capacitor headroom for chained reactions.", "tag": "job:lunar_weaver:attune", "stat_mods": [{ "stat": "Flux Reserve", "op": "Flat", "value": 10.0 }] },
+        { "rank": 5, "id": "lw_slot_5", "title": "Cross-Job Slot I", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot I.", "tag": "cross_job:slot:1", "stat_mods": [] },
+        { "rank": 10, "id": "lw_slot_10", "title": "Cross-Job Slot II", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot II.", "tag": "cross_job:slot:2", "stat_mods": [{ "stat": "Flux Reserve", "op": "PercentAdd", "value": 0.10 }] },
+        { "rank": 15, "id": "lw_slot_15", "title": "Cross-Job Slot III", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot III.", "tag": "cross_job:slot:3", "stat_mods": [{ "stat": "Reactor Output", "op": "PercentAdd", "value": 0.08 }] },
+        { "rank": 20, "id": "lw_slot_20", "title": "Cross-Job Slot IV & Eclipse Choir", "type": "cross_job_slot", "description": "Mastery rank: unlocks Slot IV and permanent Lunar Weaver resonance.", "tag": "cross_job:slot:4", "stat_mods": [{ "stat": "Flux Reserve", "op": "PercentMult", "value": 1.15 }] }
+      ]
+    },
+    {
+      "id": "astral_machinist",
+      "name": "Astral Machinist",
+      "role": "Artificer",
+      "description": "Ordnance engineer balancing Buster throughput, grenades, and hull output.",
+      "primary_stat": "Reactor Output",
+      "rank_bonuses": [
+        { "stat": "Reactor Output", "op": "Flat", "per_rank": 1.2 },
+        { "stat": "Hull Integrity", "op": "Flat", "per_rank": 1.2 }
+      ],
+      "milestones": [
+        { "rank": 1, "id": "am_tuning", "title": "Overclocked Bus", "type": "talent", "description": "Tightens buster coils and improves sustained reactor output.", "tag": "job:astral_machinist:overclock", "stat_mods": [{ "stat": "Reactor Output", "op": "Flat", "value": 3.0 }, { "stat": "Hull Integrity", "op": "Flat", "value": 4.0 }] },
+        { "rank": 5, "id": "am_slot_5", "title": "Cross-Job Slot I", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot I.", "tag": "cross_job:slot:1", "stat_mods": [] },
+        { "rank": 10, "id": "am_slot_10", "title": "Cross-Job Slot II", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot II.", "tag": "cross_job:slot:2", "stat_mods": [{ "stat": "Reactor Output", "op": "PercentAdd", "value": 0.08 }] },
+        { "rank": 15, "id": "am_slot_15", "title": "Cross-Job Slot III", "type": "cross_job_slot", "description": "Unlocks Cross-Job Talent Slot III.", "tag": "cross_job:slot:3", "stat_mods": [{ "stat": "Hull Integrity", "op": "PercentAdd", "value": 0.08 }] },
+        { "rank": 20, "id": "am_slot_20", "title": "Cross-Job Slot IV & Starforge Array", "type": "cross_job_slot", "description": "Mastery rank: unlocks Slot IV and permanent Astral Machinist output.", "tag": "cross_job:slot:4", "stat_mods": [{ "stat": "Reactor Output", "op": "PercentMult", "value": 1.12 }, { "stat": "Flux Reserve", "op": "PercentAdd", "value": 0.08 }] }
+      ]
+    }
+  ]
+}

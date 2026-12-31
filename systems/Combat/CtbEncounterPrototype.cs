@@ -1,4 +1,5 @@
 using Godot;
+using CelestialHearts2.Ui.Battle;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -6,6 +7,8 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using CelestialHearts2.Systems.AetherWeave;
 using CelestialHearts2.Systems.Audio;
+using CelestialHearts2.Systems.MarchingHex;
+using CelestialHearts2.Systems.SpitefulCartography;
 
 namespace CelestialHearts.Combat
 {
@@ -114,7 +117,8 @@ namespace CelestialHearts.Combat
         {
             public ZoneData Data { get; set; } = null!;
             public MeshInstance3D Node { get; set; } = null!;
-            public StandardMaterial3D Material { get; set; } = null!;
+            public StandardMaterial3D? Material { get; set; }
+            public ShaderMaterial? RydiaMaterial { get; set; }
             public Color BaseColor { get; set; }
             public Combatant Owner { get; set; } = null!;
 			// New Magic & Break State
@@ -217,6 +221,9 @@ namespace CelestialHearts.Combat
         private bool _spiritLock = false;
         private bool _playerTurnActive = false;
         private int _turnSequenceId = 0;
+        private int _battleTurnCount = 0;
+        private int _battleReactionsTriggered = 0;
+        private int _consecutiveEnemyTurns = 0;
 
         // ==========================================
         // 4. INITIALIZATION & PROCEDURAL SCENE SETUP
@@ -291,29 +298,139 @@ _worldRoot.AddChild(_heroSprite);
 _camera.LookAt(_heroSprite.GlobalPosition, Vector3.Up);
 GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("combat.state_changed", new CombatTensionEvent(false, 0.0f, false));
 }
+private MarchingHexField? _battleHexField;
+private bool _hidPrimaryTerrain;
+private BattleHudController _battleHud;
+private Control _legacyCtbPanel;
+private Control _legacyScanPanel;
+
+/// <summary>Optional callback wired by Game.cs to safely hide/restore SpitefulCartographer during battle.</summary>
+public Action<bool>? SetPrimaryTerrainVisible { get; set; }
+
 private void SetupBattleArena()
 {
 _battleRoot = new Node3D { Name = "BattleRoot", Visible = false };
 AddChild(_battleRoot);
-var floor = new MeshInstance3D
+
+// Battle-scoped marching-hex arena (CW front-facing winding, +Y normals, sleek thin tactical tiles).
+var arenaMat = new StandardMaterial3D
 {
-Mesh = new PlaneMesh { Size = new Vector2(16, 16) },
-MaterialOverride = new StandardMaterial3D { AlbedoColor = new Color(0.18f, 0.2f, 0.24f) }
+    AlbedoColor = new Color("#121A26"), // calm dark slate-glass
+    Metallic = 0.25f,
+    Roughness = 0.55f,
+    EmissionEnabled = false
 };
-_battleRoot.AddChild(floor);
-// Wireframe-style targeting reticle (unshaded translucent sphere)
+_battleHexField = new MarchingHexField
+{
+    Name = "BattleHexArena",
+    ActiveRadiusHex = 3,
+    RecycleRadiusHex = 4,
+    MaxCellsBuiltPerFrame = 37,
+    HexRadiusMeters = 2.0f,
+    VerticalOffsetMeters = 0.0f,
+    SkirtDepthMeters = 0.45f,
+    ElevationScaleMeters = 0.08f,
+    WaveAmplitudeMeters = 0.0f,
+    AnimateMarchingWave = false,
+    CreateCollisionShapes = true,
+    SurfaceMaterialOverride = arenaMat
+};
+_battleRoot.AddChild(_battleHexField);
+
+if (EmbeddedInOverworld)
+{
+    _battleHexField.SetArenaActive(false);
+    GD.Print($"[ArenaTrace] SetupBattleArena pos={_battleHexField.GlobalPosition} vis={_battleHexField.Visible} createCol={_battleHexField.CreateCollisionShapes} colDisabled={_battleHexField.AreCollidersDisabled}");
+}
+
+// Tactical targeting reticle with clip-space depth bias + RenderPriority = 1 (no z-fighting).
+Material reticleMat;
+if (ResourceLoader.Exists("res://shaders/tactical_overlay.gdshader"))
+{
+    var overlayShader = ResourceLoader.Load<Shader>("res://shaders/tactical_overlay.gdshader");
+    var sm = new ShaderMaterial { Shader = overlayShader, RenderPriority = 1 };
+    sm.SetShaderParameter("tint_color", new Color(0f, 1f, 1f, 0.35f));
+    reticleMat = sm;
+}
+else
+{
+    reticleMat = new StandardMaterial3D
+    {
+        AlbedoColor = new Color(0f, 1f, 1f, 0.35f),
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        RenderPriority = 1
+    };
+}
 _targetReticle = new MeshInstance3D
 {
-Mesh = new SphereMesh { Radius = 0.5f, Height = 1.0f, RadialSegments = 16, Rings = 8 },
-MaterialOverride = new StandardMaterial3D
-{
-AlbedoColor = new Color(0f, 1f, 1f, 0.35f),
-Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-CullMode = BaseMaterial3D.CullModeEnum.Disabled
-}
+    Mesh = new SphereMesh { Radius = 0.5f, Height = 1.0f, RadialSegments = 16, Rings = 8 },
+    MaterialOverride = reticleMat
 };
 _battleRoot.AddChild(_targetReticle);
+}
+
+public void StageArenaAt(Vector3 centerWorldPos)
+{
+    GlobalPosition = centerWorldPos;
+    if (_battleHexField != null && IsInstanceValid(_battleHexField))
+    {
+        _battleHexField.SetTargetNode(null);
+        _battleHexField.Position = Vector3.Zero;
+        _battleHexField.RefreshPaletteForCurrentZone();
+    }
+    PositionBattleArenaSafely(centerWorldPos);
+    _battleHexField?.SetArenaActive(true);
+}
+
+private void PositionBattleArenaSafely(Vector3 centerWorldPos)
+{
+    if (_battleHexField == null || !IsInstanceValid(_battleHexField))
+        return;
+
+    // Disable arena colliders while raycasting so probes never hit a previous battle's floor.
+    bool wasActive = !_battleHexField.AreCollidersDisabled;
+    _battleHexField.SetArenaActive(false);
+
+    float maxY = centerWorldPos.Y;
+    var space = GetWorld3D()?.DirectSpaceState;
+    if (space != null && !_hidPrimaryTerrain)
+    {
+        const float ringRadius = 8.0f;
+        for (int i = -1; i < 6; i++)
+        {
+            Vector3 probe = i < 0
+                ? centerWorldPos
+                : centerWorldPos + new Vector3(Mathf.Cos(i * Mathf.Tau / 6f) * ringRadius, 0f, Mathf.Sin(i * Mathf.Tau / 6f) * ringRadius);
+            var q = PhysicsRayQueryParameters3D.Create(new Vector3(probe.X, probe.Y + 40f, probe.Z), new Vector3(probe.X, probe.Y - 40f, probe.Z));
+            var hit = space.IntersectRay(q);
+            if (hit.Count > 0 && hit.TryGetValue("position", out var posVar))
+            {
+                float y = ((Vector3)posVar).Y;
+                if (y > maxY) maxY = y;
+            }
+        }
+    }
+
+    _battleHexField.VerticalOffsetMeters = maxY + 0.04f - GlobalPosition.Y;
+    _battleHexField.RebuildVisibleHexes();
+    if (wasActive)
+        _battleHexField.SetArenaActive(true);
+}
+
+private void RestorePrimaryTerrain()
+{
+    if (_hidPrimaryTerrain)
+    {
+        SetPrimaryTerrainVisible?.Invoke(true);
+        _hidPrimaryTerrain = false;
+    }
+}
+
+public override void _ExitTree()
+{
+    RestorePrimaryTerrain();
 }
 private void SetupHud()
 {
@@ -332,6 +449,8 @@ _battleUi = new CanvasLayer { Visible = false };
 AddChild(_battleUi);
 // Top-Left: CTB Turn Queue Panel
 var ctbPanel = CreatePanel(new Vector2(20, 20), new Vector2(310, 290), new Color(0.06f, 0.08f, 0.12f, 0.85f));
+ctbPanel.Visible = false; // Replaced visually by BattleHudController Aero-Cyber HUD.
+_legacyCtbPanel = ctbPanel;
 _battleUi.AddChild(ctbPanel);
 var ctbHeader = CreateLabel("CTB TURN TIMELINE", new Vector2(16, 12), 18, Colors.Gold);
 ctbPanel.AddChild(ctbHeader);
@@ -339,6 +458,8 @@ _ctbListText = CreateLabel("", new Vector2(16, 48), 16, Colors.White);
 ctbPanel.AddChild(_ctbListText);
 // Top-Right: Spirit / AI Tactical Panel
 var scanPanel = CreatePanel(new Vector2(760, 20), new Vector2(500, 260), new Color(0.06f, 0.10f, 0.16f, 0.85f));
+scanPanel.Visible = false; // Replaced visually by BattleHudController Aero-Cyber HUD.
+_legacyScanPanel = scanPanel;
 scanPanel.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.TopRight, Control.LayoutPresetMode.KeepSize);
 scanPanel.Position = new Vector2(-520, 20);
 _battleUi.AddChild(scanPanel);
@@ -361,6 +482,10 @@ var controlsHint = CreateLabel("[TAB] Cycle Zone   [G] Spirit Lock   [ENTER] Att
 controlsHint.SetAnchorsAndOffsetsPreset(Control.LayoutPreset.BottomLeft, Control.LayoutPresetMode.KeepSize);
 controlsHint.Position = new Vector2(30, -55);
 _battleUi.AddChild(controlsHint);
+
+_battleHud = new BattleHudController { Name = "AeroCyberBattleHud", Visible = false };
+AddChild(_battleHud);
+_battleHud.BindBattleSystem(this);
 }
 private static Panel CreatePanel(Vector2 pos, Vector2 size, Color bgColor)
 {
@@ -420,23 +545,27 @@ var baseColor = Color.Color8(
 (byte)zData.ColorRgb[1],
 (byte)zData.ColorRgb[2]
 );
-var mat = new StandardMaterial3D { AlbedoColor = baseColor };
+var (stdMat, rydiaMat) = CreateZoneMaterialPair(enemy.Id, baseColor);
 var zNode = new MeshInstance3D
 {
 Mesh = mesh,
-MaterialOverride = mat,
+MaterialOverride = (Material?)rydiaMat ?? stdMat,
 Position = new Vector3(zData.Offset[0], zData.Offset[1], zData.Offset[2]),
 Scale = new Vector3(zData.Scale[0], zData.Scale[1], zData.Scale[2])
 };
 eRoot.AddChild(zNode);
-enemy.Zones.Add(new ActiveZone
+var az = new ActiveZone
 {
 Data = zData,
 Node = zNode,
-Material = mat,
+Material = stdMat,
+RydiaMaterial = rydiaMat,
 BaseColor = baseColor,
-Owner = enemy
-});
+Owner = enemy,
+CurrentZoneHp = Mathf.Max(1, enemy.MaxHp / Mathf.Max(1, eData.Zones.Count))
+};
+ApplyZoneVisualState(az);
+enemy.Zones.Add(az);
 }
 _combatants.Add(enemy);
 }
@@ -457,6 +586,7 @@ return zones;
 private async void AdvanceCtb()
 {
 int seq = ++_turnSequenceId;
+_battleTurnCount++;
 var enemiesAlive = _combatants.Where(c => c.Team == "enemy" && c.Hp > 0).ToList();
 if (enemiesAlive.Count == 0)
 {
@@ -466,25 +596,43 @@ if (seq == _turnSequenceId && _battleRoot.Visible) ExitBattle();
 return;
 }
 var alive = _combatants.Where(c => c.Hp > 0).OrderBy(c => c.Av).ToList();
+if (alive.Count == 0)
+{
+    ExitBattle();
+    return;
+}
 var current = alive[0];
+// Prevent infinite enemy turn loops in higher-danger zones so the player always gets a turn.
+if (current.Team != "party" && _consecutiveEnemyTurns >= 2)
+{
+    var partyFallback = alive.FirstOrDefault(c => c.Team == "party");
+    if (partyFallback != null)
+    {
+        current = partyFallback;
+        _consecutiveEnemyTurns = 0;
+    }
+}
 float dt = current.Av;
 foreach (var c in alive)
 {
-c.Av -= dt;
+    c.Av -= dt;
 }
 UpdateCtbUi();
 if (current.Team == "party")
 {
-_playerTurnActive = true;
-_zoneIndex = 0;
-_spiritLock = false;
-Engine.TimeScale = 0.06; // Slow-mo Vagrant Story / V.A.T.S. window
-_statusBanner.Text = $"{current.Name}'s Turn — Select Target Zone";
-RefreshTargetUi();
+    _consecutiveEnemyTurns = 0;
+    _playerTurnActive = true;
+    _zoneIndex = 0;
+    _spiritLock = false;
+    Engine.TimeScale = 0.06; // Slow-mo Vagrant Story / V.A.T.S. window
+    _statusBanner.Text = $"{current.Name}'s Turn — Select Target Zone";
+    RefreshTargetUi();
+    GD.Print($"[CtbTrace] Party turn active: name={current.Name} battleRootVis={_battleRoot.Visible} visible={Visible}");
 }
 else
 {
-_playerTurnActive = false;
+    _consecutiveEnemyTurns++;
+    _playerTurnActive = false;
 Engine.TimeScale = 1.0;
 _statusBanner.Text = $"{current.Name} executes Arc Strike!";
 TriggerCameraShake(0.2f, 0.12f);
@@ -525,13 +673,16 @@ _zoneTitle.Text = $"ZONE: {z.Data.Label} [{z.Owner.Name}]";
 _hitReadout.Text = $"HIT: {finalHit}% (Base {z.Data.BaseHit}% +{flagBonus + spiritBonus}%) | DMG: {z.Data.DmgMult:0.0}x";
 _tagReadout.Text = $"TAGS: {string.Join(", ", z.Data.ZoneTags)} -> Break: {z.Data.OnBreakTag}";
 _spiritAdvice.Text = $"Spirit Scan: {z.Data.SpiritHint}";
+OnBattleStateChanged?.Invoke();
 }
 private async void ExecutePlayerAttack()
 {
 if (!_playerTurnActive) return;
 int seq = ++_turnSequenceId;
+_battleTurnCount++;
 _playerTurnActive = false;
 Engine.TimeScale = 1.0;
+OnBattleStateChanged?.Invoke();
 var zones = GetActiveZones();
 if (zones.Count == 0) return;
 var z = zones[_zoneIndex % zones.Count];
@@ -544,7 +695,10 @@ audioBus?.Publish("combat.hit", hitPos);
 if (enemy.Hp == 0 && !string.IsNullOrEmpty(z.Data.OnBreakTag))
     audioBus?.Publish("combat.zone_broken", hitPos);
 if (z.Data.ZoneTags.Contains("WEAKPOINT"))
+{
+    _battleReactionsTriggered++;
     audioBus?.Publish("combat.reaction", new ElementalReactionEvent(hitPos, ReactionSignature.GenericFusion));
+}
 BlinkZone(z, 0.25f);
 TriggerCameraShake(0.2f, 0.15f);
 if (z.Data.ZoneTags.Contains("WEAKPOINT"))
@@ -564,12 +718,122 @@ if (seq == _turnSequenceId && _battleRoot.Visible) AdvanceCtb();
 }
 private async void BlinkZone(ActiveZone zone, float duration)
 {
-zone.Material.AlbedoColor = Colors.White;
-await ToSignal(GetTree().CreateTimer(duration, true, false, true), SceneTreeTimer.SignalName.Timeout);
-if (IsInstanceValid(zone.Node))
-{
-zone.Material.AlbedoColor = zone.BaseColor;
+    if (zone.RydiaMaterial != null && IsInstanceValid(zone.RydiaMaterial))
+    {
+        zone.RydiaMaterial.SetShaderParameter("emissive_boost", 2.6f);
+        zone.RydiaMaterial.SetShaderParameter("row7_emissive_boost", 3.0f);
+        zone.RydiaMaterial.SetShaderParameter("wake_accent_color", Colors.White);
+    }
+    else if (zone.Material != null)
+    {
+        zone.Material.AlbedoColor = Colors.White;
+    }
+
+    await ToSignal(GetTree().CreateTimer(duration, true, false, true), SceneTreeTimer.SignalName.Timeout);
+    if (IsInstanceValid(zone.Node))
+        ApplyZoneVisualState(zone);
 }
+
+private (StandardMaterial3D? StdMat, ShaderMaterial? RydiaMat) CreateZoneMaterialPair(string enemyId, Color baseColor)
+{
+    try
+    {
+        var currentZone = CelestialHearts2.Autoloads.ZoneManager.Instance?.CurrentZone;
+        int seed = (enemyId?.GetHashCode() ?? 1337) ^ (currentZone?.DerivedPaletteSeed ?? 42);
+        var tags = new List<string> { "defender", enemyId ?? "enemy" };
+        if (currentZone?.PrimaryTag != null && !string.IsNullOrWhiteSpace(currentZone.PrimaryTag.TagId))
+            tags.Add(currentZone.PrimaryTag.TagId);
+        var ctx = new ZoneVisualContext(seed, currentZone?.Id ?? "battle", tags, Array.Empty<string>());
+        var baseMat = PainterAdeptRydia.CreateVoxelSurfaceMaterial(
+            ctx,
+            useObjectSpace: true,
+            gridRes: 8.0f,
+            cycleFps: 5.5f);
+        if (baseMat != null)
+        {
+            var zoneMat = baseMat.Duplicate() as ShaderMaterial ?? baseMat;
+            zoneMat.SetShaderParameter("wake_accent_color", baseColor);
+            zoneMat.SetShaderParameter("emissive_boost", 0.45f);
+            zoneMat.SetShaderParameter("row7_emissive_boost", 1.45f);
+            return (null, zoneMat);
+        }
+    }
+    catch (Exception ex)
+    {
+        GD.PrintErr($"[CtbEncounter] Rydia enemy material fallback: {ex.Message}");
+    }
+
+    return (new StandardMaterial3D { AlbedoColor = baseColor }, null);
+}
+
+private static Color GetMagicAccentColor(MagicSignature sig) =>
+    sig.Element switch
+    {
+        TerrestrialElement.Aqua => new Color(0.22f, 0.72f, 1.0f),
+        TerrestrialElement.Ignis => new Color(1.0f, 0.38f, 0.16f),
+        TerrestrialElement.Ventus => new Color(0.35f, 1.0f, 0.58f),
+        TerrestrialElement.Terra => new Color(0.92f, 0.74f, 0.25f),
+        _ => sig.Cosmic switch
+        {
+            CosmicPole.Solar => new Color(1.0f, 0.86f, 0.30f),
+            CosmicPole.Lunar => new Color(0.70f, 0.62f, 1.0f),
+            CosmicPole.Astral => new Color(0.30f, 0.95f, 1.0f),
+            CosmicPole.Abyssal => new Color(0.85f, 0.22f, 0.68f),
+            _ => new Color(0.38f, 0.95f, 1.0f)
+        }
+    };
+
+private void ApplyZoneVisualState(ActiveZone zone)
+{
+    if (zone == null || !IsInstanceValid(zone.Node)) return;
+
+    int zoneCount = Mathf.Max(1, zone.Owner?.Zones?.Count ?? 1);
+    int maxZoneHp = Mathf.Max(1, (zone.Owner?.MaxHp ?? 100) / zoneCount);
+    bool isDamaged = !zone.IsBroken && zone.CurrentZoneHp < maxZoneHp * 0.5f;
+
+    if (zone.RydiaMaterial != null && IsInstanceValid(zone.RydiaMaterial))
+    {
+        var sm = zone.RydiaMaterial;
+        if (zone.IsBroken)
+        {
+            sm.SetShaderParameter("grid_res", 4.0f);
+            sm.SetShaderParameter("emissive_boost", 0.12f);
+            sm.SetShaderParameter("row7_emissive_boost", 0.5f);
+            sm.SetShaderParameter("wake_accent_color", zone.BaseColor * 0.32f);
+            zone.Node.SetInstanceShaderParameter("palette_shift", 3.0f);
+        }
+        else if (!zone.PrimedMagic.IsEmpty)
+        {
+            sm.SetShaderParameter("grid_res", 8.0f);
+            sm.SetShaderParameter("emissive_boost", 1.15f);
+            sm.SetShaderParameter("row7_emissive_boost", 2.2f);
+            sm.SetShaderParameter("wake_accent_color", GetMagicAccentColor(zone.PrimedMagic));
+            zone.Node.SetInstanceShaderParameter("palette_shift", 1.0f);
+        }
+        else if (isDamaged)
+        {
+            sm.SetShaderParameter("grid_res", 6.0f);
+            sm.SetShaderParameter("emissive_boost", 0.65f);
+            sm.SetShaderParameter("row7_emissive_boost", 1.25f);
+            sm.SetShaderParameter("wake_accent_color", zone.BaseColor.Lerp(new Color(1.0f, 0.52f, 0.18f), 0.55f));
+            zone.Node.SetInstanceShaderParameter("palette_shift", 2.0f);
+        }
+        else
+        {
+            sm.SetShaderParameter("grid_res", 8.0f);
+            sm.SetShaderParameter("emissive_boost", 0.45f);
+            sm.SetShaderParameter("row7_emissive_boost", 1.45f);
+            sm.SetShaderParameter("wake_accent_color", zone.BaseColor);
+            zone.Node.SetInstanceShaderParameter("palette_shift", 0.0f);
+        }
+    }
+    else if (zone.Material != null)
+    {
+        if (zone.IsBroken) zone.Material.AlbedoColor = zone.BaseColor * 0.32f;
+        else if (!zone.PrimedMagic.IsEmpty) zone.Material.AlbedoColor = GetMagicAccentColor(zone.PrimedMagic);
+        else if (isDamaged) zone.Material.AlbedoColor = zone.BaseColor.Lerp(new Color(1.0f, 0.52f, 0.18f), 0.45f);
+        else zone.Material.AlbedoColor = zone.BaseColor;
+    }
 }
 private void TriggerCameraShake(float duration, float magnitude)
 {
@@ -588,17 +852,60 @@ private int _skillIndex = 0;
 
 // Optional delegate/event to notify AetherWeave & Tracery cleanly without tight coupling:
 public event Action<string, string>? OnNarrativeReactionTriggered;
+public event Action? OnEncounterStarted;
 public event Action<EncounterResult>? OnEncounterFinished;
+public event Action? OnBattleStateChanged;
+
+// Read-only bindings for BattleHudController (direct access to real ActiveZone / Combatant records).
+public Camera3D? BattleCamera => _camera;
+public bool IsBattleVisible => _battleRoot != null && _battleRoot.Visible;
+public bool IsPlayerTurnActive => _playerTurnActive;
+public int SelectedZoneIndex => _zoneIndex;
+public bool IsSpiritLockActive => _spiritLock;
+public IReadOnlyList<ActiveZone> ActiveZones => GetActiveZones();
+public IReadOnlyList<Combatant> GetPredictedTurnOrder(int steps = 6) => PredictTurnOrder(_combatants, steps);
+
+public int ComputeHitChance(ActiveZone z)
+{
+    int flagBonus = (_worldFlags.Contains("STUDIED_CONSTRUCTS") && z.Owner.Tags.Contains("ARMORED")) ? 15 : 0;
+    int spiritBonus = _spiritLock ? 25 : 0;
+    return Mathf.Min(99, z.Data.BaseHit + flagBonus + spiritBonus);
+}
+
+public int ComputePredictedDamage(ActiveZone z) => (int)(28 * z.Data.DmgMult);
+
+public void SelectZone(int index)
+{
+    var zones = GetActiveZones();
+    if (zones.Count == 0) return;
+    _zoneIndex = ((index % zones.Count) + zones.Count) % zones.Count;
+    RefreshTargetUi();
+}
+
+public void TriggerPlayerAttack() => ExecutePlayerAttack();
 
 private string _activeEncounterId = string.Empty;
+
+/// <summary>Keep false so SpitefulCartographer terrain stays visible beneath/around the floating battle arena.</summary>
+[Export] public bool HidePrimaryTerrainInBattle { get; set; } = false;
 
 public void StartEncounter(EncounterRequest request)
 {
     if (request == null) return;
+    _turnSequenceId++; // Cancel any stale timer/tween from previous encounters.
+    _battleTurnCount = 0;
+    _battleReactionsTriggered = 0;
+    _consecutiveEnemyTurns = 0;
     if (EmbeddedInOverworld)
     {
         Visible = true;
         if (_camera != null) _camera.Current = true;
+        PositionBattleArenaSafely(GlobalPosition);
+        if (HidePrimaryTerrainInBattle && SetPrimaryTerrainVisible != null)
+        {
+            SetPrimaryTerrainVisible(false);
+            _hidPrimaryTerrain = true;
+        }
     }
     _activeEncounterId = request.EncounterId;
     _worldFlags.Clear();
@@ -613,23 +920,31 @@ public void StartEncounter(EncounterRequest request)
     }
 
     EnterBattleFromRequest(request);
+    OnEncounterStarted?.Invoke();
     bool isBoss = request.EncounterId != null && request.EncounterId.Contains("boss", StringComparison.OrdinalIgnoreCase);
     GetNodeOrNull<StarLight>("/root/StarLight")?.Publish("combat.state_changed", new CombatTensionEvent(true, 0.65f, isBoss));
 }
 
 private async void EnterBattleFromRequest(EncounterRequest request)
 {
+    int seq = _turnSequenceId;
+    Engine.TimeScale = 1.0;
+    GetViewport()?.GuiReleaseFocus();
     _savedCamPos = _camera.Position;
     var tween = CreateTween();
     tween.TweenProperty(_camera, "fov", 12.0f, 0.28f)
         .SetTrans(Tween.TransitionType.Expo)
         .SetEase(Tween.EaseType.In);
     await ToSignal(tween, Tween.SignalName.Finished);
+    if (seq != _turnSequenceId) return; // Aborted or superseded by a newer encounter.
     _worldRoot.Visible = false;
     _overworldUi.Visible = false;
+    _battleHexField?.SetArenaActive(true);
     _battleRoot.Visible = true;
     _battleUi.Visible = true;
+    if (_battleHud != null) _battleHud.Visible = true;
     _camera.Fov = 35.0f;
+    GD.Print($"[CtbTrace] EnterBattleFromRequest id={request.EncounterId} party={request.Party.Count} enemies={request.Enemies.Count} battleRootVis={_battleRoot.Visible}");
 
     foreach (var entity in _spawnedEntities)
     {
@@ -648,10 +963,16 @@ private async void EnterBattleFromRequest(EncounterRequest request)
     {
         var eData = request.Enemies[idx];
         var enemy = new Combatant(eData.Id, eData.Name, "enemy", eData.Speed, eData.Hp, eData.ActiveTags);
-        var eRoot = new Node3D { Position = new Vector3(idx * 3.0f, 0, -2.0f) };
+        // Drop enemies in from above so placeholder geometries settle cleanly above the hex floor.
+        var eRoot = new Node3D { Position = new Vector3(idx * 3.0f, 3.2f, -2.0f) };
         _battleRoot.AddChild(eRoot);
         _spawnedEntities.Add(eRoot);
         enemy.RootEntity = eRoot;
+
+        var dropTween = CreateTween();
+        dropTween.TweenProperty(eRoot, "position:y", 1.05f, 0.38f)
+            .SetTrans(Tween.TransitionType.Bounce)
+            .SetEase(Tween.EaseType.Out);
         foreach (var zData in eData.Zones)
         {
             Mesh mesh = zData.MeshType == "sphere"
@@ -662,23 +983,27 @@ private async void EnterBattleFromRequest(EncounterRequest request)
                 (byte)zData.ColorRgb[1],
                 (byte)zData.ColorRgb[2]
             );
-            var mat = new StandardMaterial3D { AlbedoColor = baseColor };
+            var (stdMat, rydiaMat) = CreateZoneMaterialPair(enemy.Id, baseColor);
             var zNode = new MeshInstance3D
             {
                 Mesh = mesh,
-                MaterialOverride = mat,
+                MaterialOverride = (Material?)rydiaMat ?? stdMat,
                 Position = new Vector3(zData.Offset[0], zData.Offset[1], zData.Offset[2]),
                 Scale = new Vector3(zData.Scale[0], zData.Scale[1], zData.Scale[2])
             };
             eRoot.AddChild(zNode);
-            enemy.Zones.Add(new ActiveZone
+            var az = new ActiveZone
             {
                 Data = zData,
                 Node = zNode,
-                Material = mat,
+                Material = stdMat,
+                RydiaMaterial = rydiaMat,
                 BaseColor = baseColor,
-                Owner = enemy
-            });
+                Owner = enemy,
+                CurrentZoneHp = Mathf.Max(1, enemy.MaxHp / Mathf.Max(1, eData.Zones.Count))
+            };
+            ApplyZoneVisualState(az);
+            enemy.Zones.Add(az);
         }
         _combatants.Add(enemy);
     }
@@ -697,8 +1022,10 @@ tween.TweenProperty(_camera, "fov", 12.0f, 0.28f)
 await ToSignal(tween, Tween.SignalName.Finished);
 _worldRoot.Visible = false;
 _overworldUi.Visible = false;
+_battleHexField?.SetArenaActive(true);
 _battleRoot.Visible = true;
 _battleUi.Visible = true;
+if (_battleHud != null) _battleHud.Visible = true;
 _camera.Fov = 35.0f;
 LoadFromJson(SampleEncounterJson);
 }
@@ -709,8 +1036,13 @@ Engine.TimeScale = 1.0;
 _playerTurnActive = false;
 _battleRoot.Visible = false;
 _battleUi.Visible = false;
+_battleHexField?.SetArenaActive(false);
+if (_battleHud != null) _battleHud.Visible = false;
+OnBattleStateChanged?.Invoke();
+_battleUi.Visible = false;
 _worldRoot.Visible = true;
 _overworldUi.Visible = true;
+RestorePrimaryTerrain();
 _camera.Fov = 30.0f;
 _camera.Position = _savedCamPos;
 _camera.LookAt(_heroSprite.GlobalPosition, Vector3.Up);
@@ -734,11 +1066,33 @@ if (OnEncounterFinished != null)
         }
     }
 
+    int brokenLimbs = 0;
+    foreach (var c in _combatants)
+    {
+        if (c.Team == "enemy")
+        {
+            foreach (var z in c.Zones)
+                if (z.IsBroken) brokenLimbs++;
+        }
+    }
+
+    bool isVictory = anyPartyAlive && !anyEnemyAlive;
+    var previewReward = CelestialHearts2.Systems.CharacterSheet.ProgressionCalculator.ComputeCombatRewards(
+        new CelestialHearts2.Systems.CharacterSheet.CombatRewardInput(
+            Victory: isVictory,
+            BrokenLimbCount: brokenLimbs,
+            ReactionTriggers: _battleReactionsTriggered,
+            TurnCount: Mathf.Max(1, _battleTurnCount)));
+    GD.Print($"[CombatRewards] victory={isVictory} limbs={brokenLimbs} reactions={_battleReactionsTriggered} turns={Mathf.Max(1, _battleTurnCount)} -> +{previewReward.XpGained} XP / +{previewReward.JobJpGained} JP");
+
     OnEncounterFinished.Invoke(new EncounterResult
     {
         EncounterId = _activeEncounterId,
-        Victory = anyPartyAlive && !anyEnemyAlive,
-        RemainingPartyHp = remainingHp
+        Victory = isVictory,
+        RemainingPartyHp = remainingHp,
+        BrokenLimbCount = brokenLimbs,
+        ReactionTriggers = _battleReactionsTriggered,
+        TurnCount = Mathf.Max(1, _battleTurnCount)
     });
 }
 }
@@ -770,7 +1124,7 @@ _camera.VOffset = 0f;
 }
 }
 }
-public override void _UnhandledInput(InputEvent @event)
+public override void _Input(InputEvent @event)
 {
 if (@event is not InputEventKey keyEvent || !keyEvent.Pressed || keyEvent.Echo)
 return;
@@ -780,6 +1134,10 @@ EnterBattle();
 }
 else if (_battleRoot.Visible)
 {
+if (keyEvent.Keycode == Key.Tab || keyEvent.Keycode == Key.Enter || keyEvent.Keycode == Key.KpEnter || keyEvent.Keycode == Key.Space || keyEvent.Keycode == Key.J)
+{
+    GD.Print($"[CtbTrace] Key={keyEvent.Keycode} playerTurnActive={_playerTurnActive} battleRootVis={_battleRoot.Visible} timeScale={Engine.TimeScale}");
+}
 if (keyEvent.Keycode == Key.Tab && _playerTurnActive)
 {
 _zoneIndex++;
@@ -791,14 +1149,17 @@ else if (keyEvent.Keycode == Key.G && _playerTurnActive)
 _spiritLock = !_spiritLock;
 Engine.TimeScale = _spiritLock ? 0.02 : 0.06;
 RefreshTargetUi();
+GetViewport().SetInputAsHandled();
 }
-else if ((keyEvent.Keycode == Key.Enter || keyEvent.Keycode == Key.KpEnter) && _playerTurnActive)
+else if ((keyEvent.Keycode == Key.Enter || keyEvent.Keycode == Key.KpEnter || keyEvent.Keycode == Key.Space || keyEvent.Keycode == Key.J) && _playerTurnActive)
 {
 ExecutePlayerAttack();
+GetViewport().SetInputAsHandled();
 }
 else if (keyEvent.Keycode == Key.Escape)
 {
 ExitBattle();
+GetViewport().SetInputAsHandled();
 }
 }
 }

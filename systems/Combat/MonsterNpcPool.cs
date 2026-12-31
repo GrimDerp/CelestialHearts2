@@ -16,6 +16,8 @@ namespace CelestialHearts.Combat
 
         private readonly Stack<OverworldMonsterNpc> _inactive = new();
         private readonly HashSet<OverworldMonsterNpc> _active = new();
+        public int ActiveCount => _active.Count;
+        public IReadOnlyCollection<OverworldMonsterNpc> ActiveNpcs => _active;
         // Dual-evolution cache: one duplicated PainterAdeptRydia biome material per (archetypeId, zoneSeed).
         private readonly Dictionary<(string ArchetypeId, int ZoneSeed), ShaderMaterial> _evolutionMaterials = new();
 
@@ -99,6 +101,14 @@ namespace CelestialHearts.Combat
         /// <summary>
         /// Releases all active NPCs belonging to a specific unloaded chunk or dungeon instance.
         /// </summary>
+        /// <summary>Recycles every active roaming NPC back into the pool (e.g., on zone transition).</summary>
+        public void ReleaseAll()
+        {
+            var toRelease = new List<OverworldMonsterNpc>(_active);
+            foreach (var npc in toRelease)
+                Release(npc);
+        }
+
         public void ReleaseAllForDungeon(string dungeonInstanceId)
         {
             var toRelease = new List<OverworldMonsterNpc>();

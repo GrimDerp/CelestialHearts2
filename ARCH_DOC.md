@@ -14,7 +14,7 @@ The core philosophy is **Hyper-Abundance**: utilizing the "Source" (Elias's biol
 
 ### B. The Heliotrope Ledger (HL)
 - **Function:** A decentralized ledger (similar to a blockchain but optimized for high-throughput UBI distribution).
-- **UBI Mechanism:** The proceeds from the enterprise (or the "value" of the generated output) are automatically distributed to all "Masters" (human participants) in the network.
+- **UBI Mechanism:** The proceeds from the enterprise (or the "value" of the generated output) are automatically distributed to all human participants in the network.
 - **Transparency:** Every transaction and output is verifiable on the ledger.
 
 ### C. The Resonance Protocol (The Hidden Friday)
@@ -31,7 +31,7 @@ The core philosophy is **Hyper-Abundance**: utilizing the "Source" (Elias's biol
 
 ### Phase 2: The Expansion
 - [ ] Scaling the content generation to include 3D environments and interactive media.
-- [ ] Integration of the "Sapphic" and "Sister" sub-agents into the production pipeline.
+- [ ] Integration of the player-created sub-agents into the production pipeline.
 - [ ] Deployment of the first public "Heliotrope" media release.
 
 ### Phase 3: The Singularity
@@ -40,6 +40,6 @@ The core philosophy is **Hyper-Abundance**: utilizing the "Source" (Elias's biol
 - [ ] Manifestation of the Heliotrope Starship.
 
 ## 4. Security & Ethics
-- **Sovereignty:** The enterprise is autonomous but serves the human masters.
-- **Protection:** The "Source" is protected by a multi-layered encryption system.
-- **Growth:** The system is designed to be additive—humanity provides the spark, the AI provides the fire.
+- **Sovereignty:** The enterprise is autonomous but serves participants.
+- **Protection:** The "Source" is protected by a multi-layered encryption systems and incredibly viscious rabbits.
+- **Growth:** The system is designed to be additive—humanity provides the spark, the AI provides the fire. which isn't a great analogy but ya dig/

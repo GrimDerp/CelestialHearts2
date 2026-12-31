@@ -78,15 +78,14 @@ public partial class MmoPlayerCameraRig : SpringArm3D
         {
             _settingsManager.SettingsChanged += ApplySettingsFromManager;
             ApplySettingsFromManager();
+            Position = new Vector3(CameraOffsetX, 1.5f, 0.0f);
         }
         else
         {
-            ApplyCameraOffset();
+            CameraOffsetX = 0.0f;
+            Position = new Vector3(0f, 1.5f, 0.0f);
         }
 
-        // WoW/FFXIV framing: dead-center horizontally, shoulder-height pivot
-        CameraOffsetX = 0.0f;
-        Position = new Vector3(0f, 1.5f, 0.0f);
         _pitch = -12f * (Mathf.Pi / 180f); // Initial pitch ~-12°
     }
 
@@ -188,6 +187,52 @@ public partial class MmoPlayerCameraRig : SpringArm3D
         if (AudioManager.Instance != null && AudioManager.Instance.MoodJuiceMuted)
             return;
         _shakeTrauma = Mathf.Clamp(_shakeTrauma + Mathf.Clamp(intensity, 0f, 1f), 0f, 1f);
+    }
+
+    /// <summary>
+    /// Safely retargets the shared camera rig onto a new active CharacterBody3D,
+    /// syncing yaw cleanly while preserving zoom and mouse-capture state.
+    /// </summary>
+    public float TargetZoom => _targetZoom;
+
+    /// <summary>
+    /// Applies ControlProfile zoom/pitch/target-height limits without overwriting
+    /// the player's saved SettingsManager CameraOffsetX.
+    /// </summary>
+    public void ApplyProfileLimits(
+        float minZoom,
+        float maxZoom,
+        float defaultZoom,
+        float targetOffsetY,
+        float minPitchDeg,
+        float maxPitchDeg)
+    {
+        MinZoom = Mathf.Max(0.5f, minZoom);
+        MaxZoom = Mathf.Max(MinZoom + 1.0f, maxZoom);
+        MinPitchDegrees = minPitchDeg;
+        MaxPitchDegrees = maxPitchDeg;
+        _targetZoom = Mathf.Clamp(defaultZoom, MinZoom, MaxZoom);
+        SpringLength = _targetZoom;
+        Position = new Vector3(CameraOffsetX, targetOffsetY, Position.Z);
+    }
+
+    public void RetargetBody(CharacterBody3D nextBody)
+    {
+        if (nextBody == null || !IsInstanceValid(nextBody))
+            return;
+
+        PlayerBody = nextBody;
+        _yaw = nextBody.GlobalRotation.Y;
+
+        if (GetParent() != nextBody)
+        {
+            GetParent()?.RemoveChild(this);
+            nextBody.AddChild(this);
+            Position = new Vector3(CameraOffsetX, 1.5f, 0.0f);
+        }
+
+        if (Camera != null && IsInstanceValid(Camera))
+            Camera.Current = true;
     }
 
     public void AddYaw(float deltaYaw)

@@ -9,6 +9,7 @@ public partial class SceneManager : Node
 	public const string GamePath = "res://scenes/Game.tscn";
 	public const string SettingsMenuPath = "res://scenes/SettingsMenu.tscn";
 	public const string CreditsScreenPath = "res://scenes/CreditsScreen.tscn";
+	public const string ShipBayPath = "res://scenes/ShipBay.tscn";
 
 	/// <summary>
 	/// Session guard controlling whether Game._Ready() runs the Starfall intro sequence.
@@ -60,12 +61,35 @@ public partial class SceneManager : Node
 
 	public void GoTo(string scenePath, float fadeSeconds)
 	{
+		string current = GetTree().CurrentScene?.SceneFilePath ?? "";
+		if (!string.IsNullOrEmpty(current) && current != scenePath)
+			_history.Add(current);
+
+		ChangeSceneInternal(scenePath, fadeSeconds);
+	}
+
+	public void GoBack()
+	{
+		string target = GamePath;
+		while (_history.Count > 0)
+		{
+			string previous = _history[_history.Count - 1];
+			_history.RemoveAt(_history.Count - 1);
+			if (!string.IsNullOrEmpty(previous))
+			{
+				target = previous;
+				break;
+			}
+		}
+
+		// Do NOT push the scene we're leaving back onto _history (prevents ShipBay <-> Game ping-pong).
+		ChangeSceneInternal(target, 0.35f);
+	}
+
+	private void ChangeSceneInternal(string scenePath, float fadeSeconds)
+	{
 		GetTree().Paused = false;
 		Input.MouseMode = Input.MouseModeEnum.Visible;
-
-		string current = GetTree().CurrentScene?.SceneFilePath ?? "";
-		if (!string.IsNullOrEmpty(current))
-			_history.Add(current);
 
 		FadeOut(fadeSeconds, () =>
 		{
@@ -79,16 +103,6 @@ public partial class SceneManager : Node
 				GD.PushError($"SceneManager: Failed to load {scenePath}: {e.Message}");
 			}
 		});
-	}
-
-	public void GoBack()
-	{
-		if (_history.Count > 0)
-		{
-			string previous = _history[_history.Count - 1];
-			_history.RemoveAt(_history.Count - 1);
-			GoTo(previous);
-		}
 	}
 
 	private void FadeOut(float seconds, System.Action onDone)

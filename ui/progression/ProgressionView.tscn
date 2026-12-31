@@ -1,0 +1,172 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/progression/ProgressionTreeController.cs" id="1_progtree"]
+[ext_resource type="Script" path="res://ui/theme/AeroCyberPanel.cs" id="2_aeropanel"]
+
+[node name="ProgressionView" type="Control" node_paths=PackedStringArray("ContainmentCanvas", "InspectorPanel", "InspectorTitleLabel", "InspectorDescLabel", "InspectorTagLabel", "UnlockHoldBar", "AvailablePointsLabel")]
+texture_filter = 1
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("1_progtree")
+ContainmentCanvas = NodePath("MainMargin/RootVBox/WorkspaceHBox/TreeGlassFrame/TreeMargin/ContainmentCanvas")
+InspectorPanel = NodePath("MainMargin/RootVBox/WorkspaceHBox/InspectorPanel")
+InspectorTitleLabel = NodePath("MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin/InspectorVBox/InspectorTitleLabel")
+InspectorDescLabel = NodePath("MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin/InspectorVBox/InspectorDescLabel")
+InspectorTagLabel = NodePath("MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin/InspectorVBox/InspectorTagLabel")
+UnlockHoldBar = NodePath("MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin/InspectorVBox/UnlockHoldBar")
+AvailablePointsLabel = NodePath("MainMargin/RootVBox/TopBarFrame/TopBarMargin/TopBarHBox/AvailablePointsLabel")
+
+[node name="MainMargin" type="MarginContainer" parent="."]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+theme_override_constants/margin_left = 28
+theme_override_constants/margin_top = 24
+theme_override_constants/margin_right = 28
+theme_override_constants/margin_bottom = 24
+
+[node name="RootVBox" type="VBoxContainer" parent="MainMargin"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="TopBarFrame" type="PanelContainer" parent="MainMargin/RootVBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(0, 52)
+layout_mode = 2
+script = ExtResource("2_aeropanel")
+ChamferPixels = 12.0
+BorderPixels = 1.5
+
+[node name="TopBarMargin" type="MarginContainer" parent="MainMargin/RootVBox/TopBarFrame"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 8
+
+[node name="TopBarHBox" type="HBoxContainer" parent="MainMargin/RootVBox/TopBarFrame/TopBarMargin"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/separation = 16
+
+[node name="BranchTitleLabel" type="Label" parent="MainMargin/RootVBox/TopBarFrame/TopBarMargin/TopBarHBox"]
+texture_filter = 1
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_colors/font_color = Color(0.22, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "FLUX.MATRIX // AETHER WEAVE PROGRESSION"
+vertical_alignment = 1
+
+[node name="AvailablePointsLabel" type="Label" parent="MainMargin/RootVBox/TopBarFrame/TopBarMargin/TopBarHBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.75, 0.23, 1)
+theme_override_font_sizes/font_size = 16
+text = "PERK PTS // 05"
+vertical_alignment = 1
+
+[node name="WorkspaceHBox" type="HBoxContainer" parent="MainMargin/RootVBox"]
+texture_filter = 1
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_constants/separation = 16
+
+[node name="TreeGlassFrame" type="PanelContainer" parent="MainMargin/RootVBox/WorkspaceHBox"]
+texture_filter = 1
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_stretch_ratio = 2.4
+script = ExtResource("2_aeropanel")
+ChamferPixels = 16.0
+BorderPixels = 1.5
+
+[node name="TreeMargin" type="MarginContainer" parent="MainMargin/RootVBox/WorkspaceHBox/TreeGlassFrame"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/margin_left = 16
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 16
+theme_override_constants/margin_bottom = 16
+
+[node name="ContainmentCanvas" type="Control" parent="MainMargin/RootVBox/WorkspaceHBox/TreeGlassFrame/TreeMargin"]
+texture_filter = 1
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 3
+
+[node name="InspectorPanel" type="PanelContainer" parent="MainMargin/RootVBox/WorkspaceHBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(320, 0)
+layout_mode = 2
+size_flags_horizontal = 3
+script = ExtResource("2_aeropanel")
+ChamferPixels = 14.0
+BorderPixels = 1.5
+
+[node name="InspectorMargin" type="MarginContainer" parent="MainMargin/RootVBox/WorkspaceHBox/InspectorPanel"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/margin_left = 18
+theme_override_constants/margin_top = 16
+theme_override_constants/margin_right = 18
+theme_override_constants/margin_bottom = 16
+
+[node name="InspectorVBox" type="VBoxContainer" parent="MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin"]
+texture_filter = 1
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="InspectorHeader" type="Label" parent="MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin/InspectorVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(0.22, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 12
+text = "NODE.TELEMETRY // FLUX SOCKET"
+
+[node name="InspectorTitleLabel" type="Label" parent="MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin/InspectorVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 18
+text = "SELECT A NODE"
+autowrap_mode = 3
+
+[node name="InspectorTagLabel" type="Label" parent="MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin/InspectorVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.75, 0.23, 1)
+theme_override_font_sizes/font_size = 13
+text = "TAG UNLOCK: --"
+
+[node name="InspectorDescLabel" type="Label" parent="MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin/InspectorVBox"]
+texture_filter = 1
+layout_mode = 2
+size_flags_vertical = 3
+theme_override_colors/font_color = Color(0.84, 0.92, 1, 1)
+theme_override_font_sizes/font_size = 14
+text = "Highlight any node inside the Flux Matrix to preview stat deltas and hold Confirm to attune."
+autowrap_mode = 3
+
+[node name="HoldPromptLabel" type="Label" parent="MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin/InspectorVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(0.22, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 11
+text = "HOLD [CONFIRM / SPACE] TO ATTUNE NODE"
+
+[node name="UnlockHoldBar" type="ProgressBar" parent="MainMargin/RootVBox/WorkspaceHBox/InspectorPanel/InspectorMargin/InspectorVBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(0, 12)
+layout_mode = 2
+show_percentage = false

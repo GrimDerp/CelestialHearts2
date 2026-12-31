@@ -1,6 +1,8 @@
 using Godot;
 using System.Collections.Generic;
 using CelestialHearts2.Autoloads;
+using CelestialHearts2.Systems.CharacterSheet;
+using CelestialHearts2.Systems.Combat;
 using CelestialHearts2.Systems.Tracery;
 
 namespace CelestialHearts2.Systems.SpitefulCartography;
@@ -12,14 +14,28 @@ public partial class SkylineScatter : Node3D
         public int Index;
         public MeshInstance3D Box;
         public OmniLight3D Beacon;
+        public DestructibleScatterBody HitBody;
         public bool InUse;
+        public float GroundY;
+        public float TargetY;
+        public float TargetHeight = 1f;
+        public Vector3 TargetScale = Vector3.One;
+        public float GrowProgress = 1f;
+        public bool IsGrowing;
+        public float Hp = 100f;
+        public float MaxHp = 100f;
+        public string PersistKey = string.Empty;
     }
 
+    /// <summary>Future extension hook for spawning loot crystals, salvage, or chain-reaction VFX.</summary>
+    public event System.Action<Vector3, string, float> StructureDestroyed;
+
     [Export] public int PoolSize { get; set; } = 64;
-    [Export] public float SpawnRadius { get; set; } = 128f;
-    [Export] public float RecycleRadius { get; set; } = 256f;
+    [Export] public float SpawnRadius { get; set; } = 192f;
+    [Export] public float RecycleRadius { get; set; } = 320f;
     [Export] public float ScatterCellSize { get; set; } = 64f;
     [Export(PropertyHint.Range, "0.05,1.0,0.05")] public float SpawnChance { get; set; } = 0.69f;
+    [Export] public float GrowInDurationSeconds { get; set; } = 0.65f;
 
     /// <summary>Optional terrain height lookup (x, z) -> y so structures sit flush on hills.</summary>
     public System.Func<float, float, float> SampleTerrainHeight { get; set; }
@@ -48,6 +64,8 @@ public partial class SkylineScatter : Node3D
     private readonly Dictionary<Vector2I, FloatingSlot> _activeFloating = new();
     private readonly Dictionary<Vector2I, OvergrownVaultPool.VaultSlot> _activeVaults = new();
     private readonly List<(Vector2I cell, float distSq)> _candidates = new();
+    private readonly HashSet<string> _destroyedKeys = new();
+    private readonly FifoDebrisPoolTracker<RigidBody3D> _debrisPool = new(48);
     private int _worldSeed;
     private string _zoneId;
     private Color[] _palette16;
@@ -103,8 +121,121 @@ public partial class SkylineScatter : Node3D
             };
             box.AddChild(beacon);
 
+            var hitBody = new DestructibleScatterBody
+            {
+                Name = "HitBody",
+                SlotIndex = i,
+                CollisionLayer = 0,
+                CollisionMask = 0,
+                OnHit = HandleSlotHit
+            };
+            box.AddChild(hitBody);
+
             box.Visible = false;
-            _pool.Add(new ScatterSlot { Index = i, Box = box, Beacon = beacon, InUse = false });
+            _pool.Add(new ScatterSlot { Index = i, Box = box, Beacon = beacon, HitBody = hitBody, InUse = false });
+        }
+    }
+
+    private void HandleSlotHit(int slotIndex, BusterHitContext hit)
+    {
+        if (slotIndex < 0 || slotIndex >= _pool.Count)
+            return;
+        var slot = _pool[slotIndex];
+        if (!slot.InUse || !slot.Box.Visible || slot.Hp <= 0f)
+            return;
+
+        float mult = hit.Config.IsDefenderBolt ? 3.0f
+            : hit.Config.BlastRadius > 0f ? 2.5f
+            : hit.Config.Kind == ShotKind.ChargedBuster ? 1.75f
+            : 1.0f;
+        float dmg = Mathf.Max(1f, hit.Config.Damage * mult);
+        slot.Hp -= dmg;
+        if (slot.HitBody != null)
+            slot.HitBody.CurrentHp = slot.Hp;
+
+        Color debrisCol = _palette16 != null && _palette16.Length > 8
+            ? _palette16[8 + (slotIndex % 4)]
+            : Colors.Cyan;
+
+        if (slot.Hp > 0f)
+        {
+            // Subtle impact shudder + small chip debris.
+            Vector3 baseScale = slot.Box.Scale;
+            var tween = CreateTween();
+            tween.TweenProperty(slot.Box, "scale", baseScale * 1.04f, 0.05f);
+            tween.TweenProperty(slot.Box, "scale", baseScale, 0.08f);
+            SpawnDebrisBurst(hit.Point, hit.Normal, debrisCol, 2, 3.0f);
+            return;
+        }
+
+        ShatterSlot(slot, hit.Point, hit.Normal, debrisCol);
+    }
+
+    private void ShatterSlot(ScatterSlot slot, Vector3 hitPoint, Vector3 hitNormal, Color color)
+    {
+        if (!string.IsNullOrEmpty(slot.PersistKey))
+            _destroyedKeys.Add(slot.PersistKey);
+
+        slot.Hp = 0f;
+        if (slot.HitBody != null)
+        {
+            slot.HitBody.CurrentHp = 0f;
+            slot.HitBody.CollisionLayer = 0;
+        }
+        slot.Box.Visible = false;
+        if (slot.Beacon != null)
+            slot.Beacon.Visible = false;
+
+        Vector3 center = slot.Box.GlobalPosition;
+        SpawnDebrisBurst(hitPoint.DistanceTo(center) < 12f ? hitPoint : center, hitNormal, color, 8, 6.5f);
+
+        // Award direct XP now; loot/crystal pickups plug into TrySpawnLootDrop / StructureDestroyed later.
+        CharacterSheetManager.Instance?.AwardXp(10);
+        StarLight.Instance?.EmitAction(
+            "scatter_destroyed",
+            nameof(SkylineScatter),
+            new Dictionary<string, string>
+            {
+                ["persist_key"] = slot.PersistKey,
+                ["max_hp"] = slot.MaxHp.ToString("F0", System.Globalization.CultureInfo.InvariantCulture)
+            });
+
+        StructureDestroyed?.Invoke(center, slot.PersistKey, slot.MaxHp);
+        TrySpawnLootDrop(center, slot.PersistKey, slot.MaxHp);
+    }
+
+    /// <summary>
+    /// Extension seam for future physical salvage/crystal pickups on monolith shatter.
+    /// Currently a deliberate no-op (XP is awarded directly).
+    /// </summary>
+    protected virtual void TrySpawnLootDrop(Vector3 worldPos, string persistKey, float maxHp) { }
+
+    private void SpawnDebrisBurst(Vector3 worldPos, Vector3 normal, Color color, int count, float forceScale)
+    {
+        var mat = new StandardMaterial3D { AlbedoColor = color, Roughness = 0.72f };
+        var box = new BoxMesh { Size = new Vector3(0.45f, 0.36f, 0.45f) };
+        var shape = new BoxShape3D { Size = new Vector3(0.45f, 0.36f, 0.45f) };
+        var rng = new RandomNumberGenerator { Seed = (ulong)(uint)System.Environment.TickCount };
+
+        for (int i = 0; i < count; i++)
+        {
+            var body = new RigidBody3D
+            {
+                Mass = 0.5f,
+                // Visual-only debris: zero player snagging.
+                CollisionLayer = 0,
+                CollisionMask = 1
+            };
+            body.AddChild(new MeshInstance3D { Mesh = box, MaterialOverride = mat });
+            body.AddChild(new CollisionShape3D { Shape = shape });
+            AddChild(body);
+            body.GlobalPosition = worldPos + new Vector3(rng.RandfRange(-0.6f, 0.6f), 0.25f, rng.RandfRange(-0.6f, 0.6f));
+
+            Vector3 dir = (normal + new Vector3(rng.RandfRange(-0.9f, 0.9f), rng.RandfRange(0.4f, 1.3f), rng.RandfRange(-0.9f, 0.9f))).Normalized();
+            body.ApplyCentralImpulse(dir * rng.RandfRange(forceScale * 0.6f, forceScale * 1.4f));
+
+            if (_debrisPool.TryPush(body, out var evicted) && evicted != null && IsInstanceValid(evicted))
+                evicted.QueueFree();
         }
     }
 
@@ -114,7 +245,8 @@ public partial class SkylineScatter : Node3D
             return;
 
         // Gentle deterministic bob + slow spin for additive floating monoliths/asteroids.
-        _floatTime = (_floatTime + (float)delta) % 628.3185f;
+        float dt = (float)delta;
+        _floatTime = (_floatTime + dt) % 628.3185f;
         foreach (var kvp in _activeFloating)
         {
             var fs = kvp.Value;
@@ -122,7 +254,26 @@ public partial class SkylineScatter : Node3D
                 continue;
             float bob = Mathf.Sin(_floatTime * 0.65f + fs.BobPhase) * fs.BobAmp;
             fs.Mesh.Position = new Vector3(fs.BasePos.X, fs.BasePos.Y + bob, fs.BasePos.Z);
-            fs.Mesh.RotateY(fs.RotSpeed * (float)delta);
+            fs.Mesh.RotateY(fs.RotSpeed * dt);
+        }
+
+        // Smooth grow-in animation for newly spawned skyline monoliths & cluster pillars.
+        float growInv = 1f / Mathf.Max(0.1f, GrowInDurationSeconds);
+        for (int i = 0; i < _pool.Count; i++)
+        {
+            var s = _pool[i];
+            if (!s.InUse || !s.IsGrowing || s.Box == null || !GodotObject.IsInstanceValid(s.Box))
+                continue;
+
+            s.GrowProgress = Mathf.Min(1f, s.GrowProgress + dt * growInv);
+            float eased = 1f - Mathf.Pow(1f - s.GrowProgress, 3f);
+            float curY = Mathf.Lerp(s.GroundY, s.TargetY, eased);
+            float curScaleY = Mathf.Lerp(s.TargetScale.Y * 0.05f, s.TargetScale.Y, eased);
+            Vector3 p = s.Box.GlobalPosition;
+            s.Box.GlobalPosition = new Vector3(p.X, curY, p.Z);
+            s.Box.Scale = new Vector3(s.TargetScale.X, curScaleY, s.TargetScale.Z);
+            if (s.GrowProgress >= 1f)
+                s.IsGrowing = false;
         }
 
         Vector3 pos = Target.GlobalPosition;
@@ -227,7 +378,8 @@ public partial class SkylineScatter : Node3D
                         clusterIdx,
                         new Vector3(wx, wy, wz),
                         SampleTerrainHeight,
-                        out var handle))
+                        out var handle,
+                        destroyedKeys: _destroyedKeys))
                     {
                         handles.Add(handle);
                     }
@@ -276,7 +428,8 @@ public partial class SkylineScatter : Node3D
                         vaultSeed,
                         rimWorld,
                         SampleTerrainHeight,
-                        out var rimHandle))
+                        out var rimHandle,
+                        destroyedKeys: _destroyedKeys))
                     {
                         _activeClusters[cell] = new List<SkylineClusterSpawner.ClusterHandle> { rimHandle };
                     }
@@ -307,7 +460,7 @@ public partial class SkylineScatter : Node3D
             case 0 or 1: baseScale = rng.RandfRange(2.0f, 7.0f); break;   // AmbientRock/Pillar (small)
             case 2 or 3 or 4: baseScale = rng.RandfRange(8.0f, 18.0f); break; // Ruins/Temple/Citadel (medium)
             case 5 or 6: baseScale = rng.RandfRange(12.0f, 24.0f); break; // Shrine/Monument (large)
-            case 7 or 8: baseScale = rng.RandfRange(16.0f, 30.0f); break; // Dungeon/Fortress (huge)
+            case 7 or 8: baseScale = rng.RandfRange(10.0f, 15.0f); break; // Dungeon/Fortress (largest subset halved)
             default: baseScale = rng.RandfRange(5.0f, 15.0f); break;
         }
 
@@ -320,8 +473,33 @@ public partial class SkylineScatter : Node3D
         float worldZ = (cell.Y + 0.5f) * ScatterCellSize + rng.RandfRange(-halfCell + depth * 0.5f, halfCell - depth * 0.5f);
         float groundY = SampleTerrainHeight?.Invoke(worldX, worldZ) ?? 4.0f;
 
-		slot.Box.Scale = new Vector3(width, height, depth);
-		slot.Box.Position = new Vector3(worldX, groundY + height * 0.5f - sink, worldZ);
+		string persistKey = $"{_zoneId}:simple:{cell.X}:{cell.Y}";
+		if (_destroyedKeys.Contains(persistKey))
+		{
+			slot.InUse = false;
+			return;
+		}
+
+		float maxHp = Mathf.Clamp(width * height * 0.45f, 35f, 320f);
+		slot.PersistKey = persistKey;
+		slot.MaxHp = maxHp;
+		slot.Hp = maxHp;
+		if (slot.HitBody != null)
+		{
+			slot.HitBody.PersistKey = persistKey;
+			slot.HitBody.MaxHp = maxHp;
+			slot.HitBody.CurrentHp = maxHp;
+			slot.HitBody.CollisionLayer = 1;
+		}
+
+		slot.GroundY = groundY;
+		slot.TargetHeight = height;
+		slot.TargetScale = new Vector3(width, height, depth);
+		slot.TargetY = groundY + height * 0.5f - sink;
+		slot.GrowProgress = 0f;
+		slot.IsGrowing = true;
+		slot.Box.Scale = new Vector3(width, height * 0.05f, depth);
+		slot.Box.Position = new Vector3(worldX, groundY, worldZ);
 		slot.Box.Rotation = new Vector3(0f, rng.RandfRange(0f, Mathf.Tau), 0f);
 		// Beacon is a child of the scaled Box, so local Y=0.5 is the top face.
 		slot.Beacon.Position = new Vector3(0f, 0.5f + (1f / Mathf.Max(height, 0.1f)), 0f);
@@ -334,12 +512,69 @@ public partial class SkylineScatter : Node3D
         GD.Print($"[Herringbone] cell={cell} origin={hb.Origin} orient={hb.Orientation} half={hb.HalfIndex} edges(N:{hb.NorthEdgeA}/{hb.NorthEdgeB} S:{hb.SouthEdgeA}/{hb.SouthEdgeB} W:{hb.WestEdgeA}/{hb.WestEdgeB} E:{hb.EastEdgeA}/{hb.EastEdgeB})");
     }
 
+    public void RebuildForZone(CelestialHearts2.Systems.Zones.Zone zone, IReadOnlyCollection<string> tags)
+    {
+        if (zone == null) return;
+
+        var allCells = new List<Vector2I>(_active.Keys);
+        foreach (var c in _activeClusters.Keys)
+            if (!allCells.Contains(c)) allCells.Add(c);
+        foreach (var c in _activeVaults.Keys)
+            if (!allCells.Contains(c)) allCells.Add(c);
+        foreach (var c in _activeFloating.Keys)
+            if (!allCells.Contains(c)) allCells.Add(c);
+        foreach (var c in allCells)
+            ReleaseScatter(c);
+
+        _destroyedKeys.Clear();
+        _worldSeed = zone.DerivedPaletteSeed;
+        _zoneId = zone.Id;
+
+        var ctx = new ZoneVisualContext(
+            _worldSeed,
+            _zoneId,
+            tags ?? System.Array.Empty<string>(),
+            System.Array.Empty<string>());
+        var palette = PixelPaletteForge.ForContext(ctx);
+        _palette16 = palette.Colors;
+        _clusterRecipe = SkylineClusterRecipe.Default(_worldSeed, _zoneId);
+        _zoneMeshBank = SpherifiedCubeMeshForge.BakeZoneBank(_worldSeed, _zoneId, variantCount: 4);
+
+        for (int i = 0; i < _pool.Count; i++)
+        {
+            var s = _pool[i];
+            Color accent = _palette16[8 + (i % 4)];
+            if (s.Box != null && GodotObject.IsInstanceValid(s.Box))
+            {
+                if (s.Box.MaterialOverride is ShaderMaterial sm)
+                    PainterAdeptRydia.RefreshZoneSurfaceMaterial(sm, ctx);
+                else
+                    s.Box.MaterialOverride = CreateBeaconMaterial(accent);
+            }
+            if (s.Beacon != null && GodotObject.IsInstanceValid(s.Beacon))
+                s.Beacon.LightColor = accent;
+        }
+        for (int i = 0; i < _floatingPool.Count; i++)
+        {
+            var fs = _floatingPool[i];
+            Color accent = _palette16[8 + (i % 4)];
+            if (fs.Mesh != null && GodotObject.IsInstanceValid(fs.Mesh))
+            {
+                if (fs.Mesh.MaterialOverride is ShaderMaterial sm)
+                    PainterAdeptRydia.RefreshZoneSurfaceMaterial(sm, ctx);
+                else
+                    fs.Mesh.MaterialOverride = CreateBeaconMaterial(accent);
+            }
+        }
+    }
+
     private void ReleaseScatter(Vector2I cell)
     {
         if (_active.TryGetValue(cell, out var slot))
         {
             _active.Remove(cell);
             slot.Box.Visible = false;
+            if (slot.HitBody != null) slot.HitBody.CollisionLayer = 0;
             slot.InUse = false;
         }
 

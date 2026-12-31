@@ -42,10 +42,90 @@ public partial class StarShipEvolutionDriver : Node
     private string _dominantFlux = "AstralFlux";
 
     public float EvolutionT { get; private set; }
+    public int UnlockedTier { get; private set; } // 0=Primitive, 1=Nes8, 2=Snes16, 3=Bit32
+    public int DamagePenaltySteps { get; private set; }
+    public int EffectiveTier => Math.Clamp(UnlockedTier - DamagePenaltySteps, 0, 3);
+
+    /// <summary>Fired whenever EffectiveTier changes: (prevTier, nextTier, isDamageRevert).</summary>
+    public event Action<int, int, bool>? EffectiveTierChanged;
+
+    public static float GridResForTier(int tier) => Math.Clamp(tier, 0, 3) switch
+    {
+        0 => 4.0f,
+        1 => 6.0f,
+        2 => 12.0f,
+        _ => 24.0f
+    };
+
+    public void SetUnlockedTier(int tier, StarLight? starLight = null)
+    {
+        int prevEffective = EffectiveTier;
+        UnlockedTier = Math.Clamp(tier, 0, 3);
+        int nextEffective = EffectiveTier;
+
+        if (_activeMaterial != null)
+            _activeMaterial.SetShaderParameter("evolution_t", (float)nextEffective);
+        EvolutionT = nextEffective;
+
+        if (nextEffective != prevEffective)
+            EffectiveTierChanged?.Invoke(prevEffective, nextEffective, false);
+
+        (starLight ?? GetNodeOrNull<StarLight>("/root/StarLight"))?.EmitAction(
+            "fidelity_tier_changed",
+            nameof(StarShipEvolutionDriver),
+            new Dictionary<string, string>
+            {
+                ["unlocked_tier"] = UnlockedTier.ToString(),
+                ["effective_tier"] = nextEffective.ToString()
+            });
+    }
+
+    public void UpdateHealthRatio(float hpRatio, StarLight? starLight = null)
+    {
+        int prevEffective = EffectiveTier;
+        DamagePenaltySteps = hpRatio >= 0.50f ? 0 : (hpRatio >= 0.20f ? 1 : 2);
+        int nextEffective = EffectiveTier;
+
+        if (nextEffective == prevEffective)
+            return;
+
+        bool isRevert = nextEffective < prevEffective;
+        float duration = isRevert ? 0.35f : 0.65f;
+        if (_activeMaterial != null)
+        {
+            _activeTween?.Kill();
+            _activeTween = CreateTween();
+            _activeTween.TweenMethod(
+                Callable.From<float>(v =>
+                {
+                    EvolutionT = v;
+                    _activeMaterial?.SetShaderParameter("evolution_t", v);
+                }),
+                (float)prevEffective,
+                (float)nextEffective,
+                duration);
+        }
+        else
+        {
+            EvolutionT = nextEffective;
+        }
+
+        EffectiveTierChanged?.Invoke(prevEffective, nextEffective, isRevert);
+
+        (starLight ?? GetNodeOrNull<StarLight>("/root/StarLight"))?.EmitAction(
+            isRevert ? "fidelity_reverted" : "fidelity_restored",
+            nameof(StarShipEvolutionDriver),
+            new Dictionary<string, string>
+            {
+                ["prev_tier"] = prevEffective.ToString(),
+                ["next_tier"] = nextEffective.ToString(),
+                ["hp_ratio"] = hpRatio.ToString("F2", System.Globalization.CultureInfo.InvariantCulture)
+            });
+    }
 
     public static Color ResolveFluxAccent(string? fluxTag) => fluxTag switch
     {
-        "SolarFlux"  => new Color("#F5B971"), // Lantern Amber
+        "SolarFlux"  => new Color("#FFD84D"), // Sunlit Solar Gold-Yellow
         "LunarFlux"  => new Color("#4FD1E8"), // Electric Cyan
         "VoidFlux"   => new Color("#D13438"), // Crimson Eye Accent
         "AstralFlux" => new Color("#F09CA5"), // Sparkler Rose
@@ -190,5 +270,6 @@ public partial class StarShipEvolutionDriver : Node
     {
         biomeMaterial.SetShaderParameter("flux_accent", ResolveFluxAccent(_dominantFlux));
         biomeMaterial.SetShaderParameter("evolution_t", EvolutionT);
+        biomeMaterial.SetShaderParameter("grid_res", GridResForTier(EffectiveTier));
     }
 }

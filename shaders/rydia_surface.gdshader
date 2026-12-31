@@ -26,6 +26,8 @@ uniform bool animate_row7 = true;
 uniform float light_bands : hint_range(2.0, 4.0) = 3.0;
 uniform float emissive_boost = 0.45;
 uniform float row7_emissive_boost : hint_range(0.5, 3.0) = 1.45;
+uniform int row7_action_state = 0; // 0=Idle, 1=Moving, 2=Running, 3=Jumping, 4=Sliding, 5=Shooting, 6=DefenderCharge
+uniform vec3 row7_action_tint : source_color = vec3(1.0, 1.0, 1.0);
 uniform float cell_bevel_width : hint_range(0.01, 0.25) = 0.08; // 8% voxel inner bevel
 uniform float cell_bevel_dark : hint_range(0.5, 1.0) = 0.84;
 uniform float specular_threshold : hint_range(0.5, 0.99) = 0.88;
@@ -36,6 +38,9 @@ uniform float height_min = -1000.0;
 uniform float height_max = 1000.0;
 uniform float player_wake_radius = 10.0;
 uniform float breathe_amplitude = 0.28; // Max vertex breathe/lift at full proximity & reactivity=1.0
+uniform bool invert_wake_blend = false; // When true: calm zone palette everywhere, pulsing ship-colored obsidian wake near player
+uniform vec3 wake_obsidian_color : source_color = vec3(0.043, 0.055, 0.090); // #0B0E17
+uniform vec3 wake_accent_color : source_color = vec3(0.23, 0.48, 0.55); // Default muted cyan; overridden per active ship/StarShipAI
 uniform vec4 beacon_pos_radius[8]; // xyz = world pos, w = radius (<= 0 disables)
 
 // Per-instance uniform: vary color ramps per object without duplicating ShaderMaterial.
@@ -96,8 +101,8 @@ void vertex() {
 	if (player_wake_radius > 0.001 && react > 0.001) {
 		float pd = distance(base_wld, player_world_pos);
 		prox = 1.0 - smoothstep(player_wake_radius * 0.25, player_wake_radius, pd);
-		// Vertex breathe / lift amplified by player proximity and Settings reactivity slider.
-		float phase = float(rydia_cycle_frame) * 0.78539816 + (base_wld.x + base_wld.z) * 0.35;
+		// Vertex breathe / lift amplified by player proximity and Settings reactivity slider (halfway pace).
+		float phase = float(rydia_cycle_frame) * 0.98 + (base_wld.x + base_wld.z) * 0.35;
 		float lift = (0.45 + 0.55 * sin(phase)) * prox * breathe_amplitude * react;
 		VERTEX += vec3(0.0, lift, 0.0);
 		base_wld = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
@@ -133,11 +138,34 @@ void fragment() {
 		row = int(h & 3u);
 		col = int((h >> 2u) & 7u);
 	} else if (layout_mode == 1) {
-		// Height & slope bands
+		// Rich height & slope bands with organic pixel strata, Bayer dither, and sparse Row-2 accents.
 		float slope = 1.0 - clamp(abs(v_wld_nrm.y), 0.0, 1.0);
-		float h_norm = clamp((v_wld_pos.y - height_min) / max(height_max - height_min, 0.001), 0.0, 1.0);
-		row = slope > 0.45 ? 1 : (h_norm > 0.72 ? 4 : 0);
-		col = int(floor(h_norm * 7.0 + 0.5));
+		uint ch = hash_2i(cell);
+		uint macro_h = hash_2i(cell >> 2);
+		float macro = float(macro_h & 255u) / 255.0;
+		float micro = float(ch & 255u) / 255.0;
+		float bayer = bayer4(vec2(cell));
+
+		if (slope > 0.36) {
+			// Steep cliff / wall: horizontal strata bands (Row 1 + Row 3 crevices)
+			float band = fract(v_wld_pos.y * 0.28 + macro * 0.35);
+			row = band < 0.22 ? 3 : 1;
+			col = int(floor((band * 0.75 + micro * 0.25) * 3.99));
+		} else {
+			// Ground / flatlands: contour height wave + Bayer dither + grass tufts & sparse accents
+			float h_wave = sin(v_wld_pos.y * 0.35 + macro * 3.2) * 0.5 + 0.5;
+			float shade = clamp(mix(h_wave, micro, 0.42), 0.0, 0.99);
+			float dither = step(bayer, shade);
+			int base_c = int(floor(shade * 3.0));
+			col = clamp(base_c + int(dither), 0, 3);
+			row = shade < 0.18 ? 3 : 0;
+
+			// Sparse pixel accents (flowers, pebbles, runes) from Row 2.
+			if (((ch >> 8u) & 31u) == 0u) {
+				row = 2;
+				col = int((ch >> 13u) & 3u);
+			}
+		}
 	} else if (layout_mode == 2) {
 		// Structural SDFs: brick / chevron / diamond
 		vec2 local = fract(uv * res * 0.25);
@@ -213,9 +241,14 @@ void fragment() {
 
 	vec3 base_albedo = fetch_lut(base_col, base_row);
 
-	// Row-7 palette cycling driven by global wrapped integer rydia_cycle_frame + proximity boost
+	// Row-7 palette cycling driven by global wrapped integer rydia_cycle_frame + proximity boost + player action state
 	if (animate_row7 && base_row == 7) {
-		base_albedo = fetch_lut(base_col + active_cycle, 7);
+		int action_offset = row7_action_state * 2;
+		base_albedo = fetch_lut(base_col + active_cycle + action_offset, 7);
+		if (row7_action_state > 0) {
+			float action_blend = row7_action_state >= 5 ? 0.52 : 0.28;
+			base_albedo = mix(base_albedo, row7_action_tint, action_blend);
+		}
 	}
 
 	vec3 out_col = base_albedo;
@@ -229,10 +262,17 @@ void fragment() {
 			f_row = 7;
 			f_col = (f_col + active_cycle) % 8;
 		}
-		// 4x4 ordered Bayer dither swap between base state and awakened Row-7/flipbook state.
+		// 4x4 ordered Bayer dither swap inside the player's wake only.
 		float dither_mask = step(bayer4(vec2(cell)), trigger);
 		vec3 target_col = fetch_lut(f_col, f_row);
-		out_col = mix(base_albedo, target_col, dither_mask);
+		if (invert_wake_blend) {
+			// Calm zone palette far away; pulsing ship-keyed obsidian/accent wake near player.
+			float pulse = 0.5 + 0.5 * sin(float(rydia_cycle_frame) * 0.78539816 + float(cell.x + cell.y) * 0.4);
+			vec3 wake_col = mix(wake_obsidian_color, wake_accent_color, pulse * 0.55);
+			out_col = mix(base_albedo, wake_col, dither_mask);
+		} else {
+			out_col = mix(base_albedo, target_col, dither_mask);
+		}
 	}
 
 	// 8% voxel inner bevel: crisp dark edge inside every quantized pixel cell.
@@ -243,9 +283,13 @@ void fragment() {
 
 	ALBEDO = out_col * voxel_shade;
 	if (animate_row7 && (base_row == 7 || trigger > 0.05)) {
-		// Row-7 runes stay bright even in deep shadow.
-		float e_boost = base_row == 7 ? row7_emissive_boost : (emissive_boost * trigger);
-		EMISSION = out_col * e_boost;
+		float glow_strength = base_row == 7
+			? row7_emissive_boost
+			: (invert_wake_blend ? emissive_boost * trigger * 0.95 : emissive_boost * trigger);
+		EMISSION = out_col * glow_strength;
+	} else {
+		// Gentle ambient floor so distant terrain stays readable against low-ambient diorama fog.
+		EMISSION = out_col * (invert_wake_blend ? 0.18 : 0.0);
 	}
 }
 

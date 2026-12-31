@@ -1,5 +1,6 @@
 // systems/Ships/ShipAssembler.cs
 using Godot;
+using CelestialHearts2.Systems.Combat;
 using CelestialHearts2.Systems.SpitefulCartography;
 
 public static class ShipAssembler
@@ -42,6 +43,17 @@ public static class ShipAssembler
         {
             foreach (float side in new[] { -1f, 1f })
                 root.AddChild(new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.12f, 0.18f, 1.1f) * s }, MaterialOverride = glowMat, Position = new Vector3(side * 1.15f * s, 0.4f * s, -0.2f * s) });
+        }
+
+        // Attach a reusable buster cannon seam to every assembled ship hull / StarShipAI girl.
+        if (root.GetNodeOrNull<BusterEmitter>("BusterEmitter") == null)
+        {
+            root.AddChild(new BusterEmitter
+            {
+                Name = "BusterEmitter",
+                MuzzleForwardOffset = 1.15f * s,
+                MuzzleHeightOffset = 0.25f * s
+            });
         }
 
         return root;

@@ -48,8 +48,25 @@ public partial class CharacterSheetPanel : Control
         center.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         AddChild(center);
 
+        AddChild(new BackBufferCopy
+        {
+            Name = "SheetBackBuffer",
+            CopyMode = BackBufferCopy.CopyModeEnum.Viewport
+        });
+
+        var frame = new PanelContainer { Name = "SheetGlassFrame" };
+        center.AddChild(frame);
+        CelestialHearts2.Systems.TerminalGui.TerminalUi.ApplyGlassFrame(frame, borderState: 0, chamferSize: 12f);
+
+        var margin = new MarginContainer();
+        margin.AddThemeConstantOverride("margin_left", 16);
+        margin.AddThemeConstantOverride("margin_right", 16);
+        margin.AddThemeConstantOverride("margin_top", 12);
+        margin.AddThemeConstantOverride("margin_bottom", 12);
+        frame.AddChild(margin);
+
         var column = new VBoxContainer { CustomMinimumSize = new Vector2(PanelWidth, 0) };
-        center.AddChild(column);
+        margin.AddChild(column);
 
         var titleRow = new HBoxContainer();
         column.AddChild(titleRow);
@@ -57,11 +74,19 @@ public partial class CharacterSheetPanel : Control
         titleRow.AddChild(MakeTab("INVENTORY [I]", Face.Inventory));
         titleRow.AddChild(MakeTab("SHEET [C]", Face.Sheet));
 
+        var pathBtn = new Button { Text = "PATH [P]" };
+        pathBtn.Pressed += () => CelestialHearts2.Ui.Progression.ProgressionTreeController.ToggleOverlay(GetTree());
+        titleRow.AddChild(pathBtn);
+
+        var jobsBtn = new Button { Text = "JOBS" };
+        jobsBtn.Pressed += () => CelestialHearts2.UI.Progression.JobDeckPanel.ToggleOverlay(GetTree());
+        titleRow.AddChild(jobsBtn);
+
         var spacer = new Control();
         spacer.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         titleRow.AddChild(spacer);
 
-        var closeBtn = new Button { Text = "CLOSE" };
+        var closeBtn = new Button { Text = "← BACK [ESC]" };
         closeBtn.Pressed += Close;
         titleRow.AddChild(closeBtn);
 

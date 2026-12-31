@@ -21,11 +21,24 @@ public static class WorldSiteDirector
 		CelestialHearts2.Systems.Tracery.TracerySeedRegistry.Derive(worldSeed, $"{zoneId}_sites");
 	var rng = new Random(siteSeed);
 
-	// Resolve GM / Tracery narrative hooks for zone landmarks (stubbed)
-	// var introLines = CelestialHearts2.Systems.Tracery.TracerySimulator.Resolve(
-	// 	CelestialHearts2.Systems.Tracery.BuiltInScripts.LoadingIntro(), siteSeed);
+	// Resolve deterministic 0-token GM / Tracery narrative hooks for zone landmarks.
+	string introHook = string.Empty;
+	try
+	{
+		var resolved = CelestialHearts2.Systems.Tracery.TracerySimulator.Resolve(
+			CelestialHearts2.Systems.Tracery.BuiltInScripts.LoadingIntro(), siteSeed);
+		if (resolved != null && resolved.Count > 0)
+			introHook = resolved[0];
+	}
+	catch
+	{
+		introHook = $"{zoneId}_landmark_hook";
+	}
+	var blackboard = CelestialHearts2.Autoloads.WorldBlackboard.Instance;
+	if (blackboard != null && !string.IsNullOrWhiteSpace(introHook))
+		blackboard.SetFlag($"landmark:{zoneId}:intro", introHook);
 
-	int siteCount = 6;
+	int siteCount = 12;
 	for (int i = 0; i < siteCount; i++)
 	{
 		FeatureKind kind = (FeatureKind)(i % 5);
@@ -52,13 +65,32 @@ public static class WorldSiteDirector
 		string tagId =
 			$"tag_{kind.ToString().ToLowerInvariant()}_{i}";
 weaveRegistry.ApplyToEntity(siteId, tagId);
+		if (blackboard != null && (kind == FeatureKind.Cave || kind == FeatureKind.Dungeon || kind == FeatureKind.Shrine))
+		{
+			var cmds = CelestialHearts2.Systems.Tracery.TraceryGmResponder.Respond(
+				worldSeed,
+				i,
+				$"landmark_{kind.ToString().ToLowerInvariant()}",
+				$"A {kind.ToString().ToLowerInvariant()} resonates in {zoneId}.",
+				null,
+				patienceDelta: 0f);
+			if (cmds.Count > 0 && cmds[0] is SkeletonGreen.Core.Commands.AnnounceBarkCommand bark)
+				blackboard.SetFlag($"landmark:{zoneId}:{siteId}", bark.Line);
+		}
+float scaleTier = (i % 3) switch
+{
+	0 => 1.35f, // Medium (scaled up)
+	1 => 1.85f, // Large (scaled up)
+	_ => 2.45f  // Gargantuan (scaled up)
+};
+float baseRadius = kind == FeatureKind.Dungeon ? 34f : 22f;
 manifest.RegisterSite(new WorldFeatureSite(
 SiteId: siteId,
 Kind: kind,
 WorldOrigin: new Vector3(wx, wy, wz),
-Radius: kind == FeatureKind.Dungeon ? 24f : 16f,
+Radius: baseRadius * scaleTier,
 EntranceRadius: (kind == FeatureKind.Cave || kind
-== FeatureKind.Dungeon) ? 5.5f : 0f,
+== FeatureKind.Dungeon) ? 7.5f : 0f,
 NarrativeTagId: tagId,
 LocalSeed: siteSeed + i * 97
 ));

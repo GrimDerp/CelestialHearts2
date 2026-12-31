@@ -24,5 +24,6 @@
     <Compile Include="..\systems\SpitefulCartography\SpherifiedCubeMath.cs" Link="SpherifiedCubeMath.cs" />
     <Compile Include="..\systems\SpitefulCartography\OvergrownVaultBuilder.cs" Link="OvergrownVaultBuilder.cs" />
     <Compile Include="..\systems\SpitefulCartography\ContourExtrusionForge.cs" Link="ContourExtrusionForge.cs" />
+    <Compile Include="..\systems\MarchingHex\CubeGridSpec.cs" Link="CubeGridSpec.cs" />
   </ItemGroup>
 </Project>

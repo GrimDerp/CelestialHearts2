@@ -36,13 +36,13 @@ public sealed class CartographySettings
 
 	public event Action SettingsChanged;
 
-	public float RuinBlueprintRatio { get; set; } = 0.50f;
-	public float VaultOvergrowthRatio { get; set; } = 0.50f;
+	public float RuinBlueprintRatio { get; set; } = 0.75f;
+	public float VaultOvergrowthRatio { get; set; } = 0.85f;
 	public bool FloatingMonolithsEnabled { get; set; } = true;
-	public float FloatingMonolithDensity { get; set; } = 0.45f;
+	public float FloatingMonolithDensity { get; set; } = 0.85f;
 	public float MicroScatterDensity { get; set; } = 1.00f;
 	public bool EnableLocalExtrudedDebris { get; set; } = true;
-	public int DebrisPoolCap { get; set; } = 16;
+	public int DebrisPoolCap { get; set; } = 32;
 	public int PhysicsHullRadius { get; set; } = 1;
 	public bool BackgroundGreedyMeshing { get; set; } = true;
 	public CartographyGuardrailMode DestructionGuardrails { get; set; } = CartographyGuardrailMode.Standard;

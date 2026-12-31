@@ -133,4 +133,87 @@ public static class TerminalUi
         parent.AddChild(layer);
         return layer;
     }
+
+    /// <summary>Returns the existing CrtOverlay on the target scene root, or mounts a new one if missing.</summary>
+    public static CanvasLayer EnsureCrtOverlay(Node sceneRoot)
+    {
+        if (sceneRoot == null)
+            return null;
+
+        var existing = sceneRoot.GetNodeOrNull<CanvasLayer>("CrtOverlay");
+        return existing ?? AddCrtOverlay(sceneRoot);
+    }
+
+    /// <summary>Returns the ShaderMaterial driving the scene's CrtOverlay, or null if absent.</summary>
+    public static ShaderMaterial GetCrtMaterial(Node sceneRoot)
+    {
+        var rect = sceneRoot?.GetNodeOrNull<ColorRect>("CrtOverlay/CrtRect");
+        return rect?.Material as ShaderMaterial;
+    }
+
+    /// <summary>
+    /// Applies a reliable FFX frosted-glass + puffy wire border frame to any PanelContainer.
+    /// Keeps a translucent azure StyleBoxFlat base and mounts ffx_cyber_glass.gdshader on a
+    /// non-blocking ColorRect behind content.
+    /// </summary>
+    public static ColorRect ApplyGlassFrame(PanelContainer panel, int borderState = 0, float chamferSize = 10f)
+    {
+        if (panel == null)
+            return null;
+
+        var fallback = new StyleBoxFlat
+        {
+            BgColor = new Color(0.04f, 0.10f, 0.19f, 0.80f),
+            BorderColor = new Color(0.22f, 0.95f, 1.0f, 0.45f),
+            BorderWidthLeft = 1,
+            BorderWidthRight = 1,
+            BorderWidthTop = 1,
+            BorderWidthBottom = 1,
+            CornerRadiusTopLeft = 6,
+            CornerRadiusTopRight = 6,
+            CornerRadiusBottomLeft = 6,
+            CornerRadiusBottomRight = 6
+        };
+        panel.AddThemeStyleboxOverride("panel", fallback);
+
+        var backdrop = panel.GetNodeOrNull<ColorRect>("GlassBackdrop");
+        if (backdrop == null)
+        {
+            backdrop = new ColorRect
+            {
+                Name = "GlassBackdrop",
+                MouseFilter = Control.MouseFilterEnum.Ignore,
+                ShowBehindParent = true,
+                Color = Colors.White
+            };
+            backdrop.SetAnchorsPreset(Control.LayoutPreset.TopLeft);
+            panel.AddChild(backdrop);
+            panel.MoveChild(backdrop, 0);
+        }
+
+        const string glassShaderPath = "res://ui/theme/ffx_cyber_glass.gdshader";
+        if (ResourceLoader.Exists(glassShaderPath))
+        {
+            var mat = new ShaderMaterial { Shader = GD.Load<Shader>(glassShaderPath) };
+            mat.SetShaderParameter("border_state", borderState);
+            mat.SetShaderParameter("chamfer_size", chamferSize);
+            if (panel.Size.X > 1f && panel.Size.Y > 1f)
+                mat.SetShaderParameter("panel_size", panel.Size);
+            backdrop.Material = mat;
+            void SyncBackdropRect()
+            {
+                if (!GodotObject.IsInstanceValid(backdrop) || !GodotObject.IsInstanceValid(panel))
+                    return;
+                backdrop.Position = Vector2.Zero;
+                backdrop.Size = panel.Size;
+                if (panel.Size.X > 1f && panel.Size.Y > 1f)
+                    mat.SetShaderParameter("panel_size", panel.Size);
+            }
+            panel.Resized += SyncBackdropRect;
+            panel.SortChildren += SyncBackdropRect;
+            panel.CallDeferred(Container.MethodName.QueueSort);
+        }
+
+        return backdrop;
+    }
 }

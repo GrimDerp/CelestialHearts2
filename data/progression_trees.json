@@ -1,0 +1,54 @@
+{
+  "tree_id": "tactical_core_v1",
+  "title": "AETHER-CYBER GRID",
+  "nodes": [
+    {
+      "id": "core_sync",
+      "label": "CORE SYNC",
+      "description": "Synchronizes pilot/ship bus. +10 Hull Integrity.",
+      "col": 0,
+      "row": 1,
+      "prereqs": [],
+      "unlock_tag": "perk:core_sync",
+      "stat_mods": [
+        { "stat": "Hull Integrity", "op": "Flat", "value": 10.0 }
+      ]
+    },
+    {
+      "id": "flux_condenser",
+      "label": "FLUX CONDENSER",
+      "description": "Overclocks energy cells. +15 Flux Reserve.",
+      "col": 1,
+      "row": 0,
+      "prereqs": ["core_sync"],
+      "unlock_tag": "perk:flux_condenser",
+      "stat_mods": [
+        { "stat": "Flux Reserve", "op": "Flat", "value": 15.0 }
+      ]
+    },
+    {
+      "id": "vector_thrusters",
+      "label": "VECTOR THRUST",
+      "description": "Crisper strafe response. +10% Move Speed.",
+      "col": 1,
+      "row": 2,
+      "prereqs": ["core_sync"],
+      "unlock_tag": "perk:vector_thrusters",
+      "stat_mods": [
+        { "stat": "Move Speed", "op": "PercentAdd", "value": 0.10 }
+      ]
+    },
+    {
+      "id": "reactor_overdrive",
+      "label": "REACTOR DRIVE",
+      "description": "Sustained burst output. +12% Reactor Output.",
+      "col": 2,
+      "row": 1,
+      "prereqs": ["flux_condenser", "vector_thrusters"],
+      "unlock_tag": "perk:reactor_overdrive",
+      "stat_mods": [
+        { "stat": "Reactor Output", "op": "PercentAdd", "value": 0.12 }
+      ]
+    }
+  ]
+}

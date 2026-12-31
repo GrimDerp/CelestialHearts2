@@ -1,6 +1,6 @@
 # 🦊 WorkBench1 - Agent Guide
 
-This document provides essential context for agents working in the WorkBench1, shell, and FridayCore codebases. Focus on non-obvious patterns, conventions, and gotchas that aren't self-evident from reading a few files.
+This document provides essential context for agents working in this codebase. Focus on non-obvious patterns, conventions, and gotchas that aren't self-evident from reading a few files.
 
 ## Codebase Navigation & Token Rules
 1. **Map First:** Always read `REPO_MAP.md` before searching or opening `.cs` files. 

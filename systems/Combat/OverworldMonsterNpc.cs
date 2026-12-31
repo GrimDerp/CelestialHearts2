@@ -1,6 +1,7 @@
 using Godot;
 using System;
 using CelestialHearts2.Systems.Combat;
+using CelestialHearts2.Systems.Entities;
 using CelestialHearts2.Systems.SpitefulCartography;
 
 namespace CelestialHearts.Combat
@@ -10,8 +11,26 @@ namespace CelestialHearts.Combat
     /// Handles patrol/wander/aggro movement, back-attack ambush detection, dungeon room scoping,
     /// and triggers CtbEncounterPrototype via EncounterTriggerBridge on player contact.
     /// </summary>
-    public partial class OverworldMonsterNpc : CharacterBody3D, IBusterTarget
+    public partial class OverworldMonsterNpc : CharacterBody3D, IBusterTarget, ITargetable
     {
+        private GameEntity? _entityIdentity;
+
+        public GameEntity Identity
+        {
+            get
+            {
+                if (_entityIdentity == null)
+                {
+                    string display = string.IsNullOrWhiteSpace(ArchetypeId) ? Name : ArchetypeId.Replace('_', ' ');
+                    _entityIdentity = new GameEntity($"npc:{ArchetypeId}:{GetInstanceId()}", display, EntityKind.Npc);
+                }
+                return _entityIdentity;
+            }
+        }
+
+        public Node3D WorldNode => this;
+        public bool IsFriendly => false;
+        public bool IsTargetableActive => _isRoomActive && Visible && !_isEncounterLocked && IsInsideTree();
         public enum AiBehaviorMode
         {
             Guard,      // Stands post until player enters AggroRadius

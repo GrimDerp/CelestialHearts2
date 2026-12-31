@@ -112,13 +112,13 @@ public sealed class RuinBlueprint
 public static class HerringboneWangBlueprint
 {
 	public const float DefaultTileSize = 32f;
-	public const int DefaultMaxClusterAnchors = 6;
-	public const int DefaultMaxAnomalyPoints = 8;
+	public const int DefaultMaxClusterAnchors = 12;
+	public const int DefaultMaxAnomalyPoints = 16;
 
 	/// <summary>
 	/// Deterministic split gate for chunks. At default ratio 0.50 uses (hash &amp; 1UL) == 0 for bit-exact parity.
 	/// </summary>
-	public static bool ShouldUseRuinBlueprint(int worldSeed, string? zoneId, int cellX, int cellZ, float ratio = 0.50f)
+	public static bool ShouldUseRuinBlueprint(int worldSeed, string? zoneId, int cellX, int cellZ, float ratio = 0.75f)
 	{
 		ulong h = CombineSeed64((ulong)(uint)worldSeed, $"{zoneId ?? ""}:ruin_gate:{cellX}:{cellZ}");
 		if (MathF.Abs(ratio - 0.50f) < 0.001f)

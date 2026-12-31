@@ -67,6 +67,234 @@ public partial class GmBrain : Node, IGmCommandSink
 		}
 	}
 
+	[Export] public float SpawnIntervalSeconds { get; set; } = 25f;
+	[Export] public int MaxActiveRoamingEnemies { get; set; } = 8;
+	[Export] public float AgentTickIntervalSeconds { get; set; } = 5.5f;
+	private const int MaxActiveAgents = 4;
+
+	private readonly List<CelestialHearts2.ShipAi.ShipAiAgentProfile> _activeAgents = new();
+	private int _agentCursor;
+	private float _agentTimer;
+
+	/// <summary>Optional external live LLM / heliotrope_enterprise bridge using the exact same IGmCommand schema.</summary>
+	public IResonanceBridge ExternalBridge { get; set; }
+
+	public IReadOnlyList<CelestialHearts2.ShipAi.ShipAiAgentProfile> ActiveAgents => _activeAgents;
+
+	public Func<int> ActiveRoamingEnemyCountProvider { get; set; }
+	public Func<bool> IsInCombatOrMenuProvider { get; set; }
+	public event Action<SpawnEncounterCommand> EncounterSpawnRequested;
+
+	private float _spawnTimer;
+
+	/// <summary>Refreshes slot 0 (Friday) and slot 1 (active player ship) in the bounded agent roster.</summary>
+	public void SyncActiveShipAgent(string codename)
+	{
+		int seed = ZoneManager.Instance?.WorldSeed ?? 1337;
+		if (_activeAgents.Count == 0)
+			_activeAgents.Add(CelestialHearts2.ShipAi.ShipAiAgentProfile.FromCodename("FRIDAY", seed));
+
+		var shipProfile = CelestialHearts2.ShipAi.ShipAiAgentProfile.FromCodename(codename, seed);
+		if (_activeAgents.Count == 1)
+			_activeAgents.Add(shipProfile);
+		else
+			_activeAgents[1] = shipProfile;
+
+		while (_activeAgents.Count > MaxActiveAgents)
+			_activeAgents.RemoveAt(_activeAgents.Count - 1);
+	}
+
+	/// <summary>Phase D seam: external async agents submit bounded IGmCommand records through the exact same allowlist.</summary>
+	public GmCommandResult TrySubmitExternalCommand(IGmCommand command) => ExecuteCommand(command);
+
+	/// <summary>
+	/// Phase D Lisp seam: parses a single S-expression or (progn ...) program from an external
+	/// heliotrope_enterprise / LLM core and runs every command through ExecuteCommand.
+	/// </summary>
+	public List<GmCommandResult> SubmitLispProgram(string sexp, string rationale = "lisp_bridge")
+	{
+		var results = new List<GmCommandResult>();
+		var commands = LispCommandParser.ParseProgram(sexp, _commandTick, rationale);
+		_commandTick += commands.Count;
+		for (int i = 0; i < commands.Count; i++)
+			results.Add(ExecuteCommand(commands[i]));
+		return results;
+	}
+
+	public override void _Process(double delta)
+	{
+		if (GetTree().Paused)
+			return;
+		if (IsInCombatOrMenuProvider != null)
+		{
+			try
+			{
+				if (IsInCombatOrMenuProvider())
+					return;
+			}
+			catch (ObjectDisposedException)
+			{
+				IsInCombatOrMenuProvider = null;
+				return;
+			}
+		}
+
+		float dt = (float)delta;
+
+		// Phase B: Round-robin utility tick over <= 4 active StarShipAI personas (zero extra threads).
+		if (_activeAgents.Count > 0)
+		{
+			_agentTimer += dt;
+			if (_agentTimer >= AgentTickIntervalSeconds)
+			{
+				_agentTimer = 0f;
+				TickNextShipAgent();
+			}
+		}
+
+		if (ActiveRoamingEnemyCountProvider != null)
+		{
+			try
+			{
+				if (ActiveRoamingEnemyCountProvider() >= MaxActiveRoamingEnemies)
+					return;
+			}
+			catch (ObjectDisposedException)
+			{
+				ActiveRoamingEnemyCountProvider = null;
+				return;
+			}
+		}
+
+		_spawnTimer += dt;
+		if (_spawnTimer >= SpawnIntervalSeconds)
+		{
+			_spawnTimer = 0f;
+			ForceTagSpawnNow();
+		}
+	}
+
+	private void TickNextShipAgent()
+	{
+		if (_activeAgents.Count == 0) return;
+		var agent = _activeAgents[_agentCursor % _activeAgents.Count];
+		_agentCursor = (_agentCursor + 1) % _activeAgents.Count;
+
+		var bb = WorldBlackboard.Instance;
+		var zone = ZoneManager.Instance?.CurrentZone;
+		string zoneTag = zone?.PrimaryTag?.TagId ?? "frontier";
+		long tick = ++_commandTick;
+
+		// Deterministic utility pick: Banter / Survey / Escalate / Buff.
+		float banterScore = agent.GoalWeightBanter;
+		float surveyScore = agent.GoalWeightSurvey + (bb?.GetFlag($"quest:find_exit:{zone?.Id}:state", "") == "active" ? 0.15f : 0f);
+		float buffScore = agent.GoalWeightBuff;
+
+		if (surveyScore >= banterScore && surveyScore >= buffScore)
+		{
+			bb?.SetFlag($"{agent.KeyPrefix}:last_goal", "survey");
+			ExecuteCommand(new TriggerMoodCueCommand(
+				$"agent:{agent.Codename}:{tick}:cue",
+				$"agent:{agent.Codename}:{tick}:cue",
+				tick,
+				$"{agent.Codename} survey ping",
+				"pulse_cyan",
+				0.35f));
+		}
+		else if (buffScore >= banterScore)
+		{
+			bb?.SetFlag($"{agent.KeyPrefix}:last_goal", "buff");
+			ExecuteCommand(new AnnounceBarkCommand(
+				$"agent:{agent.Codename}:{tick}:bark",
+				$"agent:{agent.Codename}:{tick}:bark",
+				tick,
+				$"{agent.Codename} ambient check-in",
+				$"ship.{agent.Codename.ToLowerInvariant()}",
+				$"[{agent.Codename}] Telemetry nominal across {zoneTag}.",
+				TagCooldownSeconds: 30.0,
+				IgnoreCooldown: false));
+		}
+		else
+		{
+			bb?.SetFlag($"{agent.KeyPrefix}:last_goal", "banter");
+			ExecuteCommand(new AnnounceBarkCommand(
+				$"agent:{agent.Codename}:{tick}:banter",
+				$"agent:{agent.Codename}:{tick}:banter",
+				tick,
+				$"{agent.Codename} ambient banter",
+				$"ship.{agent.Codename.ToLowerInvariant()}",
+				$"[{agent.Codename}] Holding vector in {zone?.Name ?? "the sector"} ({zoneTag}).",
+				TagCooldownSeconds: 35.0,
+				IgnoreCooldown: false));
+		}
+	}
+
+	/// <summary>
+	/// Derives next-zone narrative/biome tags from accumulated Cradle history on WorldBlackboard.
+	/// </summary>
+	public List<string> DeriveNextZoneTags()
+	{
+		var tags = new List<string>();
+		var bb = WorldBlackboard.Instance;
+		if (bb != null)
+		{
+			bool combatHeavy =
+				bb.GetCounter("anomaly_blasted") > 0 ||
+				bb.GetCounter("kills") > 0 ||
+				bb.GetCounter("encounters") > 0;
+			if (combatHeavy)
+			{
+				tags.Add("volatile");
+				tags.Add("hunter_active");
+			}
+
+			bool shipFlux =
+				bb.GetCounter("ship_swapped") >= 2 ||
+				bb.GetFlag("gm.tag.gag:indecisive_admiral", "") == "1";
+			if (shipFlux)
+			{
+				tags.Add("flux_unstable");
+				tags.Add("chromatic");
+			}
+
+			if (bb.GetFlag("quest:hook_anomaly:state", "") == "done")
+			{
+				tags.Add("aether_awakened");
+				tags.Add("ruin_rich");
+			}
+		}
+
+		if (tags.Count == 0)
+		{
+			tags.Add("frontier");
+			tags.Add("quiet");
+		}
+		return tags;
+	}
+
+	/// <summary>Dispatches one zone/AetherWeave tag-driven SpawnEncounterCommand through ExecuteCommand.</summary>
+	public GmCommandResult ForceTagSpawnNow()
+	{
+		var zone = ZoneManager.Instance?.CurrentZone;
+		string sectorId = zone?.Id ?? "origin_planet";
+		string primaryTag = zone?.PrimaryTag?.TagId ?? "void_tag";
+		string fluxTag = zone?.PrimaryTag?.FluxAbilityName ?? "VoidFlux";
+		string encType = $"{primaryTag}_roam";
+		long tick = ++_commandTick;
+		int threat = Math.Clamp(1 + (int)(Math.Abs((1f - Patience)) * 2f), 1, 5);
+
+		return ExecuteCommand(new SpawnEncounterCommand(
+			$"gm_spawn:{tick}",
+			$"gm_spawn:{tick}:{sectorId}",
+			tick,
+			"Periodic zone/AetherWeave encounter check",
+			sectorId,
+			encType,
+			threat,
+			new[] { primaryTag, fluxTag },
+			300));
+	}
+
 	/// <summary>
 	/// Single bounded execution gate for both offline Tracery commands and future LLM agents.
 	/// </summary>
@@ -144,6 +372,34 @@ public partial class GmBrain : Node, IGmCommandSink
 				string objLine = $"Objective logged: inspect the {hook.PoiArchetype ?? "relay"} beacon ({hook.SignalSignature ?? "faint_harmonic"}).";
 				TrySpeakInternal($"quest.{questId}", objLine, tagCooldownSeconds: 0.0, ignoreCooldown: true);
 				return new GmCommandResult(true, hook.CommandId, "hook_seeded");
+			}
+
+			case SpawnEncounterCommand spawn:
+			{
+				if (IsInCombatOrMenuProvider != null && IsInCombatOrMenuProvider())
+					return new GmCommandResult(false, spawn.CommandId, "paused_in_combat_or_menu");
+				if (ActiveRoamingEnemyCountProvider != null && ActiveRoamingEnemyCountProvider() >= MaxActiveRoamingEnemies)
+					return new GmCommandResult(false, spawn.CommandId, "roaming_cap_reached");
+
+				EncounterSpawnRequested?.Invoke(spawn);
+				StarLight.Instance?.EmitAction(
+					"encounter_spawn_dispatched",
+					nameof(GmBrain),
+					new Dictionary<string, string>
+					{
+						["sector_id"] = spawn.SectorId ?? "origin_planet",
+						["encounter_type"] = spawn.EncounterType ?? "roam"
+					});
+
+				string tagSummary = (spawn.EntityTags != null && spawn.EntityTags.Length > 0)
+					? string.Join("/", spawn.EntityTags)
+					: "ambient";
+				TrySpeakInternal(
+					"gm.spawn_bark",
+					$"Sensors caught {tagSummary} signatures nearby. Don't say I didn't warn you.",
+					tagCooldownSeconds: 45.0,
+					ignoreCooldown: false);
+				return new GmCommandResult(true, spawn.CommandId, "encounter_spawned");
 			}
 
 			default:

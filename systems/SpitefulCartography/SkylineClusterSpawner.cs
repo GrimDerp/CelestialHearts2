@@ -39,7 +39,8 @@ public static class SkylineClusterSpawner
 		Vector3 siteCenter,
 		Func<float, float, float> sampleGroundY,
 		out ClusterHandle handle,
-		Func<float, float, bool> isExcludedWorldXZ = null)
+		Func<float, float, bool> isExcludedWorldXZ = null,
+		HashSet<string> destroyedKeys = null)
 	{
 		handle = default;
 		if (pool == null || pool.Count == 0)
@@ -80,8 +81,14 @@ public static class SkylineClusterSpawner
 		float heroGroundY = sampleGroundY != null ? sampleGroundY(siteCenter.X, siteCenter.Z) : siteCenter.Y;
 		float heroH = rng.RandfRange(7.5f, 16.0f);
 		float heroW = rng.RandfRange(2.2f, 4.2f);
-		hero.Box.Scale = new Vector3(heroW, heroH, heroW);
-		hero.Box.GlobalPosition = new Vector3(siteCenter.X, heroGroundY + heroH * 0.5f - 0.6f, siteCenter.Z);
+		hero.GroundY = heroGroundY;
+		hero.TargetHeight = heroH;
+		hero.TargetScale = new Vector3(heroW, heroH, heroW);
+		hero.TargetY = heroGroundY + heroH * 0.5f - 0.6f;
+		hero.GrowProgress = 0f;
+		hero.IsGrowing = true;
+		hero.Box.Scale = new Vector3(heroW, heroH * 0.05f, heroW);
+		hero.Box.GlobalPosition = new Vector3(siteCenter.X, heroGroundY, siteCenter.Z);
 		hero.Box.Rotation = new Vector3(
 			rng.RandfRange(-0.04f, 0.04f),
 			rng.RandfRange(0f, Mathf.Tau),
@@ -91,6 +98,21 @@ public static class SkylineClusterSpawner
 			hero.Box.Mesh = zoneMeshes[Mathf.PosMod(clusterIndex, zoneMeshes.Length)];
 
 		hero.Box.Visible = true;
+		string heroKey = $"cl:{clusterIndex}:hero:{hero.Index}";
+		bool heroDestroyed = destroyedKeys != null && destroyedKeys.Contains(heroKey);
+		float heroHp = Mathf.Clamp(heroW * heroH * 0.45f, 45f, 360f);
+		hero.PersistKey = heroKey;
+		hero.MaxHp = heroHp;
+		hero.Hp = heroDestroyed ? 0f : heroHp;
+		if (hero.HitBody != null)
+		{
+			hero.HitBody.PersistKey = heroKey;
+			hero.HitBody.MaxHp = heroHp;
+			hero.HitBody.CurrentHp = hero.Hp;
+			hero.HitBody.CollisionLayer = heroDestroyed ? 0u : 1u;
+		}
+		if (heroDestroyed)
+			hero.Box.Visible = false;
 		if (hero.Beacon != null)
 		{
 			hero.Beacon.LightColor = SamplePalette(palette16, heroAccent);
@@ -126,8 +148,14 @@ public static class SkylineClusterSpawner
 
 			float satW = rng.RandfRange(1.2f, 2.6f) * distFactor;
 			float satH = rng.RandfRange(3.2f, 9.5f) * distFactor;
-			sat.Box.Scale = new Vector3(satW, satH, satW);
-			sat.Box.GlobalPosition = new Vector3(wx, wy + satH * 0.5f - 0.45f, wz);
+			sat.GroundY = wy;
+			sat.TargetHeight = satH;
+			sat.TargetScale = new Vector3(satW, satH, satW);
+			sat.TargetY = wy + satH * 0.5f - 0.45f;
+			sat.GrowProgress = 0f;
+			sat.IsGrowing = true;
+			sat.Box.Scale = new Vector3(satW, satH * 0.05f, satW);
+			sat.Box.GlobalPosition = new Vector3(wx, wy, wz);
 			sat.Box.Rotation = new Vector3(
 				toHero.Z * lean,
 				rng.RandfRange(0f, Mathf.Tau),
@@ -137,6 +165,21 @@ public static class SkylineClusterSpawner
 				sat.Box.Mesh = zoneMeshes[Mathf.PosMod(clusterIndex + 1 + (s % 2), zoneMeshes.Length)];
 
 			sat.Box.Visible = true;
+			string satKey = $"cl:{clusterIndex}:sat:{s}:{sat.Index}";
+			bool satDestroyed = destroyedKeys != null && destroyedKeys.Contains(satKey);
+			float satHp = Mathf.Clamp(satW * satH * 0.45f, 30f, 220f);
+			sat.PersistKey = satKey;
+			sat.MaxHp = satHp;
+			sat.Hp = satDestroyed ? 0f : satHp;
+			if (sat.HitBody != null)
+			{
+				sat.HitBody.PersistKey = satKey;
+				sat.HitBody.MaxHp = satHp;
+				sat.HitBody.CurrentHp = sat.Hp;
+				sat.HitBody.CollisionLayer = satDestroyed ? 0u : 1u;
+			}
+			if (satDestroyed)
+				sat.Box.Visible = false;
 			if (sat.Beacon != null)
 			{
 				sat.Beacon.LightColor = SamplePalette(palette16, satAccent);
@@ -166,6 +209,8 @@ public static class SkylineClusterSpawner
 
 			var slot = pool[idx];
 			slot.InUse = false;
+			if (slot.HitBody != null)
+				slot.HitBody.CollisionLayer = 0;
 			if (slot.Box != null && GodotObject.IsInstanceValid(slot.Box))
 				slot.Box.Visible = false;
 			if (slot.Beacon != null && GodotObject.IsInstanceValid(slot.Beacon))

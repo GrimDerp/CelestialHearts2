@@ -17,10 +17,14 @@ public sealed class CharacterSheetData
     /// <summary>Cargo hold. Order is display order.</summary>
     public List<CharItem> Inventory { get; set; } = new();
 
-    /// <summary>Paper doll: fixed slots, null = empty.</summary>
-    public CharItem[] PaperDoll { get; set; } = new CharItem[6];
+    /// <summary>Paper doll: fixed slots, null = empty (6 base + 4 extra relic/aux slots).</summary>
+    public CharItem[] PaperDoll { get; set; } = new CharItem[10];
 
-    public static readonly string[] PaperDollSlotNames = { "CORE", "NAV", "SHIELD", "WEAPON", "AUX-1", "AUX-2" };
+    public static readonly string[] PaperDollSlotNames =
+    {
+        "CORE", "NAV", "SHIELD", "WEAPON", "AUX-1", "AUX-2",
+        "AUX-3", "AUX-4", "RELIC-1", "RELIC-2"
+    };
 
     /// <summary>AetherWeave tags this entity currently carries (same tags that color the zone).</summary>
     public List<NarrativeTag> Tags { get; set; } = new();

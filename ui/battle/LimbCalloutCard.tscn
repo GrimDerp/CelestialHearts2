@@ -1,0 +1,84 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Script" path="res://ui/battle/LimbCalloutCard.cs" id="1_callout"]
+[ext_resource type="Script" path="res://ui/theme/AeroCyberPanel.cs" id="2_aeropanel"]
+
+[node name="LimbCalloutCard" type="Control" node_paths=PackedStringArray("FramePanel", "HeaderTelemetryLabel", "ZoneNameLabel", "ZoneHpBar", "ForecastLabel", "BreakTagLabel")]
+texture_filter = 1
+custom_minimum_size = Vector2(248, 108)
+layout_mode = 3
+anchors_preset = 0
+offset_right = 248.0
+offset_bottom = 108.0
+mouse_filter = 2
+script = ExtResource("1_callout")
+FramePanel = NodePath("FramePanel")
+HeaderTelemetryLabel = NodePath("FramePanel/CardMargin/CardVBox/HeaderTelemetryLabel")
+ZoneNameLabel = NodePath("FramePanel/CardMargin/CardVBox/ZoneNameLabel")
+ZoneHpBar = NodePath("FramePanel/CardMargin/CardVBox/ZoneHpBar")
+ForecastLabel = NodePath("FramePanel/CardMargin/CardVBox/ForecastLabel")
+BreakTagLabel = NodePath("FramePanel/CardMargin/CardVBox/BreakTagLabel")
+
+[node name="FramePanel" type="PanelContainer" parent="."]
+texture_filter = 1
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 2
+grow_vertical = 2
+mouse_filter = 2
+script = ExtResource("2_aeropanel")
+ChamferPixels = 10.0
+BorderPixels = 1.5
+
+[node name="CardMargin" type="MarginContainer" parent="FramePanel"]
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/margin_left = 12
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 12
+theme_override_constants/margin_bottom = 8
+
+[node name="CardVBox" type="VBoxContainer" parent="FramePanel/CardMargin"]
+texture_filter = 1
+layout_mode = 2
+mouse_filter = 2
+theme_override_constants/separation = 4
+
+[node name="HeaderTelemetryLabel" type="Label" parent="FramePanel/CardMargin/CardVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(0.22, 0.95, 1, 1)
+theme_override_font_sizes/font_size = 11
+text = "OPTICS.TGT // LOCKED"
+
+[node name="ZoneNameLabel" type="Label" parent="FramePanel/CardMargin/CardVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(0.95, 0.98, 1, 1)
+theme_override_font_sizes/font_size = 16
+text = "CORE CHASSIS"
+
+[node name="ZoneHpBar" type="ProgressBar" parent="FramePanel/CardMargin/CardVBox"]
+texture_filter = 1
+custom_minimum_size = Vector2(0, 8)
+layout_mode = 2
+mouse_filter = 2
+value = 100.0
+show_percentage = false
+
+[node name="ForecastLabel" type="Label" parent="FramePanel/CardMargin/CardVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.78, 0.26, 1)
+theme_override_font_sizes/font_size = 13
+text = "95% HIT   |   -45 HP"
+
+[node name="BreakTagLabel" type="Label" parent="FramePanel/CardMargin/CardVBox"]
+texture_filter = 1
+layout_mode = 2
+theme_override_colors/font_color = Color(1, 0.32, 0.45, 1)
+theme_override_font_sizes/font_size = 11
+text = "ON BREAK: CHASSIS_CRACKED"

@@ -3,6 +3,7 @@ render_mode unshaded, cull_disabled;
 
 uniform float pixel_snap : hint_range(16.0, 128.0) = 32.0; // Matches 32 texels/unit
 uniform float scroll_speed : hint_range(1.0, 20.0) = 9.0;
+uniform float entry_heat : hint_range(0.0, 1.0) = 0.0;
 uniform vec3 core_color : source_color = vec3(1.0, 1.0, 0.95);
 uniform vec3 mid_color  : source_color = vec3(0.35, 0.90, 1.0); // Classic anime/Zero Mission cyan-blue
 uniform vec3 outer_color: source_color = vec3(1.0, 0.45, 0.10); // Hot orange exhaust tip
@@ -32,9 +33,9 @@ void fragment() {
     vec2 flow_uv = vec2(snapped_uv.x * 16.0, floor((snapped_uv.y - TIME * scroll_speed * 0.15) * 24.0));
     float streak = pixel_hash(flow_uv);
     
-    // 3. Intensity fades from nozzle (UV.y = 0) to tip (UV.y = 1)
+    // 3. Intensity fades from nozzle (UV.y = 0) to tip (UV.y = 1), boosted by re-entry heat
     float length_falloff = 1.0 - snapped_uv.y;
-    float energy = length_falloff * (0.75 + streak * 0.45);
+    float energy = length_falloff * (0.75 + streak * 0.45 + entry_heat * 0.55);
     
     // 4. Bayer dither dissolve at the exhaust tail
     if (energy < 0.22 + bayer4x4(FRAGCOORD.xy) * 0.35) {
@@ -44,9 +45,9 @@ void fragment() {
     // 5. Hard 3-band arcade color step
     vec3 final_col = outer_color;
     if (energy > 0.72) {
-        final_col = core_color;
+        final_col = mix(core_color, vec3(1.0, 0.95, 0.80), entry_heat * 0.5);
     } else if (energy > 0.46) {
-        final_col = mid_color;
+        final_col = mix(mid_color, outer_color, entry_heat * 0.45);
     }
     
     ALBEDO = final_col;

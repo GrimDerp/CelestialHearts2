@@ -379,6 +379,50 @@ public partial class SpitefulCartographer : Node3D
     /// <summary>
     /// Instantiate (or recycle from pool) a chunk at the given grid cell.
     /// </summary>
+    /// <summary>
+    /// Recycles all active chunks, swaps seeds &amp; manifest for the new zone, and spawns the arrival chunk immediately.
+    /// </summary>
+    public void RebuildForZone(CelestialHearts2.Systems.Zones.Zone zone, Vector3 arrivalWorldPos)
+    {
+        if (zone == null) return;
+
+        foreach (var cell in _activeChunks.Keys.ToList())
+            RecycleChunk(cell);
+        _spawnedPocketSites.Clear();
+
+        _zoneSeed = zone.DerivedPaletteSeed;
+        _terrainBaseSeed = zone.DerivedTerrainSeed;
+
+        float chunkWorldSize = ChunkGridSize * ChunkCellSize;
+        if (ZoneManager.AetherWeave != null)
+        {
+            Manifest = WorldSiteDirector.BuildZoneManifest(
+                _terrainBaseSeed,
+                zone.Id,
+                (wx, wz) => LithoForgeBasalt.SampleWorldHeight(_terrainBaseSeed, wx, wz),
+                ZoneManager.AetherWeave,
+                chunkWorldSize);
+        }
+
+        var originCell = new Vector2I(
+            Mathf.FloorToInt(arrivalWorldPos.X / chunkWorldSize),
+            Mathf.FloorToInt(arrivalWorldPos.Z / chunkWorldSize));
+        var originData = LithoForgeBasalt.Forge(
+            _terrainBaseSeed,
+            new Vector2(originCell.X * chunkWorldSize, originCell.Y * chunkWorldSize),
+            (int)ChunkGridSize,
+            ChunkCellSize,
+            padRadius: 12f,
+            activeSites: Manifest?.GetSitesInBounds(new Rect2(
+                originCell.X * chunkWorldSize,
+                originCell.Y * chunkWorldSize,
+                chunkWorldSize,
+                chunkWorldSize)).ToList(),
+            buildCollision: true);
+        SpawnChunk(originCell, originData);
+        RefreshPocketsForActiveChunks();
+    }
+
     public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)
     {
         if (_activeChunks.ContainsKey(cell))
@@ -395,7 +439,60 @@ public partial class SpitefulCartographer : Node3D
         //      discarding all surrounding terrain geometry and rendering only the hole quads.
         // HOW: Bind data.Mesh directly and apply the biome shader material.
         pair.Mesh.Mesh = data.Mesh;
-        pair.Mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(_zoneSeed);
+        var terrainTags = new List<string>();
+        if (_zone?.PrimaryTag?.TagId != null) terrainTags.Add(_zone.PrimaryTag.TagId);
+        if (_zone?.PrimaryTag?.FluxAbilityName != null) terrainTags.Add(_zone.PrimaryTag.FluxAbilityName);
+        if (WorldBlackboard.Instance != null)
+        {
+            foreach (var kvp in WorldBlackboard.Instance.Flags)
+            {
+                if (kvp.Key.StartsWith("zone.", System.StringComparison.OrdinalIgnoreCase) ||
+                    kvp.Key.StartsWith("perk:", System.StringComparison.OrdinalIgnoreCase) ||
+                    kvp.Key.StartsWith("gm.tag.", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    terrainTags.Add(kvp.Key);
+                }
+            }
+        }
+        var terrainCtx = new ZoneVisualContext
+        {
+            Seed = _zone != null ? _zone.DerivedPaletteSeed : _zoneSeed,
+            ZoneId = _zone?.Id ?? "origin_planet",
+            AetherTags = terrainTags,
+            TraceryDescriptors = !string.IsNullOrEmpty(_zone?.Description) ? new[] { _zone.Description } : System.Array.Empty<string>()
+        };
+        // Dynamically choose 4x4 retro vs 8x8 indexed voxel studio based on active Tracery, GM, and AetherWeave tags.
+        float gridRes = PainterAdeptRydia.ResolveTagDrivenGridRes(terrainTags);
+        var terrainMat = PainterAdeptRydia.CreateVoxelSurfaceMaterial(
+            terrainCtx,
+            useObjectSpace: false,
+            gridRes: gridRes,
+            cycleFps: 4.0f);
+        if (terrainMat != null)
+        {
+            terrainMat.SetShaderParameter("use_object_space", false);
+            terrainMat.SetShaderParameter("grid_res", gridRes);
+            terrainMat.SetShaderParameter("animate_row7", true);
+            terrainMat.SetShaderParameter("invert_wake_blend", true);
+            // Use structured height/slope strata bands (1) or ruin/brick SDFs (2) instead of random confetti hash (0).
+            bool hasStructTag = terrainTags.Exists(t =>
+                t.Contains("ruin", System.StringComparison.OrdinalIgnoreCase) ||
+                t.Contains("temple", System.StringComparison.OrdinalIgnoreCase) ||
+                t.Contains("brick", System.StringComparison.OrdinalIgnoreCase));
+            terrainMat.SetShaderParameter("layout_mode", hasStructTag ? 2 : 1);
+            // Drive the near-player obsidian wake accent from the active ship hull / StarShipAI flux tag.
+            string activeFlux = WorldBlackboard.Instance?.GetFlag("ship.flux", "LunarFlux") ?? "LunarFlux";
+            Color shipAccent = StarShipEvolutionDriver.ResolveFluxAccent(activeFlux);
+            terrainMat.SetShaderParameter("wake_obsidian_color", new Color("#0B0E17"));
+            terrainMat.SetShaderParameter("wake_accent_color", shipAccent);
+            // Always bind the 8x8 LUT for rydia_surface.gdshader (grid_res switches chunky 4x4 vs crisp 8x8 pixel scale).
+            terrainMat.SetShaderParameter("palette_tex", PixelPaletteForge.ForContext8x8(terrainCtx).Texture);
+            pair.Mesh.MaterialOverride = terrainMat;
+        }
+        else
+        {
+            pair.Mesh.MaterialOverride = PainterAdeptRydia.CreateBiomeMaterial(terrainCtx);
+        }
         
         // Position the Root node (which holds both Mesh and Body)
         float chunkWorldSize = ChunkGridSize * ChunkCellSize;
