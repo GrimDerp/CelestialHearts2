@@ -218,6 +218,61 @@ public static class PainterAdeptRydia
     /// Refreshes an existing surface ShaderMaterial's palette_tex and tag-driven grid_res
     /// when zone tags mutate or a zone transition occurs.
     /// </summary>
+    /// <summary>
+    /// Computes normalized (Tracery, AetherWeave, GM/WorldBlackboard) weights and a deterministic
+    /// motif seed from a ZoneVisualContext so marching-squares terrain shaders evolve creatively
+    /// as zone tags change.
+    /// </summary>
+    public static Vector3 ComputeTagWeights(ZoneVisualContext ctx, out int motifSeed)
+    {
+        float traceryW = 0.2f;
+        float aetherW = 0.2f;
+        float gmW = 0.2f;
+        int hash = ctx.Seed;
+
+        void MixTag(string raw, bool isTracery)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) return;
+            string t = raw.Trim().ToLowerInvariant();
+            unchecked
+            {
+                foreach (char c in t)
+                    hash = (hash * 31) + c;
+            }
+
+            if (isTracery)
+            {
+                traceryW += 1.0f;
+                return;
+            }
+
+            if (t.StartsWith("gm.tag.") || t.StartsWith("perk:") || t.StartsWith("quest:") ||
+                t.Contains("volatile") || t.Contains("hunter") || t.Contains("anomaly"))
+            {
+                gmW += 1.0f;
+            }
+            else if (t.Contains("aether") || t.Contains("flux") || t.Contains("awakened") ||
+                     t.Contains("chromatic") || t.Contains("lunar") || t.Contains("solar") ||
+                     t.Contains("void") || t.Contains("rune") || t.StartsWith("zone."))
+            {
+                aetherW += 1.0f;
+            }
+            else
+            {
+                traceryW += 0.65f;
+            }
+        }
+
+        if (ctx.AetherTags != null)
+            foreach (var tag in ctx.AetherTags) MixTag(tag, isTracery: false);
+        if (ctx.TraceryDescriptors != null)
+            foreach (var desc in ctx.TraceryDescriptors) MixTag(desc, isTracery: true);
+
+        float total = Mathf.Max(traceryW + aetherW + gmW, 0.001f);
+        motifSeed = hash & 0x7FFFFFFF;
+        return new Vector3(traceryW / total, aetherW / total, gmW / total);
+    }
+
     public static void RefreshZoneSurfaceMaterial(ShaderMaterial material, ZoneVisualContext ctx)
     {
         if (material == null || !GodotObject.IsInstanceValid(material))
@@ -230,6 +285,9 @@ public static class PainterAdeptRydia
         var palette8 = PixelPaletteForge.ForContext8x8(ctx);
         material.SetShaderParameter("palette_tex", palette8.Texture);
         material.SetShaderParameter("grid_res", ResolveTagDrivenGridRes(allTags));
+        Vector3 weights = ComputeTagWeights(ctx, out int motifSeed);
+        material.SetShaderParameter("tag_weights", weights);
+        material.SetShaderParameter("tag_motif_seed", motifSeed);
     }
 
     /// <summary>
@@ -322,12 +380,12 @@ public static class PainterAdeptRydia
                 flipbookBlend = Mathf.Max(flipbookBlend, 0.35f);
             }
 
-            if (t.Contains("awakened") || t.Contains("corrupted") || t.Contains("flux"))
+            if (t.Contains("awakened") || t.Contains("corrupted") || t.Contains("flux_unstable"))
             {
                 if (indexFlipbook != null)
                     layoutMode = 3;
                 animateRow7 = true;
-                flipbookBlend = Mathf.Max(flipbookBlend, 0.65f);
+                flipbookBlend = Mathf.Max(flipbookBlend, 0.25f);
             }
         }
 

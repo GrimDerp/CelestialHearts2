@@ -1,15 +1,13 @@
----
-
-### 2. JSON Ability & Item Definitions
-Add this `SkillData` model to your `EncounterData` (or a dedicated `skills.json` loaded via `FileAccess`). Notice how **Phoenix Tear** uses `Cosmic: Aether` + `is_healing: true` so targeting an `UNDEAD` enemy automatically inverts it into lethal damage:
-
-```json
 {
   "skills": [
     {
       "skill_id": "aqua_jet",
       "name": "Tidal Slash",
       "base_power": 24,
+      "mp_cost": 6,
+      "target_shape": "line",
+      "range_m": 8.0,
+      "aoe_angle_deg": 0.0,
       "signature": { "cosmic": "None", "element": "Aqua", "is_healing": false },
       "description": "Primes target zone with AQUA. Follow up with Ventus for Tempest."
     },
@@ -17,6 +15,10 @@ Add this `SkillData` model to your `EncounterData` (or a dedicated `skills.json`
       "skill_id": "ventus_arc",
       "name": "Gale Cleave",
       "base_power": 26,
+      "mp_cost": 8,
+      "target_shape": "cone",
+      "range_m": 5.5,
+      "aoe_angle_deg": 60.0,
       "signature": { "cosmic": "None", "element": "Ventus", "is_healing": false },
       "description": "Triggers TEMPEST on Aqua-primed zones; bonus break on Conductive parts."
     },
@@ -24,6 +26,10 @@ Add this `SkillData` model to your `EncounterData` (or a dedicated `skills.json`
       "skill_id": "solar_ignis",
       "name": "Helios Flare",
       "base_power": 32,
+      "mp_cost": 12,
+      "target_shape": "sphere",
+      "range_m": 6.0,
+      "aoe_angle_deg": 360.0,
       "signature": { "cosmic": "Solar", "element": "Ignis", "is_healing": false },
       "description": "Infuses HELLFIRE. Shatters Heavy Plate zones."
     },
@@ -31,6 +37,10 @@ Add this `SkillData` model to your `EncounterData` (or a dedicated `skills.json`
       "skill_id": "phoenix_tear",
       "name": "Aether Phoenix Tear",
       "base_power": 60,
+      "mp_cost": 14,
+      "target_shape": "single",
+      "range_m": 10.0,
+      "aoe_angle_deg": 0.0,
       "signature": { "cosmic": "Aether", "element": "None", "is_healing": true },
       "description": "Restores living HP. Deals 2.0x purifying damage to UNDEAD."
     }

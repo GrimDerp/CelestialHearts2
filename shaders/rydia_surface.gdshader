@@ -6,6 +6,7 @@ global uniform vec3 player_world_pos;
 global uniform int rydia_cycle_frame;
 global uniform int rydia_beacon_count;
 global uniform float rydia_reactivity;
+global uniform float rydia_field_phase;
 
 // Extended 8x8 RGBA8 LUT (rows 0-3 terrain, 4-5 arch, 6 hull, 7 cycling ramp)
 uniform sampler2D palette_tex : source_color, hint_default_white, filter_nearest, repeat_disable;
@@ -43,6 +44,13 @@ uniform vec3 wake_obsidian_color : source_color = vec3(0.043, 0.055, 0.090); // 
 uniform vec3 wake_accent_color : source_color = vec3(0.23, 0.48, 0.55); // Default muted cyan; overridden per active ship/StarShipAI
 uniform vec4 beacon_pos_radius[8]; // xyz = world pos, w = radius (<= 0 disables)
 
+// Marching-squares creative terrain synthesis (opt-in so player/enemy meshes keep their existing look).
+uniform bool enable_marching_squares = false;
+uniform float tag_pattern_mix : hint_range(0.0, 1.0) = 0.65;
+uniform int tag_motif_seed = 0;
+uniform vec3 tag_weights = vec3(0.34, 0.33, 0.33); // x = Tracery, y = AetherWeave, z = GM/WorldBlackboard
+uniform float ms_cell_scale = 0.25;
+
 // Per-instance uniform: vary color ramps per object without duplicating ShaderMaterial.
 instance uniform float palette_shift = 0.0;
 
@@ -74,6 +82,98 @@ uint hash_u32(uint x) {
 uint hash_2i(ivec2 cell) {
 	uint h = hash_u32(uint(cell.x) ^ 0x9E3779B9u);
 	return hash_u32(h ^ (uint(cell.y) * 0x85EBCA6Bu));
+}
+
+uint hash_2i_seeded(ivec2 cell, uint seed) {
+	uint h = hash_u32(uint(cell.x) ^ (seed * 0x27D4EB2Du + 0x9E3779B9u));
+	return hash_u32(h ^ (uint(cell.y) * 0x85EBCA6Bu) ^ seed);
+}
+
+float hash_noise(ivec2 cell, uint seed) {
+	return float(hash_2i_seeded(cell, seed) & 1023u) / 1023.0;
+}
+
+float value_noise_2d(vec2 p, uint seed) {
+	ivec2 i = ivec2(floor(p));
+	vec2 f = fract(p);
+	vec2 u = f * f * (3.0 - 2.0 * f);
+	float a = hash_noise(i, seed);
+	float b = hash_noise(i + ivec2(1, 0), seed);
+	float c = hash_noise(i + ivec2(0, 1), seed);
+	float d = hash_noise(i + ivec2(1, 1), seed);
+	return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+// Smoothly looping scalar field driven by Tracery (x), AetherWeave (y), and GM (z) tag weights.
+float marching_field(vec2 p, float world_y, float phase, vec3 w, uint seed) {
+	float cp = cos(phase);
+	float sp = sin(phase);
+	vec2 drift = vec2(cp, sp) * 0.48;
+	vec2 warp = vec2(
+		value_noise_2d(p * 0.45 + drift * 0.65, seed ^ 0x13579Bu),
+		value_noise_2d(p * 0.45 - drift * 0.55 + vec2(3.7, -2.1), seed ^ 0x2468ACu)
+	) - vec2(0.5);
+
+	// Tracery: gentle domain-warped contour patches (organic meadows, ruins, mossy clearings).
+	float tracery_f = value_noise_2d(p * 0.68 + warp * 1.15 + drift * 0.30, seed ^ 0x51F23Eu);
+
+	// AetherWeave: slowly breathing interference rings / ley-line ripples.
+	vec2 ap = p * 0.85 + warp * 0.55;
+	float r1 = length(ap - vec2(cp * 1.8, sp * 1.8));
+	float r2 = length(ap + vec2(sp * 1.5, cp * 1.5));
+	float aether_f = 0.5 + 0.25 * sin(r1 * 2.1 - phase) + 0.25 * cos(r2 * 1.7 + phase);
+
+	// GM / WorldBlackboard: slower tectonic ridges & diagonal pressure waves.
+	float gm_ang = float(seed & 15u) * 0.392699;
+	vec2 gm_dir = vec2(cos(gm_ang), sin(gm_ang));
+	float gm_ridge = abs(fract(dot(p, gm_dir) * 0.32 + warp.x * 0.45 + 0.18 * sin(phase)) - 0.5) * 2.0;
+	float gm_f = mix(value_noise_2d(p * 0.92 - drift * 0.35, seed ^ 0x9C3D71u), gm_ridge, 0.55);
+
+	float w_sum = max(w.x + w.y + w.z, 0.001);
+	float blended = (tracery_f * w.x + aether_f * w.y + gm_f * w.z) / w_sum;
+	// Gently tie contours to terrain elevation without producing harsh horizontal stripes.
+	return clamp(blended + sin(world_y * 0.20 + phase * 0.5) * 0.10, 0.0, 1.0);
+}
+
+// Crisp 4-bit marching-squares region & contour-edge mask inside a macro cell.
+// Returns vec2(fill_mask, rim_mask) in 0..1.
+vec2 eval_marching_squares(vec2 ms_p, float threshold, float world_y, float phase, vec3 w, uint seed) {
+	ivec2 mc = ivec2(floor(ms_p));
+	vec2 sub = fract(ms_p);
+
+	float v00 = marching_field(vec2(mc), world_y, phase, w, seed);
+	float v10 = marching_field(vec2(mc + ivec2(1, 0)), world_y, phase, w, seed);
+	float v11 = marching_field(vec2(mc + ivec2(1, 1)), world_y, phase, w, seed);
+	float v01 = marching_field(vec2(mc + ivec2(0, 1)), world_y, phase, w, seed);
+
+	int ms_case = ((v00 >= threshold) ? 1 : 0)
+		| ((v10 >= threshold) ? 2 : 0)
+		| ((v11 >= threshold) ? 4 : 0)
+		| ((v01 >= threshold) ? 8 : 0);
+
+	if (ms_case == 0) return vec2(0.0, 0.0);
+	if (ms_case == 15) return vec2(1.0, 0.0);
+
+	// Signed distance approximation to the marching-squares isoline inside the cell (positive = inside).
+	float d = -1.0;
+	if (ms_case == 1)      d = 0.55 - (sub.x + sub.y);
+	else if (ms_case == 2) d = 0.55 - ((1.0 - sub.x) + sub.y);
+	else if (ms_case == 4) d = 0.55 - ((1.0 - sub.x) + (1.0 - sub.y));
+	else if (ms_case == 8) d = 0.55 - (sub.x + (1.0 - sub.y));
+	else if (ms_case == 3) d = 0.50 - sub.y;
+	else if (ms_case == 6) d = sub.x - 0.50;
+	else if (ms_case == 12) d = sub.y - 0.50;
+	else if (ms_case == 9) d = 0.50 - sub.x;
+	else if (ms_case == 5) d = max(0.42 - (sub.x + sub.y), 0.42 - ((1.0 - sub.x) + (1.0 - sub.y)));
+	else if (ms_case == 10) d = max(0.42 - ((1.0 - sub.x) + sub.y), 0.42 - (sub.x + (1.0 - sub.y)));
+	else if (ms_case == 14) d = (sub.x + sub.y) - 0.50;
+	else if (ms_case == 13) d = ((1.0 - sub.x) + sub.y) - 0.50;
+	else if (ms_case == 11) d = ((1.0 - sub.x) + (1.0 - sub.y)) - 0.50;
+	else if (ms_case == 7)  d = (sub.x + (1.0 - sub.y)) - 0.50;
+
+	float fill_mask = step(0.0, d);
+	float rim_mask = fill_mask * (1.0 - step(0.18, d));
+	return vec2(fill_mask, rim_mask);
 }
 
 vec3 fetch_lut(int col, int row) {
@@ -138,7 +238,7 @@ void fragment() {
 		row = int(h & 3u);
 		col = int((h >> 2u) & 7u);
 	} else if (layout_mode == 1) {
-		// Rich height & slope bands with organic pixel strata, Bayer dither, and sparse Row-2 accents.
+		// Rich height & slope bands with optional marching-squares contour morph driven by Tracery, AetherWeave, and GM tags.
 		float slope = 1.0 - clamp(abs(v_wld_nrm.y), 0.0, 1.0);
 		uint ch = hash_2i(cell);
 		uint macro_h = hash_2i(cell >> 2);
@@ -147,10 +247,55 @@ void fragment() {
 		float bayer = bayer4(vec2(cell));
 
 		if (slope > 0.36) {
-			// Steep cliff / wall: horizontal strata bands (Row 1 + Row 3 crevices)
-			float band = fract(v_wld_pos.y * 0.28 + macro * 0.35);
+			// Steep cliff / wall: strata bands slowly modulated by GM/Aether tags when marching squares is active.
+			float drift = enable_marching_squares
+				? 0.14 * sin(rydia_field_phase + float(cell.x) * 0.15) * max(tag_weights.z, 0.2)
+				: 0.0;
+			float band = fract(v_wld_pos.y * 0.28 + macro * 0.35 + drift);
 			row = band < 0.22 ? 3 : 1;
 			col = int(floor((band * 0.75 + micro * 0.25) * 3.99));
+		} else if (enable_marching_squares) {
+			uint mseed = uint(tag_motif_seed) ^ 0x6D2B79F5u;
+			vec2 ms_p = (vec2(cell) + vec2(0.5)) * max(ms_cell_scale, 0.05);
+			// Two stacked marching-squares isolines create islands, courtyards, and drifting contour paths.
+			vec2 ms_low = eval_marching_squares(ms_p, 0.40, v_wld_pos.y, rydia_field_phase, tag_weights, mseed);
+			vec2 ms_high = eval_marching_squares(ms_p * 1.15 + vec2(2.3, -1.7), 0.64, v_wld_pos.y, rydia_field_phase * 1.0, tag_weights, mseed ^ 0xA511E9B3u);
+
+			// Background base field (never a flat repeating stripe).
+			float base_f = marching_field(ms_p * 0.75, v_wld_pos.y, rydia_field_phase, tag_weights, mseed ^ 0x3C6EF372u);
+			float dither = step(bayer, mix(base_f, micro, 0.28 * (1.0 - tag_pattern_mix * 0.5)));
+			row = base_f < 0.26 ? 3 : 0;
+			col = clamp(int(floor(base_f * 3.0)) + int(dither), 0, 3);
+
+			// Primary marching-squares contour plateau (Row 0/1 blend + crisp contour rim).
+			if (ms_low.x > 0.5) {
+				row = tag_weights.z > 0.42 ? 1 : 0;
+				int inner_c = int(floor(mix(base_f, macro, 0.4) * 3.0)) + 1;
+				col = clamp(inner_c + int(step(bayer, 0.45)), 0, 3);
+				if (ms_low.y > 0.5) {
+					// Crisp 1-pixel isoline border drawn from Row 2 (accent) or Row 4 (masonry) depending on tag weights.
+					row = tag_weights.y >= tag_weights.x ? 2 : 4;
+					col = int((hash_2i_seeded(ivec2(floor(ms_p)), mseed) >> 2u) & 3u);
+				}
+			}
+
+			// Upper marching-squares sanctuary/relic patch (subtle Row 2/5 high-value motifs).
+			if (ms_high.x > 0.5) {
+				if (ms_high.y > 0.5) {
+					row = tag_weights.y > 0.35 ? 2 : 5;
+					col = clamp(int(floor(micro * 4.0)), 0, 3);
+				} else {
+					row = tag_weights.x >= tag_weights.z ? 0 : 1;
+					col = clamp(2 + int(step(bayer, base_f)), 0, 3);
+				}
+			}
+
+			// Sparse pixel-art flecks (flowers, runes, pebbles) slowly shifted by AetherWeave phase.
+			uint fleck_h = hash_2i_seeded(cell, mseed ^ uint(int(floor(rydia_field_phase * 0.5)) * 131));
+			if (((fleck_h >> 8u) & 31u) == 0u) {
+				row = 2;
+				col = int((fleck_h >> 13u) & 3u);
+			}
 		} else {
 			// Ground / flatlands: contour height wave + Bayer dither + grass tufts & sparse accents
 			float h_wave = sin(v_wld_pos.y * 0.35 + macro * 3.2) * 0.5 + 0.5;

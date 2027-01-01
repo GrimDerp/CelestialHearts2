@@ -135,6 +135,11 @@ namespace CelestialHearts.Combat
             public int Speed { get; }
             public int Hp { get; set; }
             public int MaxHp { get; }
+            public int Mp { get; set; } = 40;
+            public int MaxMp { get; } = 40;
+            public float Overdrive { get; set; } = 0f;
+            public bool IsGuarding { get; set; } = false;
+            public HashSet<string> StatusTags { get; } = new();
             public HashSet<string> Tags { get; }
             public float Av { get; set; } // Action Value (lower acts sooner)
             public Node3D? RootEntity { get; set; }
@@ -232,6 +237,7 @@ namespace CelestialHearts.Combat
 
         public override void _Ready()
         {
+            LoadSkills();
             SetupLightingAndCamera();
             SetupOverworld();
             SetupBattleArena();
@@ -344,31 +350,303 @@ if (EmbeddedInOverworld)
 }
 
 // Tactical targeting reticle with clip-space depth bias + RenderPriority = 1 (no z-fighting).
-Material reticleMat;
-if (ResourceLoader.Exists("res://shaders/tactical_overlay.gdshader"))
-{
-    var overlayShader = ResourceLoader.Load<Shader>("res://shaders/tactical_overlay.gdshader");
-    var sm = new ShaderMaterial { Shader = overlayShader, RenderPriority = 1 };
-    sm.SetShaderParameter("tint_color", new Color(0f, 1f, 1f, 0.35f));
-    reticleMat = sm;
-}
-else
-{
-    reticleMat = new StandardMaterial3D
-    {
-        AlbedoColor = new Color(0f, 1f, 1f, 0.35f),
-        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
-        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
-        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
-        RenderPriority = 1
-    };
-}
+Material reticleMat = CreateTacticalOverlayMaterial(new Color(0f, 1f, 1f, 0.35f));
 _targetReticle = new MeshInstance3D
 {
     Mesh = new SphereMesh { Radius = 0.5f, Height = 1.0f, RadialSegments = 16, Rings = 8 },
     MaterialOverride = reticleMat
 };
 _battleRoot.AddChild(_targetReticle);
+
+// Reusable procedural 3D range/AoE projection meshes driven by SelectedSkill.TargetShape.
+_rangeProjectionMat = CreateTacticalOverlayMaterial(new Color(0.18f, 0.92f, 1.0f, 0.30f));
+_rangeProjectionRoot = new Node3D
+{
+    Name = "RangeProjectionRoot",
+    Visible = false
+};
+_battleRoot.AddChild(_rangeProjectionRoot);
+
+_rangeRingMesh = new MeshInstance3D
+{
+    Name = "RangeRingSingle",
+    Visible = false,
+    Mesh = new TorusMesh { InnerRadius = 0.72f, OuterRadius = 0.90f, Rings = 24, RingSegments = 8 },
+    Scale = new Vector3(1f, 0.18f, 1f),
+    MaterialOverride = _rangeProjectionMat
+};
+_rangeProjectionRoot.AddChild(_rangeRingMesh);
+
+_rangeSphereMesh = new MeshInstance3D
+{
+    Name = "RangeSphereAoe",
+    Visible = false,
+    Mesh = new SphereMesh { Radius = 1.0f, Height = 2.0f, RadialSegments = 20, Rings = 12 },
+    MaterialOverride = _rangeProjectionMat
+};
+_rangeProjectionRoot.AddChild(_rangeSphereMesh);
+
+_rangeLineMesh = new MeshInstance3D
+{
+    Name = "RangeLineBeam",
+    Visible = false,
+    Mesh = new BoxMesh { Size = new Vector3(0.68f, 0.04f, 1.0f) },
+    MaterialOverride = _rangeProjectionMat
+};
+_rangeProjectionRoot.AddChild(_rangeLineMesh);
+
+_rangeConeMesh = new MeshInstance3D
+{
+    Name = "RangeConeWedge",
+    Visible = false,
+    Mesh = BuildConeWedgeMesh(45f),
+    MaterialOverride = _rangeProjectionMat
+};
+_builtConeAngleDeg = 45f;
+_rangeProjectionRoot.AddChild(_rangeConeMesh);
+}
+
+private Node3D? _rangeProjectionRoot;
+private Material? _rangeProjectionMat;
+private MeshInstance3D? _rangeRingMesh;
+private MeshInstance3D? _rangeSphereMesh;
+private MeshInstance3D? _rangeLineMesh;
+private MeshInstance3D? _rangeConeMesh;
+private float _builtConeAngleDeg = -1f;
+
+private static Material CreateTacticalOverlayMaterial(Color tint)
+{
+    if (ResourceLoader.Exists("res://shaders/tactical_overlay.gdshader"))
+    {
+        var overlayShader = ResourceLoader.Load<Shader>("res://shaders/tactical_overlay.gdshader");
+        var sm = new ShaderMaterial { Shader = overlayShader, RenderPriority = 1 };
+        sm.SetShaderParameter("tint_color", tint);
+        return sm;
+    }
+
+    return new StandardMaterial3D
+    {
+        AlbedoColor = tint,
+        Transparency = BaseMaterial3D.TransparencyEnum.Alpha,
+        ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+        CullMode = BaseMaterial3D.CullModeEnum.Disabled,
+        RenderPriority = 1
+    };
+}
+
+private static ArrayMesh BuildConeWedgeMesh(float angleDeg, int segments = 16)
+{
+    float clampedAngle = Mathf.Clamp(angleDeg, 10f, 180f);
+    float halfRad = Mathf.DegToRad(clampedAngle * 0.5f);
+    var st = new SurfaceTool();
+    st.Begin(Mesh.PrimitiveType.Triangles);
+
+    // Unit-length wedge pointing along local -Z on the XZ plane (scaled by RangeMeters at runtime).
+    var origin = new Vector3(0f, 0.02f, 0f);
+    for (int i = 0; i < segments; i++)
+    {
+        float t0 = (float)i / segments;
+        float t1 = (float)(i + 1) / segments;
+        float a0 = Mathf.Lerp(-halfRad, halfRad, t0);
+        float a1 = Mathf.Lerp(-halfRad, halfRad, t1);
+        var p0 = new Vector3(Mathf.Sin(a0), 0.02f, -Mathf.Cos(a0));
+        var p1 = new Vector3(Mathf.Sin(a1), 0.02f, -Mathf.Cos(a1));
+
+        st.SetNormal(Vector3.Up);
+        st.AddVertex(origin);
+        st.AddVertex(p0);
+        st.AddVertex(p1);
+    }
+
+    return st.Commit();
+}
+
+private void SetOverlayTint(Material? mat, Color tint)
+{
+    if (mat is ShaderMaterial sm)
+        sm.SetShaderParameter("tint_color", tint);
+    else if (mat is StandardMaterial3D std)
+        std.AlbedoColor = tint;
+}
+
+private Color ResolveProjectionColor(SkillData? skill, ActiveZone anchor)
+{
+    if (skill != null && skill.IsHealing)
+        return new Color(1.0f, 0.45f, 0.85f, 0.32f);
+    if (_spiritLock || anchor.Data.ZoneTags.Contains("WEAKPOINT"))
+        return new Color(1.0f, 0.84f, 0.15f, 0.30f);
+    if (skill != null)
+    {
+        if (skill.Element == TerrestrialElement.Ventus)
+            return new Color(0.22f, 0.95f, 0.55f, 0.28f);
+        if (skill.Element == TerrestrialElement.Ignis || skill.Pole == CosmicPole.Solar)
+            return new Color(1.0f, 0.58f, 0.16f, 0.26f);
+        if (skill.Element == TerrestrialElement.Aqua)
+            return new Color(0.18f, 0.92f, 1.0f, 0.28f);
+    }
+    return new Color(0.18f, 0.92f, 1.0f, 0.28f);
+}
+
+private void HideRangeProjection()
+{
+    if (_rangeProjectionRoot != null && IsInstanceValid(_rangeProjectionRoot))
+        _rangeProjectionRoot.Visible = false;
+    if (_rangeRingMesh != null && IsInstanceValid(_rangeRingMesh))
+        _rangeRingMesh.Visible = false;
+    if (_rangeSphereMesh != null && IsInstanceValid(_rangeSphereMesh))
+        _rangeSphereMesh.Visible = false;
+    if (_rangeLineMesh != null && IsInstanceValid(_rangeLineMesh))
+        _rangeLineMesh.Visible = false;
+    if (_rangeConeMesh != null && IsInstanceValid(_rangeConeMesh))
+        _rangeConeMesh.Visible = false;
+}
+
+private void UpdateRangeProjection(ActiveZone anchor)
+{
+    if (_rangeProjectionRoot == null || !IsInstanceValid(_rangeProjectionRoot))
+        return;
+
+    if (!_playerTurnActive || _battleRoot == null || !_battleRoot.Visible || !IsInstanceValid(anchor.Node))
+    {
+        HideRangeProjection();
+        return;
+    }
+
+    var skill = SelectedSkill;
+    string shape = string.IsNullOrWhiteSpace(skill?.TargetShape)
+        ? "single"
+        : skill.TargetShape.Trim().ToLowerInvariant();
+    float range = Mathf.Max(1.0f, skill?.RangeMeters ?? 4.0f);
+    float coneAngle = Mathf.Clamp(skill?.AoeAngleDeg ?? 45f, 10f, 180f);
+
+    Color tint = ResolveProjectionColor(skill, anchor);
+    // Keep sphere a bit lower-alpha so target meshes remain easy to read inside it.
+    if (shape == "sphere")
+        tint.A = Mathf.Min(tint.A, 0.18f);
+    SetOverlayTint(_rangeProjectionMat, tint);
+
+    HideRangeProjection();
+    _rangeProjectionRoot.Visible = true;
+
+    Vector3 targetPos = anchor.Node.GlobalPosition;
+    var actor = ActivePartyMember;
+    Vector3 actorPos = (actor?.RootEntity != null && IsInstanceValid(actor.RootEntity))
+        ? actor.RootEntity.GlobalPosition
+        : targetPos + new Vector3(0f, 0f, 4.5f);
+
+    float groundY = Mathf.Min(actorPos.Y, targetPos.Y) - 0.35f;
+    Vector3 flatDir = new Vector3(targetPos.X - actorPos.X, 0f, targetPos.Z - actorPos.Z);
+    if (flatDir.LengthSquared() < 0.001f)
+        flatDir = Vector3.Forward;
+    else
+        flatDir = flatDir.Normalized();
+    float yaw = Mathf.Atan2(-flatDir.X, -flatDir.Z);
+
+    switch (shape)
+    {
+        case "sphere":
+            if (_rangeSphereMesh != null && IsInstanceValid(_rangeSphereMesh))
+            {
+                _rangeSphereMesh.Visible = true;
+                _rangeSphereMesh.GlobalPosition = targetPos;
+                _rangeSphereMesh.Scale = new Vector3(range, range, range);
+            }
+            break;
+
+        case "line":
+            if (_rangeLineMesh != null && IsInstanceValid(_rangeLineMesh))
+            {
+                _rangeLineMesh.Visible = true;
+                Vector3 lineOrigin = new Vector3(actorPos.X, groundY + 0.05f, actorPos.Z);
+                _rangeLineMesh.GlobalPosition = lineOrigin + flatDir * (range * 0.5f);
+                _rangeLineMesh.Rotation = new Vector3(0f, yaw, 0f);
+                _rangeLineMesh.Scale = new Vector3(1.0f, 1.0f, range);
+            }
+            break;
+
+        case "cone":
+            if (_rangeConeMesh != null && IsInstanceValid(_rangeConeMesh))
+            {
+                if (Mathf.Abs(_builtConeAngleDeg - coneAngle) > 0.5f)
+                {
+                    _rangeConeMesh.Mesh = BuildConeWedgeMesh(coneAngle);
+                    _builtConeAngleDeg = coneAngle;
+                }
+                _rangeConeMesh.Visible = true;
+                _rangeConeMesh.GlobalPosition = new Vector3(actorPos.X, groundY + 0.05f, actorPos.Z);
+                _rangeConeMesh.Rotation = new Vector3(0f, yaw, 0f);
+                _rangeConeMesh.Scale = new Vector3(range, 1.0f, range);
+            }
+            break;
+
+        default: // "single"
+            if (_rangeRingMesh != null && IsInstanceValid(_rangeRingMesh))
+            {
+                _rangeRingMesh.Visible = true;
+                _rangeRingMesh.GlobalPosition = targetPos + new Vector3(0f, -0.42f, 0f);
+                float rScale = Mathf.Max(0.85f, anchor.Node.Scale.Length() * 0.72f);
+                _rangeRingMesh.Scale = new Vector3(rScale, 0.18f, rScale);
+            }
+            break;
+    }
+}
+
+public IReadOnlyList<ActiveZone> GetZonesInProjection(ActiveZone anchor)
+{
+    var hit = new List<ActiveZone> { anchor };
+    var skill = SelectedSkill;
+    if (skill == null || !IsInstanceValid(anchor.Node))
+        return hit;
+
+    string shape = string.IsNullOrWhiteSpace(skill.TargetShape)
+        ? "single"
+        : skill.TargetShape.Trim().ToLowerInvariant();
+    if (shape == "single")
+        return hit;
+
+    float range = Mathf.Max(1.0f, skill.RangeMeters);
+    float halfAngleRad = Mathf.DegToRad(Mathf.Clamp(skill.AoeAngleDeg, 10f, 180f) * 0.5f);
+    Vector3 anchorPos = anchor.Node.GlobalPosition;
+    var actor = ActivePartyMember;
+    Vector3 actorPos = (actor?.RootEntity != null && IsInstanceValid(actor.RootEntity))
+        ? actor.RootEntity.GlobalPosition
+        : anchorPos + new Vector3(0f, 0f, 4.5f);
+    Vector3 flatDir = new Vector3(anchorPos.X - actorPos.X, 0f, anchorPos.Z - actorPos.Z);
+    flatDir = flatDir.LengthSquared() < 0.001f ? Vector3.Forward : flatDir.Normalized();
+
+    foreach (var z in GetActiveZones())
+    {
+        if (ReferenceEquals(z, anchor) || !IsInstanceValid(z.Node))
+            continue;
+
+        Vector3 zp = z.Node.GlobalPosition;
+        if (shape == "sphere")
+        {
+            if (zp.DistanceTo(anchorPos) <= range)
+                hit.Add(z);
+        }
+        else if (shape == "line")
+        {
+            Vector3 rel = new Vector3(zp.X - actorPos.X, 0f, zp.Z - actorPos.Z);
+            float along = rel.Dot(flatDir);
+            float perp = (rel - flatDir * along).Length();
+            if (along >= 0f && along <= range && perp <= 0.75f)
+                hit.Add(z);
+        }
+        else if (shape == "cone")
+        {
+            Vector3 rel = new Vector3(zp.X - actorPos.X, 0f, zp.Z - actorPos.Z);
+            float dist = rel.Length();
+            if (dist > 0.001f && dist <= range)
+            {
+                float dot = Mathf.Clamp(rel.Normalized().Dot(flatDir), -1f, 1f);
+                if (Mathf.Acos(dot) <= halfAngleRad)
+                    hit.Add(z);
+            }
+        }
+    }
+
+    return hit;
 }
 
 public void StageArenaAt(Vector3 centerWorldPos)
@@ -617,6 +895,7 @@ foreach (var c in alive)
 {
     c.Av -= dt;
 }
+current.IsGuarding = false;
 UpdateCtbUi();
 if (current.Team == "party")
 {
@@ -668,16 +947,33 @@ retMat.AlbedoColor = _spiritLock
 }
 int flagBonus = (_worldFlags.Contains("STUDIED_CONSTRUCTS") && z.Owner.Tags.Contains("ARMORED")) ? 15 : 0;
 int spiritBonus = _spiritLock ? 25 : 0;
-int finalHit = Mathf.Min(99, z.Data.BaseHit + flagBonus + spiritBonus);
+int riskPenalty = Mathf.RoundToInt(RiskMeter * 0.15f);
+int finalHit = Mathf.Clamp(z.Data.BaseHit + flagBonus + spiritBonus - riskPenalty, 5, 99);
+UpdateRangeProjection(z);
 _zoneTitle.Text = $"ZONE: {z.Data.Label} [{z.Owner.Name}]";
-_hitReadout.Text = $"HIT: {finalHit}% (Base {z.Data.BaseHit}% +{flagBonus + spiritBonus}%) | DMG: {z.Data.DmgMult:0.0}x";
+_hitReadout.Text = $"HIT: {finalHit}% (Base {z.Data.BaseHit}% +{flagBonus + spiritBonus}% -{riskPenalty}%) | DMG: {ComputePredictedDamage(z)}";
 _tagReadout.Text = $"TAGS: {string.Join(", ", z.Data.ZoneTags)} -> Break: {z.Data.OnBreakTag}";
 _spiritAdvice.Text = $"Spirit Scan: {z.Data.SpiritHint}";
 OnBattleStateChanged?.Invoke();
 }
-private async void ExecutePlayerAttack()
+private async void ExecutePlayerAttack(bool useSelectedSkill = false)
 {
 if (!_playerTurnActive) return;
+
+var activeActor = ActivePartyMember;
+var chosenSkill = useSelectedSkill ? SelectedSkill : null;
+if (chosenSkill != null && chosenSkill.MpCost > 0 && activeActor != null)
+{
+    if (activeActor.Mp < chosenSkill.MpCost)
+    {
+        if (_statusBanner != null)
+            _statusBanner.Text = $"Not enough MP for {chosenSkill.Name} ({chosenSkill.MpCost} MP required)!";
+        OnBattleStateChanged?.Invoke();
+        return;
+    }
+    activeActor.Mp -= chosenSkill.MpCost;
+}
+
 int seq = ++_turnSequenceId;
 _battleTurnCount++;
 _playerTurnActive = false;
@@ -687,12 +983,44 @@ var zones = GetActiveZones();
 if (zones.Count == 0) return;
 var z = zones[_zoneIndex % zones.Count];
 var enemy = z.Owner;
-int dmg = (int)(28 * z.Data.DmgMult);
+int dmg = ComputePredictedDamage(z);
 enemy.Hp = Mathf.Max(0, enemy.Hp - dmg);
+int maxZoneHp = Mathf.Max(1, z.Data.ZoneHp);
+if (z.CurrentZoneHp <= 0) z.CurrentZoneHp = maxZoneHp;
+z.CurrentZoneHp = Mathf.Max(0, z.CurrentZoneHp - dmg);
+bool brokeNow = false;
+if (!z.IsBroken && z.CurrentZoneHp <= 0)
+{
+    z.IsBroken = true;
+    brokeNow = true;
+    if (!string.IsNullOrEmpty(z.Data.OnBreakTag))
+    {
+        enemy.Tags.Add(z.Data.OnBreakTag);
+        enemy.StatusTags.Add(z.Data.OnBreakTag);
+    }
+}
+ApplyZoneVisualState(z);
+HideRangeProjection();
+
 Vector3 hitPos = IsInstanceValid(z.Node) ? z.Node.GlobalPosition : Vector3.Zero;
+bool isWeak = z.Data.ZoneTags.Contains("WEAKPOINT");
+RiskMeter = Mathf.Clamp(RiskMeter + 15f + ((isWeak || brokeNow) ? 10f : 0f), 0f, 100f);
+if (activeActor != null)
+    activeActor.Overdrive = Mathf.Clamp(activeActor.Overdrive + 12f, 0f, 100f);
+
+var popupKind = dmg <= 0 ? CelestialHearts2.Systems.Combat.HitPopupKind.Miss
+    : (brokeNow ? CelestialHearts2.Systems.Combat.HitPopupKind.Break
+    : (isWeak ? CelestialHearts2.Systems.Combat.HitPopupKind.Crit : CelestialHearts2.Systems.Combat.HitPopupKind.Normal));
+CelestialHearts2.Systems.Combat.HitVfxSystem.Instance?.SpawnNumber(hitPos, brokeNow ? $"BREAK! {dmg}" : (dmg <= 0 ? "MISS" : dmg.ToString()), popupKind);
+CelestialHearts2.Systems.Combat.HitVfxSystem.Instance?.SpawnHitSparks(
+    hitPos,
+    Vector3.Up,
+    popupKind == CelestialHearts2.Systems.Combat.HitPopupKind.Break ? new Color("#38F2FF") : (isWeak ? new Color("#FFBE3B") : Colors.White),
+    count: (isWeak || brokeNow) ? 10 : 6,
+    heavy: isWeak || brokeNow || enemy.Hp == 0);
 var audioBus = GetNodeOrNull<StarLight>("/root/StarLight");
 audioBus?.Publish("combat.hit", hitPos);
-if (enemy.Hp == 0 && !string.IsNullOrEmpty(z.Data.OnBreakTag))
+if (brokeNow || (enemy.Hp == 0 && !string.IsNullOrEmpty(z.Data.OnBreakTag)))
     audioBus?.Publish("combat.zone_broken", hitPos);
 if (z.Data.ZoneTags.Contains("WEAKPOINT"))
 {
@@ -713,7 +1041,15 @@ _statusBanner.Text = $"Hit {z.Data.Label} for {dmg} DMG!";
 var alive = _combatants.Where(c => c.Hp > 0).OrderBy(c => c.Av).ToList();
 if (alive.Count > 0) alive[0].ResetTurn();
 UpdateCtbUi();
+if (enemy.Hp > 0 && dmg > 0)
+    StartRhythmWindow(z, dmg, activeActor, isParry: false);
 await ToSignal(GetTree().CreateTimer(0.9f, true, false, true), SceneTreeTimer.SignalName.Timeout);
+if (RhythmWindowActive && !RhythmResolved)
+{
+    RhythmWindowActive = false;
+    RhythmResolved = true;
+    RhythmPromptChanged?.Invoke("MISS");
+}
 if (seq == _turnSequenceId && _battleRoot.Visible) AdvanceCtb();
 }
 private async void BlinkZone(ActiveZone zone, float duration)
@@ -841,12 +1177,61 @@ _shakeTimer = duration;
 _shakeMagnitude = magnitude;
 }
 
+private const string SkillsJsonPath = "res://data/skills.json";
+
+private sealed class SkillCatalogDto
+{
+    [System.Text.Json.Serialization.JsonPropertyName("skills")]
+    public List<SkillData> Skills { get; set; } = new();
+}
+
+private void LoadSkills()
+{
+    if (!Godot.FileAccess.FileExists(SkillsJsonPath))
+    {
+        GD.PushWarning($"[Skills] {SkillsJsonPath} not found; keeping built-in {_partySkills.Count}-skill fallback.");
+        return;
+    }
+
+    try
+    {
+        using var file = Godot.FileAccess.Open(SkillsJsonPath, Godot.FileAccess.ModeFlags.Read);
+        if (file == null)
+        {
+            GD.PushWarning($"[Skills] Could not open {SkillsJsonPath} (err={Godot.FileAccess.GetOpenError()}); keeping fallback.");
+            return;
+        }
+
+        string raw = file.GetAsText();
+        var options = new System.Text.Json.JsonSerializerOptions
+        {
+            PropertyNameCaseInsensitive = true,
+            Converters = { new System.Text.Json.Serialization.JsonStringEnumConverter() }
+        };
+        var parsed = System.Text.Json.JsonSerializer.Deserialize<SkillCatalogDto>(raw, options);
+        if (parsed?.Skills == null || parsed.Skills.Count == 0)
+        {
+            GD.PushWarning($"[Skills] {SkillsJsonPath} contained no skills; keeping built-in {_partySkills.Count}-skill fallback.");
+            return;
+        }
+
+        _partySkills.Clear();
+        _partySkills.AddRange(parsed.Skills);
+        _skillIndex = 0;
+        GD.Print($"[Skills] Loaded {_partySkills.Count} skills from {SkillsJsonPath}.");
+    }
+    catch (Exception ex)
+    {
+        GD.PushWarning($"[Skills] Failed to parse {SkillsJsonPath}: {ex.Message}; keeping built-in {_partySkills.Count}-skill fallback.");
+    }
+}
+
 private readonly List<SkillData> _partySkills = new()
 {
-    new SkillData("aqua_jet", "Tidal Slash [Aqua]", 24f, CosmicPole.None, TerrestrialElement.Aqua),
-    new SkillData("ventus_arc", "Gale Cleave [Ventus]", 26f, CosmicPole.None, TerrestrialElement.Ventus),
-    new SkillData("solar_ignis", "Helios Flare [Solar+Ignis]", 32f, CosmicPole.Solar, TerrestrialElement.Ignis),
-    new SkillData("phoenix_tear", "Aether Phoenix [Aether Heal]", 55f, CosmicPole.Aether, TerrestrialElement.None, isHealing: true)
+    new SkillData("aqua_jet", "Tidal Slash [Aqua]", 24f, CosmicPole.None, TerrestrialElement.Aqua, description: "Primes target zone with AQUA.", mpCost: 6, targetShape: "line", rangeMeters: 8.0f, aoeAngleDeg: 0.0f),
+    new SkillData("ventus_arc", "Gale Cleave [Ventus]", 26f, CosmicPole.None, TerrestrialElement.Ventus, description: "Triggers TEMPEST on Aqua-primed zones.", mpCost: 8, targetShape: "cone", rangeMeters: 5.5f, aoeAngleDeg: 60.0f),
+    new SkillData("solar_ignis", "Helios Flare [Solar+Ignis]", 32f, CosmicPole.Solar, TerrestrialElement.Ignis, description: "Infuses HELLFIRE. Shatters Heavy Plate.", mpCost: 12, targetShape: "sphere", rangeMeters: 6.0f, aoeAngleDeg: 360.0f),
+    new SkillData("phoenix_tear", "Aether Phoenix [Aether Heal]", 55f, CosmicPole.Aether, TerrestrialElement.None, isHealing: true, description: "Restores living HP or purifies UNDEAD.", mpCost: 14, targetShape: "single", rangeMeters: 10.0f, aoeAngleDeg: 0.0f)
 };
 private int _skillIndex = 0;
 
@@ -857,6 +1242,33 @@ public event Action<EncounterResult>? OnEncounterFinished;
 public event Action? OnBattleStateChanged;
 
 // Read-only bindings for BattleHudController (direct access to real ActiveZone / Combatant records).
+public float RiskMeter { get; private set; }
+public string RiskTierLabel => RiskMeter >= 70f ? "OVERDRIVE" : (RiskMeter >= 35f ? "HIGH" : "STEADY");
+// Rhythm follow-up window state (optional, forgiving, unscaled-delta driven).
+public const float RhythmWindowDuration = 0.55f;
+public bool RhythmWindowActive { get; private set; }
+public bool RhythmResolved { get; private set; }
+public float RhythmProgress { get; private set; }
+public event Action<string>? RhythmPromptChanged;
+
+private float _rhythmElapsed;
+private ulong _rhythmStartFrame;
+private int _rhythmBaseDmg;
+private ActiveZone? _rhythmTargetZone;
+private Combatant? _rhythmActor;
+private bool _rhythmIsParry;
+
+public IReadOnlyList<SkillData> PartySkills => _partySkills;
+public int SelectedSkillIndex => _skillIndex;
+public SkillData? SelectedSkill => _partySkills.Count > 0
+    ? _partySkills[Mathf.Clamp(_skillIndex, 0, _partySkills.Count - 1)]
+    : null;
+
+public IReadOnlyList<Combatant> PartyMembers => _combatants.Where(c => c.Team == "party").ToList();
+public Combatant? ActivePartyMember => _combatants.Where(c => c.Team == "party" && c.Hp > 0).OrderBy(c => c.Av).FirstOrDefault();
+
+public sealed record TurnPreviewEntry(Combatant Actor, float ProjectedAv, bool IsDelayed, bool IsBreakPreview);
+
 public Camera3D? BattleCamera => _camera;
 public bool IsBattleVisible => _battleRoot != null && _battleRoot.Visible;
 public bool IsPlayerTurnActive => _playerTurnActive;
@@ -865,14 +1277,214 @@ public bool IsSpiritLockActive => _spiritLock;
 public IReadOnlyList<ActiveZone> ActiveZones => GetActiveZones();
 public IReadOnlyList<Combatant> GetPredictedTurnOrder(int steps = 6) => PredictTurnOrder(_combatants, steps);
 
+public void SelectSkill(int index)
+{
+    if (_partySkills.Count == 0) return;
+    _skillIndex = ((index % _partySkills.Count) + _partySkills.Count) % _partySkills.Count;
+    RefreshTargetUi();
+}
+
+public IReadOnlyList<TurnPreviewEntry> PredictTurnOrderPreview(
+    ActiveZone? hoveredZone,
+    bool isGuardPreview = false,
+    int steps = 8)
+{
+    var results = new List<TurnPreviewEntry>(steps);
+    var sim = _combatants
+        .Where(c => c.Hp > 0)
+        .Select(c => new SimEntry { Actor = c, Av = c.Av })
+        .ToList();
+    if (sim.Count == 0) return results;
+
+    bool breakPreview = hoveredZone != null && !hoveredZone.IsBroken &&
+        (hoveredZone.Data.ZoneTags.Contains("WEAKPOINT") ||
+         ComputePredictedDamage(hoveredZone) >= Mathf.Max(1, hoveredZone.CurrentZoneHp > 0 ? hoveredZone.CurrentZoneHp : hoveredZone.Data.ZoneHp));
+
+    bool appliedFirstActionDelay = false;
+    for (int i = 0; i < steps; i++)
+    {
+        sim.Sort((a, b) => a.Av.CompareTo(b.Av));
+        var next = sim[0];
+        bool isDelayed = false;
+        bool isBreak = false;
+
+        if (!appliedFirstActionDelay && next.Actor.Team == "party")
+        {
+            appliedFirstActionDelay = true;
+            float mult = isGuardPreview ? 0.7f : 1.0f;
+            next.Av += (100.0f / next.Actor.Speed) * mult;
+            if (!isGuardPreview && breakPreview && hoveredZone != null)
+            {
+                var enemyEntry = sim.FirstOrDefault(e => e.Actor == hoveredZone.Owner);
+                if (enemyEntry != null)
+                    enemyEntry.Av += 4.5f;
+            }
+        }
+        else
+        {
+            if (breakPreview && hoveredZone != null && next.Actor == hoveredZone.Owner)
+            {
+                isDelayed = true;
+                isBreak = true;
+            }
+            next.Av += 100.0f / next.Actor.Speed;
+        }
+
+        results.Add(new TurnPreviewEntry(next.Actor, next.Av, isDelayed, isBreak));
+    }
+    return results;
+}
+
 public int ComputeHitChance(ActiveZone z)
 {
     int flagBonus = (_worldFlags.Contains("STUDIED_CONSTRUCTS") && z.Owner.Tags.Contains("ARMORED")) ? 15 : 0;
     int spiritBonus = _spiritLock ? 25 : 0;
-    return Mathf.Min(99, z.Data.BaseHit + flagBonus + spiritBonus);
+    int riskPenalty = Mathf.RoundToInt(RiskMeter * 0.15f);
+    return Mathf.Clamp(z.Data.BaseHit + flagBonus + spiritBonus - riskPenalty, 5, 99);
 }
 
-public int ComputePredictedDamage(ActiveZone z) => (int)(28 * z.Data.DmgMult);
+public int ComputePredictedDamage(ActiveZone z)
+{
+    float skillBase = SelectedSkill != null && !SelectedSkill.IsHealing ? SelectedSkill.BasePower : 28f;
+    float riskScale = 1f + (RiskMeter / 100f) * 0.45f;
+    return Mathf.Max(1, Mathf.RoundToInt(skillBase * z.Data.DmgMult * riskScale));
+}
+
+public void ExecutePlayerGuard()
+{
+    if (!_playerTurnActive) return;
+    var actor = ActivePartyMember;
+    if (actor == null) return;
+
+    actor.IsGuarding = true;
+    RiskMeter = Mathf.Max(0f, RiskMeter - 20f);
+    actor.ResetTurn(0.7f);
+    _playerTurnActive = false;
+    Engine.TimeScale = 1.0;
+
+    HideRangeProjection();
+
+    Vector3 pos = actor.RootEntity != null && IsInstanceValid(actor.RootEntity) ? actor.RootEntity.GlobalPosition : GlobalPosition;
+    CelestialHearts2.Systems.Combat.HitVfxSystem.Instance?.SpawnNumber(pos, "GUARD", CelestialHearts2.Systems.Combat.HitPopupKind.Break);
+    if (_statusBanner != null)
+        _statusBanner.Text = $"{actor.Name} guards (-20 Risk, 0.7x recovery)!";
+
+    OnBattleStateChanged?.Invoke();
+    AdvanceCtb();
+}
+
+private void StartRhythmWindow(ActiveZone targetZone, int baseDmg, Combatant? actor, bool isParry)
+{
+    _rhythmTargetZone = targetZone;
+    _rhythmBaseDmg = Mathf.Max(1, baseDmg);
+    _rhythmActor = actor;
+    _rhythmIsParry = isParry;
+    _rhythmElapsed = 0f;
+    _rhythmStartFrame = Engine.GetProcessFrames();
+    RhythmProgress = 0f;
+    RhythmResolved = false;
+    RhythmWindowActive = true;
+    RhythmPromptChanged?.Invoke(isParry ? "PARRY" : "ACTIVE");
+}
+
+private void CancelRhythmWindow()
+{
+    RhythmWindowActive = false;
+    RhythmResolved = true;
+    RhythmProgress = 0f;
+    _rhythmTargetZone = null;
+    _rhythmActor = null;
+    RhythmPromptChanged?.Invoke("");
+}
+
+public void TryTriggerRhythmInput()
+{
+    if (!RhythmWindowActive || RhythmResolved) return;
+    if (Engine.GetProcessFrames() == _rhythmStartFrame) return;
+
+    RhythmWindowActive = false;
+    RhythmResolved = true;
+    float p = RhythmProgress;
+
+    if (p >= 0.42f && p <= 0.58f)
+    {
+        if (_rhythmIsParry)
+        {
+            if (_statusBanner != null)
+                _statusBanner.Text = "PARRY! Incoming damage mitigated!";
+            RhythmPromptChanged?.Invoke("PERFECT");
+            return;
+        }
+
+        int bonus = Mathf.Max(1, Mathf.RoundToInt(_rhythmBaseDmg * 0.25f));
+        ApplyRhythmBonus(bonus, riskGain: 8f, overdriveGain: 10f, "PERFECT", new Color("#FFD84D"), CelestialHearts2.Systems.Combat.HitPopupKind.Crit, sparks: 12, heavy: true);
+    }
+    else if (p >= 0.28f && p <= 0.72f)
+    {
+        if (_rhythmIsParry)
+        {
+            if (_statusBanner != null)
+                _statusBanner.Text = "GUARDED! Damage reduced!";
+            RhythmPromptChanged?.Invoke("GOOD");
+            return;
+        }
+
+        int bonus = Mathf.Max(1, Mathf.RoundToInt(_rhythmBaseDmg * 0.12f));
+        ApplyRhythmBonus(bonus, riskGain: 4f, overdriveGain: 0f, "GOOD", new Color("#38F2FF"), CelestialHearts2.Systems.Combat.HitPopupKind.Break, sparks: 8, heavy: false);
+    }
+    else
+    {
+        RhythmPromptChanged?.Invoke("MISS");
+    }
+}
+
+private void ApplyRhythmBonus(
+    int bonusDmg,
+    float riskGain,
+    float overdriveGain,
+    string label,
+    Color sparkColor,
+    CelestialHearts2.Systems.Combat.HitPopupKind kind,
+    int sparks,
+    bool heavy)
+{
+    RiskMeter = Mathf.Clamp(RiskMeter + riskGain, 0f, 100f);
+    if (_rhythmActor != null && overdriveGain > 0f)
+        _rhythmActor.Overdrive = Mathf.Clamp(_rhythmActor.Overdrive + overdriveGain, 0f, 100f);
+
+    if (_rhythmTargetZone != null)
+    {
+        var enemy = _rhythmTargetZone.Owner;
+        enemy.Hp = Mathf.Max(0, enemy.Hp - bonusDmg);
+        _rhythmTargetZone.CurrentZoneHp = Mathf.Max(0, _rhythmTargetZone.CurrentZoneHp - bonusDmg);
+        ApplyZoneVisualState(_rhythmTargetZone);
+
+        Vector3 hitPos = IsInstanceValid(_rhythmTargetZone.Node) ? _rhythmTargetZone.Node.GlobalPosition : Vector3.Zero;
+        CelestialHearts2.Systems.Combat.HitVfxSystem.Instance?.SpawnNumber(hitPos + new Vector3(0f, 0.5f, 0f), $"{label} +{bonusDmg}", kind);
+        CelestialHearts2.Systems.Combat.HitVfxSystem.Instance?.SpawnHitSparks(hitPos, Vector3.Up, sparkColor, count: sparks, heavy: heavy);
+    }
+
+    if (_statusBanner != null)
+        _statusBanner.Text = $"{label} TIMING! +{bonusDmg} bonus DMG!";
+
+    UpdateCtbUi();
+    OnBattleStateChanged?.Invoke();
+    RhythmPromptChanged?.Invoke(label);
+}
+
+public void UseItemStub()
+{
+    if (_statusBanner != null)
+        _statusBanner.Text = "ITEM [Stub]: coming next pass.";
+    OnBattleStateChanged?.Invoke();
+}
+
+public void RotateBenchStub()
+{
+    if (_statusBanner != null)
+        _statusBanner.Text = "SWAP [Stub]: coming next pass.";
+    OnBattleStateChanged?.Invoke();
+}
 
 public void SelectZone(int index)
 {
@@ -882,7 +1494,8 @@ public void SelectZone(int index)
     RefreshTargetUi();
 }
 
-public void TriggerPlayerAttack() => ExecutePlayerAttack();
+public void TriggerPlayerAttack() => ExecutePlayerAttack(useSelectedSkill: false);
+public void TriggerPlayerAttack(bool useSelectedSkill) => ExecutePlayerAttack(useSelectedSkill);
 
 private string _activeEncounterId = string.Empty;
 
@@ -1036,6 +1649,8 @@ Engine.TimeScale = 1.0;
 _playerTurnActive = false;
 _battleRoot.Visible = false;
 _battleUi.Visible = false;
+CancelRhythmWindow();
+HideRangeProjection();
 _battleHexField?.SetArenaActive(false);
 if (_battleHud != null) _battleHud.Visible = false;
 OnBattleStateChanged?.Invoke();
@@ -1098,8 +1713,19 @@ if (OnEncounterFinished != null)
 }
 public override void _Process(double delta)
 {
-// Use unscaled delta so camera smooth-tracking works cleanly during slow-mo
+// Use unscaled delta so camera smooth-tracking and rhythm timing work cleanly during slow-mo
 float unscaledDelta = Engine.TimeScale > 0 ? (float)(delta / Engine.TimeScale) : (float)delta;
+if (RhythmWindowActive && !RhythmResolved)
+{
+    _rhythmElapsed += unscaledDelta;
+    RhythmProgress = Mathf.Clamp(_rhythmElapsed / RhythmWindowDuration, 0f, 1f);
+    if (_rhythmElapsed >= RhythmWindowDuration)
+    {
+        RhythmWindowActive = false;
+        RhythmResolved = true;
+        RhythmPromptChanged?.Invoke("MISS");
+    }
+}
 if (_battleRoot.Visible && _playerTurnActive)
 {
 var zones = GetActiveZones();
@@ -1149,6 +1775,11 @@ else if (keyEvent.Keycode == Key.G && _playerTurnActive)
 _spiritLock = !_spiritLock;
 Engine.TimeScale = _spiritLock ? 0.02 : 0.06;
 RefreshTargetUi();
+GetViewport().SetInputAsHandled();
+}
+if ((keyEvent.Keycode == Key.Enter || keyEvent.Keycode == Key.KpEnter || keyEvent.Keycode == Key.Space || keyEvent.Keycode == Key.J) && RhythmWindowActive && !RhythmResolved)
+{
+TryTriggerRhythmInput();
 GetViewport().SetInputAsHandled();
 }
 else if ((keyEvent.Keycode == Key.Enter || keyEvent.Keycode == Key.KpEnter || keyEvent.Keycode == Key.Space || keyEvent.Keycode == Key.J) && _playerTurnActive)

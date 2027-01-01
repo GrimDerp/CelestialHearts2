@@ -1,5 +1,6 @@
 using Godot;
 using System;
+using System.Collections.Generic;
 using CelestialHearts.Combat;
 using CelestialHearts2.Ui.Theme;
 
@@ -7,7 +8,7 @@ namespace CelestialHearts2.Ui.Battle;
 
 /// <summary>
 /// Floating Tactical Aero-Cyber callout card bound directly to a real CtbEncounterPrototype.ActiveZone.
-/// Displays integrity bar, hit %, predicted damage, and break-tag preview.
+/// Displays integrity bar, hit %, predicted damage, affinity badges, and break-tag preview.
 /// Flips border to Alert (crimson) on lethal limb-break preview.
 /// </summary>
 public partial class LimbCalloutCard : AeroCyberPanel
@@ -23,9 +24,24 @@ public partial class LimbCalloutCard : AeroCyberPanel
     public event Action<int> Hovered;
     public event Action<int> Clicked;
 
+    /// <summary>
+    /// Shared condition color palette reused by UnitFrame limb silhouette pips:
+    /// Cyan = healthy (&gt;=50%), Amber = damaged (&lt;50%), Dim Crimson = broken.
+    /// </summary>
+    public static Color ConditionColor(CtbEncounterPrototype.ActiveZone zone)
+    {
+        if (zone == null) return new Color(0.45f, 0.50f, 0.58f, 0.7f);
+        if (zone.IsBroken) return new Color(0.75f, 0.18f, 0.28f, 0.75f);
+        int maxHp = Mathf.Max(1, zone.Data.ZoneHp);
+        int curHp = zone.CurrentZoneHp > 0 ? zone.CurrentZoneHp : maxHp;
+        return curHp < maxHp * 0.5f
+            ? new Color("#FFBE3B")
+            : new Color("#38F2FF");
+    }
+
     public override void _Ready()
     {
-        CustomMinimumSize = new Vector2(190f, 76f);
+        CustomMinimumSize = new Vector2(198f, 80f);
         ChamferSize = 10f;
         MouseFilter = MouseFilterEnum.Stop;
 
@@ -84,22 +100,54 @@ public partial class LimbCalloutCard : AeroCyberPanel
         BoundZone = zone;
 
         int maxHp = Mathf.Max(1, zone.Data.ZoneHp);
-        int curHp = Mathf.Clamp(zone.CurrentZoneHp > 0 ? zone.CurrentZoneHp : maxHp, 0, maxHp);
+        int curHp = zone.IsBroken ? 0 : Mathf.Clamp(zone.CurrentZoneHp > 0 ? zone.CurrentZoneHp : maxHp, 0, maxHp);
         bool lethalBreak = !zone.IsBroken && predictedDmg >= curHp;
 
         _titleLabel.Text = $"{zone.Data.Label}  [{zone.Owner.Name}]";
         _integrityBar.MaxValue = maxHp;
         _integrityBar.Value = curHp;
-        _metricsLabel.Text = $"HIT {hitChance}%  |  DMG {predictedDmg}  ({curHp}/{maxHp})";
+
+        string badges = BuildAffinityBadges(zone);
+        _metricsLabel.Text = $"HIT {hitChance}%  |  DMG {predictedDmg}  ({curHp}/{maxHp}){badges}";
 
         string breakTag = string.IsNullOrEmpty(zone.Data.OnBreakTag) ? "NONE" : zone.Data.OnBreakTag;
-        _breakLabel.Text = lethalBreak ? $"BREAK! -> {breakTag}" : $"BREAK -> {breakTag}";
-
-        if (lethalBreak)
+        if (zone.IsBroken)
+        {
+            _breakLabel.Text = $"[BROKEN: {breakTag}]";
+            Modulate = new Color(0.82f, 0.72f, 0.76f, 0.85f);
             SetState(AeroPanelState.Alert);
-        else if (isSelectedOrHovered)
-            SetState(AeroPanelState.Preview);
+        }
+        else if (lethalBreak)
+        {
+            _breakLabel.Text = $"BREAK! -> {breakTag}";
+            Modulate = Colors.White;
+            SetState(AeroPanelState.Alert);
+        }
         else
-            SetState(AeroPanelState.Normal);
+        {
+            _breakLabel.Text = $"BREAK -> {breakTag}";
+            Modulate = Colors.White;
+            SetState(isSelectedOrHovered ? AeroPanelState.Preview : AeroPanelState.Normal);
+        }
+    }
+
+    private static string BuildAffinityBadges(CtbEncounterPrototype.ActiveZone zone)
+    {
+        var list = new List<string>(3);
+        void Check(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return;
+            string u = raw.ToUpperInvariant();
+            if (u.Contains("WEAK") && !list.Contains("WEAK")) list.Add("WEAK");
+            else if (u.Contains("ARMOR") && !list.Contains("ARMOR")) list.Add("ARMOR");
+            else if (u.Contains("COND") && !list.Contains("COND")) list.Add("COND");
+            else if (u.Contains("UNDEAD") && !list.Contains("UNDEAD")) list.Add("UNDEAD");
+            else if (u.Contains("IGNIS") && !list.Contains("IGNIS")) list.Add("IGNIS");
+            else if (u.Contains("LUNAR") && !list.Contains("LUNAR")) list.Add("LUNAR");
+            else if (u.Contains("VOID") && !list.Contains("VOID")) list.Add("VOID");
+        }
+        foreach (var t in zone.Data.ZoneTags) Check(t);
+        foreach (var t in zone.Owner.Tags) Check(t);
+        return list.Count > 0 ? $"  [{string.Join("·", list)}]" : string.Empty;
     }
 }

@@ -76,6 +76,8 @@ public partial class JobDeckPanel : Control
         }
 
         overlay.Visible = !overlay.Visible;
+        if (overlay.Visible)
+            overlay.GetNodeOrNull<JobDeckPanel>("JobDeckPanel")?.RefreshAll();
         return overlay.Visible;
     }
 
@@ -99,6 +101,22 @@ public partial class JobDeckPanel : Control
             BindJobMastery(CharacterSheetManager.Instance.JobMastery);
             OnLoadoutRebuilt += () => CharacterSheetManager.Instance?.Rebuild();
         }
+        if (CharacterSheetManager.Instance != null)
+            CharacterSheetManager.Instance.Changed += RefreshAll;
+        VisibilityChanged += OnVisibilityChanged;
+    }
+
+    public override void _ExitTree()
+    {
+        VisibilityChanged -= OnVisibilityChanged;
+        if (CharacterSheetManager.Instance != null)
+            CharacterSheetManager.Instance.Changed -= RefreshAll;
+    }
+
+    private void OnVisibilityChanged()
+    {
+        if (IsVisibleInTree())
+            RefreshAll();
     }
 
     public void BindJobMastery(JobMasterySource jobMastery)

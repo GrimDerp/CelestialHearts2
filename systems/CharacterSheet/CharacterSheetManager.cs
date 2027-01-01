@@ -80,17 +80,13 @@ public partial class CharacterSheetManager : Node
 
         SyncProgressionToBlackboard();
         Rebuild();
+        LogProgressionSnapshot("AwardXp");
     }
 
-    public CombatRewardOutput AwardCombatRewards(in CombatRewardInput input)
+    public int AwardJobJp(int amount)
     {
-        int beforePoints = _jobMasterySource.UnspentPerkPoints;
-        var reward = ProgressionCalculator.CalculateCombatRewards(input);
-
-        if (reward.XpGained > 0)
-            AwardXp(reward.XpGained);
-
-        int ranksGained = _jobMasterySource.AwardJobJp(reward.JobJpGained, out int newRank);
+        if (amount <= 0) return 0;
+        int ranksGained = _jobMasterySource.AwardJobJp(amount, out int newRank);
         if (ranksGained > 0)
         {
             int slots = ProgressionCalculator.CrossJobSlotsForRank(newRank);
@@ -109,6 +105,28 @@ public partial class CharacterSheetManager : Node
 
         SyncProgressionToBlackboard();
         Rebuild();
+        LogProgressionSnapshot("AwardJobJp");
+        return ranksGained;
+    }
+
+    public void LogProgressionSnapshot(string reason = "")
+    {
+        var jm = _jobMasterySource;
+        int nextXp = ProgressionCalculator.XpRequiredForLevel(Level);
+        int nextJp = ProgressionCalculator.JpRequiredForRank(jm.ActiveJobRank);
+        GD.Print($"[Progression{(string.IsNullOrEmpty(reason) ? "" : ":" + reason)}] Lv={Level} XP={Xp}/{nextXp} Perks={PerkPoints} | Job={jm.ActiveJobId} R{jm.ActiveJobRank} JP={jm.ActiveJobJp}/{nextJp} Slots={jm.ActiveCrossJobSlots}");
+    }
+
+    public CombatRewardOutput AwardCombatRewards(in CombatRewardInput input)
+    {
+        int beforePoints = _jobMasterySource.UnspentPerkPoints;
+        var reward = ProgressionCalculator.CalculateCombatRewards(input);
+
+        if (reward.XpGained > 0)
+            AwardXp(reward.XpGained);
+
+        if (reward.JobJpGained > 0)
+            AwardJobJp(reward.JobJpGained);
 
         return new CombatRewardOutput(
             reward.XpGained,

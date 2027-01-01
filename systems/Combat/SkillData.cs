@@ -26,6 +26,18 @@ namespace CelestialHearts2.Systems.AetherWeave
         [JsonPropertyName("description")]
         public string Description { get; set; } = string.Empty;
 
+        [JsonPropertyName("mp_cost")]
+        public int MpCost { get; set; } = 0;
+
+        [JsonPropertyName("target_shape")]
+        public string TargetShape { get; set; } = "single";
+
+        [JsonPropertyName("range_m")]
+        public float RangeMeters { get; set; } = 4.0f;
+
+        [JsonPropertyName("aoe_angle_deg")]
+        public float AoeAngleDeg { get; set; } = 45.0f;
+
         // Automatically stays in sync with Pole, Element, and IsHealing—
         // and still allows direct JSON deserialization if "signature" is provided.
         private MagicSignature? _explicitSignature;
@@ -52,7 +64,11 @@ namespace CelestialHearts2.Systems.AetherWeave
             CelestialHearts.Combat.CosmicPole pole = CelestialHearts.Combat.CosmicPole.None,
             CelestialHearts.Combat.TerrestrialElement element = CelestialHearts.Combat.TerrestrialElement.None,
             bool isHealing = false,
-            string description = "")
+            string description = "",
+            int mpCost = 0,
+            string targetShape = "single",
+            float rangeMeters = 4.0f,
+            float aoeAngleDeg = 45.0f)
         {
             SkillId = skillId;
             Name = name;
@@ -61,6 +77,10 @@ namespace CelestialHearts2.Systems.AetherWeave
             Element = element;
             IsHealing = isHealing;
             Description = description;
+            MpCost = mpCost;
+            TargetShape = targetShape;
+            RangeMeters = rangeMeters;
+            AoeAngleDeg = aoeAngleDeg;
         }
     }
 }

@@ -194,6 +194,9 @@ public static class PixelPaletteForge
             "corrupted" => ApplyCorruptedTheme(c),
             "oceanic"   => ApplyOceanicTheme(c),
             "copper"    => ApplyCopperTheme(c),
+            "terra"     => ApplyTerraTheme(c),
+            "astral"    => ApplyAstralTheme(c),
+            "void"      => ApplyVoidTheme(c),
             _           => c
         };
     }
@@ -362,10 +365,65 @@ public static class PixelPaletteForge
         return c;
     }
 
+    private static Color[] ApplyTerraTheme(Color[] c)
+    {
+        // Rich verdant basin: mossy greens, limestone cliffs, warm ochre trails, deep pine shadows.
+        c[0] = new Color("#3B7A4A"); c[1] = new Color("#4E9158"); c[2] = new Color("#6BA865"); c[3] = new Color("#2B5C3A");
+        c[4] = new Color("#6E6557"); c[5] = new Color("#857A69"); c[6] = new Color("#9E927E"); c[7] = new Color("#524B41");
+        c[8] = new Color("#D4A95A"); c[9] = new Color("#E07E4A"); c[10] = new Color("#5CE1B8"); c[11] = new Color("#94C973");
+        c[12] = new Color("#1B3624"); c[13] = new Color("#23422E"); c[14] = new Color("#2E523A"); c[15] = new Color("#122418");
+        return c;
+    }
+
+    private static Color[] ApplyAstralTheme(Color[] c)
+    {
+        // Starlit indigo & pale teal plateaus, slate-silver spires, rose-gold & cyan celestial accents.
+        c[0] = new Color("#2E3A66"); c[1] = new Color("#3D4E80"); c[2] = new Color("#51669E"); c[3] = new Color("#232C4F");
+        c[4] = new Color("#58617A"); c[5] = new Color("#6F7A96"); c[6] = new Color("#8A96B5"); c[7] = new Color("#3F465C");
+        c[8] = new Color("#F09CA5"); c[9] = new Color("#7EE8FA"); c[10] = new Color("#F5D78E"); c[11] = new Color("#B497FF");
+        c[12] = new Color("#141933"); c[13] = new Color("#1C2345"); c[14] = new Color("#263059"); c[15] = new Color("#0D1024");
+        return c;
+    }
+
+    private static Color[] ApplyVoidTheme(Color[] c)
+    {
+        // Deep violet-slate expanse (NOT flat red!): plum stone, cool indigo shadows, orchid/cyan accents.
+        c[0] = new Color("#2D2542"); c[1] = new Color("#3B3154"); c[2] = new Color("#4D406B"); c[3] = new Color("#211B33");
+        c[4] = new Color("#3A354D"); c[5] = new Color("#4A4461"); c[6] = new Color("#5F587A"); c[7] = new Color("#2B273A");
+        c[8] = new Color("#9F7AEA"); c[9] = new Color("#4FD1E8"); c[10] = new Color("#E879F9"); c[11] = new Color("#6366F1");
+        c[12] = new Color("#141021"); c[13] = new Color("#1C162E"); c[14] = new Color("#251D3D"); c[15] = new Color("#0C0917");
+        return c;
+    }
+
+    public static string ResolveThemeTag(ZoneVisualContext ctx)
+        => ResolveDominantTheme(ctx.AetherTags ?? Array.Empty<string>(), ctx.TraceryDescriptors ?? Array.Empty<string>());
+
     private static string ResolveDominantTheme(
         IReadOnlyCollection<string> aetherTags,
         IReadOnlyCollection<string> traceryDescriptors)
     {
+        // Pass 1: honor explicit biome / flux identities first so GM modifier tags (e.g. ruin_rich, volatile)
+        // never override the zone's primary biome palette.
+        foreach (var raw in aetherTags)
+        {
+            if (string.IsNullOrWhiteSpace(raw)) continue;
+            string t = raw.ToLowerInvariant();
+
+            if (t.Contains("home_tag") || t.Contains("terranova"))
+                return "lush";
+            if (t.Contains("lunar") || t.Contains("moon_tag"))
+                return "lunar";
+            if (t.Contains("solar") || t.Contains("sun_tag"))
+                return "solar";
+            if (t.Contains("terra_tag") || t.Contains("terraflux") || t == "terra")
+                return "terra";
+            if (t.Contains("astral_tag") || t.Contains("astralflux") || t == "astral")
+                return "astral";
+            if (t.Contains("void_tag") || t.Contains("voidflux") || t == "void")
+                return "void";
+        }
+
+        // Pass 2: secondary narrative / Tracery theme keywords.
         foreach (var raw in aetherTags.Concat(traceryDescriptors))
         {
             if (string.IsNullOrWhiteSpace(raw)) continue;
@@ -377,8 +435,14 @@ public static class PixelPaletteForge
                 return "frost";
             if (t.Contains("desert") || t.Contains("dune") || t.Contains("arid") || t.Contains("mesa"))
                 return "arid";
-            if (t.Contains("aether") || t.Contains("void") || t.Contains("crystal") || t.Contains("arcane"))
+            if (t.Contains("aether") || t.Contains("crystal") || t.Contains("arcane"))
                 return "aether";
+            if (t.Contains("void"))
+                return "void";
+            if (t.Contains("astral"))
+                return "astral";
+            if (t.Contains("terra"))
+                return "terra";
             if (t.Contains("ruin") || t.Contains("dungeon") || t.Contains("temple") || t.Contains("crypt"))
                 return "ruin";
             if (t.Contains("defender") || t.Contains("arcade") || t.Contains("phosphor"))
@@ -442,6 +506,11 @@ public static class PixelPaletteForge
             "frost"    => new Color(0.58f, 0.64f, 0.72f),
             "arid"     => new Color(0.68f, 0.56f, 0.40f),
             "aether"   => new Color(0.36f, 0.34f, 0.52f),
+            "lunar"    => new Color(0.46f, 0.50f, 0.60f),
+            "solar"    => new Color(0.66f, 0.50f, 0.32f),
+            "terra"    => new Color(0.44f, 0.48f, 0.40f),
+            "astral"   => new Color(0.34f, 0.38f, 0.58f),
+            "void"     => new Color(0.28f, 0.24f, 0.38f),
             _          => new Color(0.50f, 0.49f, 0.46f)
         };
         Color trimBase = base16[2 * 4 + 1]; // Anchor architectural trim to zone accent row

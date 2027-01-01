@@ -159,12 +159,14 @@ public partial class SkylineScatter : Node3D
 
         if (slot.Hp > 0f)
         {
-            // Subtle impact shudder + small chip debris.
+            // Subtle impact shudder + small chip debris + pooled arcade sparks & mining popup.
             Vector3 baseScale = slot.Box.Scale;
             var tween = CreateTween();
             tween.TweenProperty(slot.Box, "scale", baseScale * 1.04f, 0.05f);
             tween.TweenProperty(slot.Box, "scale", baseScale, 0.08f);
             SpawnDebrisBurst(hit.Point, hit.Normal, debrisCol, 2, 3.0f);
+            HitVfxSystem.Instance?.SpawnNumber(hit.Point, $"{(int)dmg}", HitPopupKind.Mining);
+            HitVfxSystem.Instance?.SpawnHitSparks(hit.Point, hit.Normal, debrisCol, count: 6, heavy: hit.Config.IsDefenderBolt);
             return;
         }
 
@@ -188,6 +190,8 @@ public partial class SkylineScatter : Node3D
 
         Vector3 center = slot.Box.GlobalPosition;
         SpawnDebrisBurst(hitPoint.DistanceTo(center) < 12f ? hitPoint : center, hitNormal, color, 8, 6.5f);
+        HitVfxSystem.Instance?.SpawnNumber(center, "BREAK!", HitPopupKind.Break);
+        HitVfxSystem.Instance?.SpawnHitSparks(hitPoint.DistanceTo(center) < 12f ? hitPoint : center, hitNormal, color, count: 12, heavy: true);
 
         // Award direct XP now; loot/crystal pickups plug into TrySpawnLootDrop / StructureDestroyed later.
         CharacterSheetManager.Instance?.AwardXp(10);

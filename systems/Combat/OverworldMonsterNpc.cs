@@ -70,7 +70,7 @@ namespace CelestialHearts.Combat
         [Export] public float AggroRadius { get; set; } = 8.5f;
         [Export] public float LeashRadius { get; set; } = 18.0f;
         [Export] public float WanderRadius { get; set; } = 5.0f;
-        [Export] public float ContactTriggerRadius { get; set; } = 1.35f;
+        [Export] public float ContactTriggerRadius { get; set; } = 1.85f;
         [Export] public Vector3[] PatrolOffsets { get; set; } = Array.Empty<Vector3>();
 
         [ExportGroup("References")]
@@ -129,6 +129,14 @@ namespace CelestialHearts.Combat
         /// <summary>
         /// Programmatic initializer for MonsterFactory / DungeonRoomSpawner when instantiating NPCs from code.
         /// </summary>
+        public void GroundToY(float terrainY)
+        {
+            // Capsule collider & mesh are both bottom-anchored at local Y = 0.
+            GlobalPosition = new Vector3(GlobalPosition.X, terrainY, GlobalPosition.Z);
+            _spawnOrigin = GlobalPosition;
+            Velocity = Vector3.Zero;
+        }
+
         public void InitializeSpawn(
             EncounterTriggerBridge bridge,
             string archetypeId,
@@ -201,6 +209,18 @@ namespace CelestialHearts.Combat
                     .SetEase(Tween.EaseType.Out);
             }
 
+            bool isHeavy = hit.Config.IsDefenderBolt || hit.Config.Kind == ShotKind.ChargedBuster || hit.Config.BlastRadius > 0f;
+            HitVfxSystem.Instance?.SpawnNumber(
+                hit.Point,
+                $"{(int)hit.Config.Damage}",
+                isHeavy ? HitPopupKind.Crit : HitPopupKind.Normal);
+            HitVfxSystem.Instance?.SpawnHitSparks(
+                hit.Point,
+                hit.Normal,
+                isHeavy ? new Color("#FFBE3B") : new Color("#38F2FF"),
+                count: isHeavy ? 9 : 6,
+                heavy: isHeavy);
+
             GD.Print($"[OverworldMonsterNpc] {ArchetypeId} hit by {hit.Config.Id} (dmg={hit.Config.Damage}, mining={hit.Config.MiningPower})");
         }
 
@@ -256,11 +276,15 @@ namespace CelestialHearts.Combat
 
             if (_playerTarget != null && IsInstanceValid(_playerTarget))
             {
+                Vector3 toPlayer = _playerTarget.GlobalPosition - GlobalPosition;
+                float horizDist = new Vector2(toPlayer.X, toPlayer.Z).Length();
+                float vertDist = Mathf.Abs(toPlayer.Y);
                 float distToPlayer = GlobalPosition.DistanceTo(_playerTarget.GlobalPosition);
                 float distFromSpawn = GlobalPosition.DistanceTo(_spawnOrigin);
 
-                // Check contact trigger first
-                if (distToPlayer <= ContactTriggerRadius)
+                // Horizontal contact trigger with generous vertical tolerance so grounded players
+                // never have to jump to engage an enemy on uneven terrain.
+                if (horizDist <= ContactTriggerRadius && vertDist <= 2.4f)
                 {
                     BeginEncounterWithPlayer(_playerTarget);
                     return;

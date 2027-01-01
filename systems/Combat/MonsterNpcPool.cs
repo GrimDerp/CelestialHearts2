@@ -73,10 +73,13 @@ namespace CelestialHearts.Combat
             npc.Rotation = Vector3.Zero;
             npc.Velocity = Vector3.Zero;
             npc.BehaviorMode = behavior;
+            npc.CollisionLayer = 1;
+            npc.CollisionMask = 1;
             npc.Visible = true;
             npc.ProcessMode = ProcessModeEnum.Inherit;
 
             npc.InitializeSpawn(bridge, archetypeId, dungeonInstanceId, roomId, persistentSpawnKey);
+            npc.GroundToY(worldPos.Y);
             npc.SetRoomActive(true);
             npc.ResetAfterRetreat(0.05f); // Ensure encounter lock is cleared
 
@@ -127,6 +130,9 @@ namespace CelestialHearts.Combat
         private void ParkNode(OverworldMonsterNpc npc)
         {
             npc.SetRoomActive(false);
+            npc.Velocity = Vector3.Zero;
+            npc.CollisionLayer = 0;
+            npc.CollisionMask = 0;
             npc.Visible = false;
             npc.ProcessMode = ProcessModeEnum.Disabled;
             npc.GlobalPosition = new Vector3(0f, -500f, 0f);
@@ -141,9 +147,13 @@ namespace CelestialHearts.Combat
             }
             else
             {
-                // Fallback procedural capsule body so pooling works before 3D art scenes exist
+                // Fallback procedural capsule body: BOTH collider and mesh bottom-anchored at local Y = 0.
                 npc = new OverworldMonsterNpc();
-                var col = new CollisionShape3D { Shape = new CapsuleShape3D { Radius = 0.45f, Height = 1.6f } };
+                var col = new CollisionShape3D
+                {
+                    Shape = new CapsuleShape3D { Radius = 0.45f, Height = 1.6f },
+                    Position = new Vector3(0f, 0.8f, 0f)
+                };
                 var mesh = new MeshInstance3D
                 {
                     Mesh = new CapsuleMesh { Radius = 0.45f, Height = 1.6f },

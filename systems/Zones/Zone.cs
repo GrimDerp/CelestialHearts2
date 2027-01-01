@@ -7,6 +7,15 @@ using SpitefulCartography;
 
 namespace CelestialHearts2.Systems.Zones;
 
+public sealed record ZoneExitSpec(
+	string ExitId,
+	string Label,
+	string BiomeKind,
+	float AngleRad,
+	float DistanceM,
+	string? TargetZoneId = null,
+	bool IsReturn = false);
+
 /// <summary>
 /// Represents a distinct spatial and narrative region in the game world.
 /// Zones are treated as entities, meaning they can hold NarrativeTags.
@@ -15,6 +24,9 @@ public sealed class Zone
 {
     /// <summary>Unique identifier for this zone instance.</summary>
 	public string Id { get; set; } = string.Empty;
+
+	/// <summary>Deterministic forward exits leading out of this zone.</summary>
+	public List<ZoneExitSpec> Exits { get; set; } = new();
 
 	/// <summary>The primary name of the zone (e.g., "Lunar Highlands").</summary>
 	public string Name { get; set; } = string.Empty;

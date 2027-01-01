@@ -103,6 +103,17 @@ public partial class GmDebugDeck : CanvasLayer
 				RefreshStatus();
 			}
 		});
+		AddBtn(vbox, "+60 JP", () =>
+		{
+			var sheet = CelestialHearts2.Systems.CharacterSheet.CharacterSheetManager.Instance;
+			if (sheet != null)
+			{
+				sheet.AwardJobJp(60);
+				var jm = sheet.JobMastery;
+				_resultLabel.Text = $"Last [OK]: +60 JP -> {jm.ActiveJobId} R{jm.ActiveJobRank} JP {jm.ActiveJobJp}";
+				RefreshStatus();
+			}
+		});
 
 		AddBtn(vbox, "Swap Ship", () =>
 		{

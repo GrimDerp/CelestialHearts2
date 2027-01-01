@@ -25,7 +25,10 @@ public partial class Game : Node3D
 	public int _storySeed;
 	public bool _introDone;
 	public ITargetable _currentTarget;
-	public ITargetable CurrentTarget => _currentTarget; 
+	public ITargetable CurrentTarget => _currentTarget;
+	private CanvasLayer _unitFrameLayer;
+	private CelestialHearts2.Ui.Hud.UnitFrame _selfUnitFrame;
+	private CelestialHearts2.Ui.Hud.UnitFrame _targetUnitFrame; 
 	public GameEntity PlayerIdentity => _playerEntity?.Identity;
 
 	/// <summary>Last non-floor collider hit by any active controller (shown on F9 deck).</summary>
@@ -462,6 +465,7 @@ public partial class Game : Node3D
 		_scatter = scatter;
 
 		SpawnInitialChunks();
+		AddChild(new CelestialHearts2.Systems.Combat.HitVfxSystem { Name = "HitVfxSystem" });
 		SetupMonsters();
 		if (ShouldQuickStart())
 		{
@@ -595,6 +599,24 @@ public partial class Game : Node3D
 		hudLayer.AddChild(_statusLabel);
 		AddChild(hudLayer);
 
+		// WoW/FF14-style UnitFrames (Self + Target) pinned top-left during Gameplay.
+		_unitFrameLayer = new CanvasLayer { Name = "UnitFrameLayer", Layer = 5, Visible = false };
+		_unitFrameLayer.AddChild(new BackBufferCopy { CopyMode = BackBufferCopy.CopyModeEnum.Viewport });
+		_selfUnitFrame = new CelestialHearts2.Ui.Hud.UnitFrame
+		{
+			Name = "SelfUnitFrame",
+			Position = new Vector2(18f, 18f)
+		};
+		_unitFrameLayer.AddChild(_selfUnitFrame);
+		_targetUnitFrame = new CelestialHearts2.Ui.Hud.UnitFrame
+		{
+			Name = "TargetUnitFrame",
+			Position = new Vector2(288f, 18f),
+			Visible = false
+		};
+		_unitFrameLayer.AddChild(_targetUnitFrame);
+		AddChild(_unitFrameLayer);
+
 		// Pilot-and-ship sheet: one panel, three faces (Tab/I/C).
 		var sheetLayer = new CanvasLayer { Name = "SheetLayer", Layer = 6 };
 		_sheetPanel = CharacterSheetPanel.Create();
@@ -607,9 +629,8 @@ public partial class Game : Node3D
 		// (handled in _UnhandledInput below)
 
 		PlaceMarker("ShipDock", "ship_entry", new Vector3(4f, 4.5f, -6f));
-		PlaceMarker("EastRidgeExit", "zone_exit", new Vector3(112f, GetTerrainHeightAt(112f, 16f), 16f));
-		PlaceMarker("NorthCragExit", "zone_exit", new Vector3(-28f, GetTerrainHeightAt(-28f, -118f), -118f));
-		EnsureExitQuestForZone(ZoneManager.Instance?.CurrentZone);
+		EnsureExitMarkerPool();
+		SpawnExitsForZone(ZoneManager.Instance?.CurrentZone, ShipDropEndBase);
 
 		// Cinematic runs in UpdateCamera: ~5s watching the drop, ~5s passing it.
 		_ship.Position = ShipDropStart;
@@ -780,6 +801,7 @@ public partial class Game : Node3D
 
 	public override void _ExitTree()
 	{
+		_currentTarget = null;
 		if (GmBrain.Instance != null)
 		{
 			GmBrain.Instance.Spoke -= OnGmSpoke;
@@ -829,6 +851,69 @@ public partial class Game : Node3D
 			_statusLabel.Text = "Nothing to interact with here yet.";
 	}
 
+	public void SetTarget(ITargetable target)
+	{
+		_currentTarget = target;
+		TargetChanged?.Invoke(_currentTarget);
+
+		if (_targetUnitFrame != null && IsInstanceValid(_targetUnitFrame))
+		{
+			if (target == null)
+			{
+				_targetUnitFrame.SetPopVisible(false);
+			}
+			else
+			{
+				var id = target.Identity;
+				bool isSelf = ReferenceEquals(target, _playerEntity);
+				int border = isSelf || target.IsFriendly ? 0 : 2;
+				Texture2D portrait = isSelf
+					? CelestialHearts2.Ui.Hud.UnitFrame.ResolveCodenamePortrait(
+						SaveManager.Instance?.GetSelectedShipCodename() ?? "KEEL-0",
+						ControlMode == ActiveControlMode.ShipCapsule)
+					: null;
+				int lv = isSelf ? (CharacterSheetManager.Instance?.Level ?? 1) : 1;
+				int hp = id?.Stats?.CurrentHp ?? 100;
+				int maxHp = id?.Stats?.MaxHp ?? 100;
+				string name = id?.DisplayName ?? target.WorldNode?.Name ?? "Target";
+				string subTag = isSelf ? (SaveManager.Instance?.GetSelectedShipCodename() ?? "KEEL-0") : (target.IsFriendly ? "ALLY" : "HOSTILE");
+
+				_targetUnitFrame.Bind(new CelestialHearts2.Ui.Hud.UnitFrameData(name, lv, hp, maxHp, border, portrait, subTag));
+				_targetUnitFrame.SetPopVisible(true);
+			}
+		}
+
+		StarLight.Instance?.EmitAction(
+			"target_changed",
+			nameof(Game),
+			new Dictionary<string, string>
+			{
+				["target"] = target?.Identity?.Id ?? "none",
+				["name"] = target?.Identity?.DisplayName ?? ""
+			});
+	}
+
+	private void RefreshSelfUnitFrame()
+	{
+		if (_selfUnitFrame == null || !IsInstanceValid(_selfUnitFrame)) return;
+		string codename = SaveManager.Instance?.GetSelectedShipCodename() ?? "KEEL-0";
+		var stats = _playerEntity?.Identity?.Stats;
+		int lv = CharacterSheetManager.Instance?.Level ?? 1;
+		int hp = stats?.CurrentHp ?? 100;
+		int maxHp = stats?.MaxHp ?? 100;
+		var portrait = CelestialHearts2.Ui.Hud.UnitFrame.ResolveCodenamePortrait(
+			codename,
+			ControlMode == ActiveControlMode.ShipCapsule);
+		_selfUnitFrame.Bind(new CelestialHearts2.Ui.Hud.UnitFrameData(
+			_playerEntity?.Identity?.DisplayName ?? codename,
+			lv,
+			hp,
+			maxHp,
+			BorderState: 0,
+			PortraitTexture: portrait,
+			SubTag: $"{codename} • {ControlMode}"));
+	}
+
 	/// <summary>Tab: cycle through nearest ITargetable entities within 25f.</summary>
 	public void OnKeyTabPressed()
 	{
@@ -848,30 +933,26 @@ public partial class Game : Node3D
 				candidates.Add(t);
 		}
 
+		ITargetable nextTarget;
 		if (candidates.Count == 0)
 		{
-			_currentTarget = targets[0];
-		}
-		else if (candidates.Count > 0)
-		{
-			// Cycle to next target
-			var idx = candidates.IndexOf(_currentTarget);
-			idx = (idx + 1) % candidates.Count;
-			_currentTarget = candidates[idx];
+			nextTarget = targets[0];
 		}
 		else
 		{
-			_currentTarget = targets[0];
+			var idx = candidates.IndexOf(_currentTarget);
+			idx = (idx + 1) % candidates.Count;
+			nextTarget = candidates[idx];
 		}
 
-		TargetChanged?.Invoke(_currentTarget);
+		SetTarget(nextTarget);
 
 		if (_statusLabel != null)
 		{
-			var displayName = _currentTarget.Identity.DisplayName;
-			var hp = _currentTarget.Identity.Stats.CurrentHp;
-			var presence = _currentTarget.Identity.Stats.Presence;
-			_statusLabel.Text = $"[Target: {displayName} | HP:{hp} | AC:{_currentTarget.Identity.Stats.Ac} | Presence:{presence}] [E to interact]";
+			var displayName = nextTarget.Identity.DisplayName;
+			var hp = nextTarget.Identity.Stats.CurrentHp;
+			var presence = nextTarget.Identity.Stats.Presence;
+			_statusLabel.Text = $"[Target: {displayName} | HP:{hp} | AC:{nextTarget.Identity.Stats.Ac} | Presence:{presence}] [E to interact]";
 		}
 	}
 
@@ -909,13 +990,99 @@ public partial class Game : Node3D
 	private CanvasLayer _fadeLayer;
 	private ColorRect _fadeRect;
 	private readonly Stack<Zone> _zoneHistory = new();
+	private readonly List<ZoneMarker> _exitMarkers = new();
+	private const int MaxForwardExitMarkers = 6;
 	private ZoneMarker _priorZoneExit;
+
+	private void EnsureExitMarkerPool()
+	{
+		if (_exitMarkers.Count >= MaxForwardExitMarkers)
+			return;
+
+		for (int i = _exitMarkers.Count; i < MaxForwardExitMarkers; i++)
+		{
+			var marker = new ZoneMarker
+			{
+				Name = $"ZoneExit_{i}",
+				MarkerKind = "zone_exit",
+				Visible = false,
+				Monitoring = false
+			};
+			marker.Entered += OnMarkerEntered;
+			AddChild(marker);
+			_exitMarkers.Add(marker);
+		}
+	}
+
+	private int SpawnExitsForZone(Zone zone, Vector3 arrival)
+	{
+		if (zone == null) return 0;
+		EnsureExitMarkerPool();
+		ZoneManager.Instance?.EnsureZoneExits(zone);
+
+		int activeCount = Mathf.Min(zone.Exits.Count, _exitMarkers.Count);
+		for (int i = 0; i < _exitMarkers.Count; i++)
+		{
+			var m = _exitMarkers[i];
+			if (m == null || !IsInstanceValid(m)) continue;
+
+			if (i < activeCount)
+			{
+				var spec = zone.Exits[i];
+				float ex = arrival.X + Mathf.Cos(spec.AngleRad) * spec.DistanceM;
+				float ez = arrival.Z + Mathf.Sin(spec.AngleRad) * spec.DistanceM;
+				m.ConfigureExit(spec);
+				m.GlobalPosition = new Vector3(ex, GetTerrainHeightAt(ex, ez), ez);
+				m.Visible = true;
+				m.Monitoring = true;
+			}
+			else
+			{
+				m.Visible = false;
+				m.Monitoring = false;
+			}
+		}
+
+		// Every zone after the Cradle always has a return exit near entry spawn leading to the prior zone.
+		if (_zoneHistory.Count > 0)
+		{
+			if (_priorZoneExit == null || !IsInstanceValid(_priorZoneExit))
+			{
+				_priorZoneExit = new ZoneMarker { Name = "PriorZoneExit", MarkerKind = "zone_exit" };
+				_priorZoneExit.Entered += OnMarkerEntered;
+				AddChild(_priorZoneExit);
+			}
+			var prior = _zoneHistory.Peek();
+			_priorZoneExit.ConfigureExit(new ZoneExitSpec(
+				ExitId: $"{zone.Id}_return",
+				Label: $"Return to {prior.Name}",
+				BiomeKind: prior.PrimaryTag?.TagId ?? "lunar",
+				AngleRad: 0f,
+				DistanceM: 0f,
+				TargetZoneId: prior.Id,
+				IsReturn: true));
+			float rx = arrival.X - 14f;
+			float rz = arrival.Z + 10f;
+			_priorZoneExit.GlobalPosition = new Vector3(rx, GetTerrainHeightAt(rx, rz), rz);
+			_priorZoneExit.Visible = true;
+			_priorZoneExit.Monitoring = true;
+		}
+		else if (_priorZoneExit != null && IsInstanceValid(_priorZoneExit))
+		{
+			_priorZoneExit.Visible = false;
+			_priorZoneExit.Monitoring = false;
+		}
+
+		EnsureExitQuestForZone(zone);
+		return activeCount;
+	}
 
 	private void EnsureExitQuestForZone(Zone zone)
 	{
 		if (zone == null) return;
 		var bb = WorldBlackboard.Instance;
 		string qId = $"find_exit:{zone.Id}";
+		bb?.SetFlag($"quest:{qId}:exits", zone.Exits.Count.ToString());
 		if (bb?.GetFlag($"quest:{qId}:state", "") == "done")
 			return;
 		bb?.SetFlag($"quest:{qId}:state", "active");
@@ -923,7 +1090,12 @@ public partial class Game : Node3D
 		StarLight.Instance?.EmitAction(
 			"zone_exit_quest_seeded",
 			nameof(Game),
-			new Dictionary<string, string> { ["zone_id"] = zone.Id, ["zone_name"] = zone.Name });
+			new Dictionary<string, string>
+			{
+				["zone_id"] = zone.Id,
+				["zone_name"] = zone.Name,
+				["exits"] = zone.Exits.Count.ToString()
+			});
 	}
 
 	private void CompleteExitQuestForZone(Zone zone)
@@ -1008,53 +1180,14 @@ public partial class Game : Node3D
 		if (_ship != null && IsInstanceValid(_ship))
 			_ship.GlobalPosition = new Vector3(arrival.X + 4f, groundY + 1.0f, arrival.Z - 6f);
 
-		// Reposition zone-exit monoliths dynamically relative to arrival using tag/seed-derived bearings.
-		int exitSeed = nextZone.DerivedTerrainSeed ^ (nextZone.DerivedPaletteSeed * 31);
-		float eastAngle = (float)((Mathf.Abs(exitSeed) % 360) * Mathf.Pi / 180.0);
-		float northAngle = eastAngle + Mathf.Pi * 0.65f;
-		float eastDist = 104f + (Mathf.Abs(exitSeed >> 3) % 28);
-		float northDist = 108f + (Mathf.Abs(exitSeed >> 7) % 30);
+		// Spawn deterministic dynamic exits + return portal + exit quest for the new zone.
+		int exitCount = SpawnExitsForZone(nextZone, arrival);
+		bool hasReturn = _zoneHistory.Count > 0;
 
-		var east = GetNodeOrNull<ZoneMarker>("EastRidgeExit");
-		if (east != null && IsInstanceValid(east))
-		{
-			float ex = arrival.X + Mathf.Cos(eastAngle) * eastDist;
-			float ez = arrival.Z + Mathf.Sin(eastAngle) * eastDist;
-			east.GlobalPosition = new Vector3(ex, GetTerrainHeightAt(ex, ez), ez);
-		}
-		var north = GetNodeOrNull<ZoneMarker>("NorthCragExit");
-		if (north != null && IsInstanceValid(north))
-		{
-			float nx = arrival.X + Mathf.Cos(northAngle) * northDist;
-			float nz = arrival.Z + Mathf.Sin(northAngle) * northDist;
-			north.GlobalPosition = new Vector3(nx, GetTerrainHeightAt(nx, nz), nz);
-		}
+		// Respawn a grounded roaming enemy wave for the new zone.
+		int respawnedEnemies = SpawnRoamingWaveForZone(nextZone, arrival);
 
-		// Every zone after the Cradle always has a return exit near entry spawn leading to the prior zone.
-		if (_zoneHistory.Count > 0)
-		{
-			if (_priorZoneExit == null || !IsInstanceValid(_priorZoneExit))
-			{
-				_priorZoneExit = new ZoneMarker { Name = "PriorZoneExit", MarkerKind = "zone_exit" };
-				_priorZoneExit.Entered += OnMarkerEntered;
-				AddChild(_priorZoneExit);
-			}
-			_priorZoneExit.Visible = true;
-			_priorZoneExit.GlobalPosition = new Vector3(-18f, GetTerrainHeightAt(-18f, 14f), 14f);
-		}
-		else if (_priorZoneExit != null && IsInstanceValid(_priorZoneExit))
-		{
-			_priorZoneExit.Visible = false;
-		}
-
-		EnsureExitQuestForZone(nextZone);
-
-		CharacterBody3D active = ControlMode switch
-		{
-			ActiveControlMode.ShipCapsule => _shipController,
-			ActiveControlMode.Cube => _cubeAvatar,
-			_ => _avatar
-		};
+		CharacterBody3D active = _avatar;
 		if (active != null && IsInstanceValid(active))
 		{
 			active.GlobalPosition = safePos;
@@ -1062,7 +1195,7 @@ public partial class Game : Node3D
 		}
 
 		string tagList = string.Join(", ", derivedTags);
-		GD.Print($"[ZoneTransition] id={nextZone.Id} name='{nextZone.Name}' terrainSeed={nextZone.DerivedTerrainSeed} paletteSeed={nextZone.DerivedPaletteSeed} tags=[{tagList}]");
+		GD.Print($"[ZoneTransition] id={nextZone.Id} name='{nextZone.Name}' terrainSeed={nextZone.DerivedTerrainSeed} paletteSeed={nextZone.DerivedPaletteSeed} tags=[{tagList}] exits={exitCount} returnPortal={hasReturn} enemies={respawnedEnemies}");
 
 		var fadeIn = CreateTween();
 		fadeIn.TweenProperty(_fadeRect, "modulate:a", 0f, 0.45f)
@@ -1080,21 +1213,23 @@ public partial class Game : Node3D
 
 	public void WarpToEastExit()
 	{
-		var east = GetNodeOrNull<ZoneMarker>("EastRidgeExit");
-		Vector3 dest = east != null
-			? east.GlobalPosition + new Vector3(0f, 2.0f, 0f)
+		ZoneMarker target = null;
+		foreach (var m in _exitMarkers)
+		{
+			if (m != null && IsInstanceValid(m) && m.Visible)
+			{
+				target = m;
+				break;
+			}
+		}
+		Vector3 dest = target != null
+			? target.GlobalPosition + new Vector3(0f, 2.0f, 0f)
 			: new Vector3(112f, GetTerrainHeightAt(112f, 16f) + 2.0f, 16f);
 
-		CharacterBody3D active = ControlMode switch
+		if (_avatar != null && IsInstanceValid(_avatar))
 		{
-			ActiveControlMode.ShipCapsule => _shipController,
-			ActiveControlMode.Cube => _cubeAvatar,
-			_ => _avatar
-		};
-		if (active != null && IsInstanceValid(active))
-		{
-			active.GlobalPosition = dest;
-			active.Velocity = Vector3.Zero;
+			_avatar.GlobalPosition = dest;
+			_avatar.Velocity = Vector3.Zero;
 		}
 	}
 
@@ -1118,7 +1253,7 @@ public partial class Game : Node3D
 			return;
 
 		// Return monolith near entry spawn sends the player back to the prior zone.
-		if (zm.Name == "PriorZoneExit" && _zoneHistory.Count > 0)
+		if (zm.IsReturnPortal && _zoneHistory.Count > 0)
 		{
 			var backZone = _zoneHistory.Pop();
 			var backTags = new List<string>();
@@ -1127,12 +1262,20 @@ public partial class Game : Node3D
 			return;
 		}
 
-		Vector3 dir = (zm.GlobalPosition - ShipDropEnd).Normalized();
+		var currentZone = zoneMgr.CurrentZone;
 		var derivedTags = GmBrain.Instance?.DeriveNextZoneTags() ?? new List<string> { "frontier", "quiet" };
-		var nextZone = zoneMgr.GenerateNextZone(zm.Name, dir.X, dir.Y, dir.Z);
-		nextZone.Description = $"{nextZone.Description} [{string.Join(", ", derivedTags)}]";
-		if (nextZone.PrimaryTag != null)
-			nextZone.PrimaryTag.TagId = derivedTags[0];
+		Zone nextZone;
+		if (zm.ExitSpec != null && currentZone != null)
+		{
+			nextZone = zoneMgr.ResolveOrCreateExitTarget(currentZone, zm.ExitSpec, derivedTags);
+		}
+		else
+		{
+			Vector3 dir = (zm.GlobalPosition - ShipDropEnd).Normalized();
+			string kind = string.IsNullOrWhiteSpace(zm.BiomeKind) ? "astral" : zm.BiomeKind;
+			nextZone = zoneMgr.GenerateNextZone(kind, dir.X, dir.Y, dir.Z);
+			nextZone.Description = $"{nextZone.Description} [{string.Join(", ", derivedTags)}]";
+		}
 
 		TransitionToZone(nextZone, derivedTags, isReturnToPrior: false);
 	}
@@ -1140,6 +1283,7 @@ public partial class Game : Node3D
 	private const float RydiaCycleFps = 5.75f;
 	private float _rydiaCycleAccum;
 	private int _rydiaCycleFrame;
+	private float _rydiaFieldPhase;
 
 	public override void _Process(double delta)
 	{
@@ -1159,9 +1303,26 @@ public partial class Game : Node3D
 				_rydiaCycleFrame = (_rydiaCycleFrame + 1) & 7; // 0..7 modulo 8
 				RenderingServer.GlobalShaderParameterSet("rydia_cycle_frame", _rydiaCycleFrame);
 			}
+
+			// Slow, seamlessly looping marching-squares phase for terrain (faster slightly in volatile/aether zones).
+			string activePrimary = ZoneManager.Instance?.CurrentZone?.PrimaryTag?.TagId ?? string.Empty;
+			float morphSpeed = activePrimary.Contains("volatile", System.StringComparison.OrdinalIgnoreCase) ||
+				activePrimary.Contains("flux", System.StringComparison.OrdinalIgnoreCase)
+				? 0.22f
+				: 0.12f;
+			_rydiaFieldPhase = (_rydiaFieldPhase + dt * morphSpeed) % Mathf.Tau;
+			RenderingServer.GlobalShaderParameterSet("rydia_field_phase", _rydiaFieldPhase);
 		}
 
 		// All control modes (Humanoid, ShipCapsule, Cube) are unified on _avatar.
+		if (_unitFrameLayer != null && IsInstanceValid(_unitFrameLayer))
+		{
+			bool showHud = _starfallState == StarfallState.Gameplay &&
+				(_battleSystem == null || !IsInstanceValid(_battleSystem) || !_battleSystem.Visible);
+			_unitFrameLayer.Visible = showHud;
+			if (showHud)
+				RefreshSelfUnitFrame();
+		}
 		if (_avatar != null && IsInstanceValid(_avatar))
 		{
 			RenderingServer.GlobalShaderParameterSet("player_world_pos", _avatar.GlobalPosition);
@@ -1178,7 +1339,18 @@ public partial class Game : Node3D
 				_dioramaOrbitLight.GlobalPosition = anchor.GlobalPosition + offset;
 			}
 			float blend = 0.5f + 0.5f * Mathf.Sin(_dioramaLightPhase * 0.5f);
-			_dioramaOrbitLight.LightColor = new Color("#F5B971").Lerp(new Color("#4FD1E8"), blend);
+			Color orbColor = new Color("#F5B971").Lerp(new Color("#4FD1E8"), blend);
+			_dioramaOrbitLight.LightColor = orbColor;
+			if (_dioramaOrbitCube != null && IsInstanceValid(_dioramaOrbitCube))
+			{
+				_dioramaOrbitCube.RotateY(dt * 1.8f);
+				_dioramaOrbitCube.RotateX(dt * 1.1f);
+				if (_dioramaOrbitCube.MaterialOverride is StandardMaterial3D cm)
+				{
+					cm.AlbedoColor = orbColor;
+					cm.Emission = orbColor;
+				}
+			}
 		}
 
 		UpdateStarfallSequence(dt);
@@ -1472,8 +1644,17 @@ public partial class Game : Node3D
 					}
 					if (_sheetPanel != null && _sheetPanel.IsOpen)
 						_sheetPanel.Close();
+					else if (_currentTarget != null && !GetTree().Paused)
+					{
+						SetTarget(null);
+						GetViewport().SetInputAsHandled();
+					}
 					else
 						TogglePause();
+					break;
+				case Key.F1:
+					if (_starfallState == StarfallState.Gameplay && _playerEntity is ITargetable selfTarget)
+						SetTarget(selfTarget);
 					break;
 				case Key.Tab:
 					if (_battleSystem != null && _battleSystem.Visible)
@@ -1650,6 +1831,59 @@ public partial class Game : Node3D
 	/// Wires MonsterFactory, EncounterTriggerBridge, and MonsterNpcPool into the live overworld
 	/// and spawns a small pack of roaming test monsters with dual-evolution VoidFlux visuals.
 	/// </summary>
+	private int SpawnRoamingWaveForZone(Zone zone, Vector3 center)
+	{
+		if (_monsterPool == null || _monsterFactory == null || _encounterBridge == null)
+			return 0;
+
+		var zoneTags = new List<string>();
+		if (zone?.PrimaryTag?.TagId != null) zoneTags.Add(zone.PrimaryTag.TagId);
+		if (zone?.PrimaryTag?.FluxAbilityName != null) zoneTags.Add(zone.PrimaryTag.FluxAbilityName);
+		var zoneCtx = zone != null
+			? new ZoneVisualContext
+			{
+				Seed = zone.DerivedPaletteSeed,
+				ZoneId = zone.Id,
+				AetherTags = zoneTags,
+				TraceryDescriptors = !string.IsNullOrEmpty(zone.Description) ? new[] { zone.Description } : System.Array.Empty<string>()
+			}
+			: ZoneVisualContext.FromSeed(1337, "origin_planet");
+
+		string fluxTag = zone?.PrimaryTag?.FluxAbilityName ?? "VoidFlux";
+		var archetypeList = new List<string>(_monsterFactory.ArchetypeIds);
+		if (archetypeList.Count == 0)
+			archetypeList.Add("iron_sentinel");
+
+		int maxAllowed = GmBrain.Instance?.MaxActiveRoamingEnemies ?? 8;
+		int seed = Mathf.Abs((zone?.DerivedTerrainSeed ?? 1337) ^ 0x5A3C);
+		int desired = Mathf.Clamp(4 + (seed % 3), 4, 6); // 4..6 enemies per wave
+		int toSpawn = Mathf.Clamp(desired, 0, Mathf.Max(0, maxAllowed - _monsterPool.ActiveCount));
+
+		for (int i = 0; i < toSpawn; i++)
+		{
+			float angle = (Mathf.Tau / Mathf.Max(1, toSpawn)) * i + ((seed % 31) * 0.1f);
+			float dist = 18f + ((seed + i * 11) % 14);
+			float wx = center.X + Mathf.Cos(angle) * dist;
+			float wz = center.Z + Mathf.Sin(angle) * dist;
+			float wy = GetTerrainHeightAt(wx, wz);
+
+			string archetypeId = archetypeList[(seed + i) % archetypeList.Count];
+			int dangerTier = i % 3;
+
+			var npc = _monsterPool.Acquire(
+				_encounterBridge,
+				new Vector3(wx, wy, wz),
+				archetypeId,
+				behavior: OverworldMonsterNpc.AiBehaviorMode.Wander);
+			npc.GroundToY(wy);
+
+			var sharedMat = _monsterPool.GetOrCreateEvolutionMaterial(archetypeId, zoneCtx);
+			npc.ApplyEvolutionVisuals(zoneCtx, dangerTier, fluxTag: fluxTag, sharedMaterial: sharedMat);
+		}
+
+		return toSpawn;
+	}
+
 	private void SetupMonsters()
 	{
 		_monsterFactory = new MonsterFactory("res://data/enemies.json");
@@ -1691,51 +1925,8 @@ public partial class Game : Node3D
 		_monsterPool = new MonsterNpcPool { Name = "MonsterNpcPool", InitialPoolSize = 8 };
 		AddChild(_monsterPool);
 
-		var zone = ZoneManager.Instance?.CurrentZone;
-		var zoneTags = new List<string>();
-		if (zone?.PrimaryTag?.TagId != null) zoneTags.Add(zone.PrimaryTag.TagId);
-		if (zone?.PrimaryTag?.FluxAbilityName != null) zoneTags.Add(zone.PrimaryTag.FluxAbilityName);
-		var zoneCtx = zone != null
-			? new ZoneVisualContext
-			{
-				Seed = zone.DerivedPaletteSeed,
-				ZoneId = zone.Id,
-				AetherTags = zoneTags,
-				TraceryDescriptors = !string.IsNullOrEmpty(zone.Description) ? new[] { zone.Description } : System.Array.Empty<string>()
-			}
-			: ZoneVisualContext.FromSeed(1337, "origin_planet");
-
-		var archetypeList = new List<string>(_monsterFactory.ArchetypeIds);
-		if (archetypeList.Count == 0)
-			archetypeList.Add("iron_sentinel");
-
-		Vector2[] spawnOffsets =
-		{
-			new(22f, -14f),
-			new(-20f, -18f),
-			new(28f, 16f),
-			new(-24f, 18f)
-		};
-
-		for (int i = 0; i < spawnOffsets.Length; i++)
-		{
-			float wx = ShipDropEndBase.X + spawnOffsets[i].X;
-			float wz = ShipDropEndBase.Z + spawnOffsets[i].Y;
-			float wy = GetTerrainHeightAt(wx, wz) + 0.2f;
-			string archetypeId = archetypeList[i % archetypeList.Count];
-			int dangerTier = i % 3; // Showcases stages 0, 1, 2 evolution rim pulse
-
-			var npc = _monsterPool.Acquire(
-				_encounterBridge,
-				new Vector3(wx, wy, wz),
-				archetypeId,
-				behavior: OverworldMonsterNpc.AiBehaviorMode.Wander);
-
-			var sharedMat = _monsterPool.GetOrCreateEvolutionMaterial(archetypeId, zoneCtx);
-			npc.ApplyEvolutionVisuals(zoneCtx, dangerTier, fluxTag: "VoidFlux", sharedMaterial: sharedMat);
-		}
-
-		GD.Print($"[Game] Spawned {spawnOffsets.Length} roaming monsters ({_monsterFactory.ArchetypeCount} archetypes loaded).");
+		int spawned = SpawnRoamingWaveForZone(ZoneManager.Instance?.CurrentZone, ShipDropEndBase);
+		GD.Print($"[Game] Spawned {spawned} roaming monsters ({_monsterFactory.ArchetypeCount} archetypes loaded).");
 
 		if (GmBrain.Instance != null)
 		{
@@ -1882,6 +2073,7 @@ public partial class Game : Node3D
 	}
 
 	private OmniLight3D _dioramaOrbitLight;
+	private MeshInstance3D _dioramaOrbitCube;
 	private float _dioramaLightPhase;
 	private Node3D _activeShipHull;
 	private Node3D _hookBeaconNode;
@@ -2160,6 +2352,20 @@ public partial class Game : Node3D
 			LightColor = new Color("#F5B971"),
 			ShadowEnabled = false
 		};
+		_dioramaOrbitCube = new MeshInstance3D
+		{
+			Name = "DioramaOrbitCube",
+			Mesh = new BoxMesh { Size = new Vector3(0.28f, 0.28f, 0.28f) },
+			MaterialOverride = new StandardMaterial3D
+			{
+				AlbedoColor = new Color("#F5B971"),
+				ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+				EmissionEnabled = true,
+				Emission = new Color("#F5B971"),
+				EmissionEnergyMultiplier = 2.2f
+			}
+		};
+		_dioramaOrbitLight.AddChild(_dioramaOrbitCube);
 		AddChild(_dioramaOrbitLight);
 	}
 

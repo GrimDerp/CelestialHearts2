@@ -73,21 +73,25 @@ public static class SheetMath
         IReadOnlyDictionary<string, float> baseStats,
         IEnumerable<StatModifier> modifiers)
     {
-        var flat = new Dictionary<string, float>();
-        var pctAdd = new Dictionary<string, float>();
-        var pctMult = new Dictionary<string, float>();
+        var flat = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+        var pctAdd = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
+        var pctMult = new Dictionary<string, float>(StringComparer.OrdinalIgnoreCase);
         Dictionary<string, float> overrideVal = null;
+
+        var canonicalKeys = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var k in baseStats.Keys)
+            canonicalKeys[k] = k;
 
         foreach (var mod in modifiers)
         {
-            if (!baseStats.ContainsKey(mod.Stat))
+            if (string.IsNullOrEmpty(mod.Stat) || !canonicalKeys.TryGetValue(mod.Stat, out var key))
                 continue; // unknown stat: the void ignores it
             switch (mod.Operation)
             {
-                case ModOp.Flat: flat[mod.Stat] = flat.GetValueOrDefault(mod.Stat) + mod.Value; break;
-                case ModOp.PercentAdd: pctAdd[mod.Stat] = pctAdd.GetValueOrDefault(mod.Stat) + mod.Value; break;
-                case ModOp.PercentMult: pctMult[mod.Stat] = pctMult.GetValueOrDefault(mod.Stat, 1f) * mod.Value; break;
-                case ModOp.Override: overrideVal ??= new(); overrideVal[mod.Stat] = mod.Value; break;
+                case ModOp.Flat: flat[key] = flat.GetValueOrDefault(key) + mod.Value; break;
+                case ModOp.PercentAdd: pctAdd[key] = pctAdd.GetValueOrDefault(key) + mod.Value; break;
+                case ModOp.PercentMult: pctMult[key] = pctMult.GetValueOrDefault(key, 1f) * mod.Value; break;
+                case ModOp.Override: overrideVal ??= new(StringComparer.OrdinalIgnoreCase); overrideVal[key] = mod.Value; break;
             }
         }
 

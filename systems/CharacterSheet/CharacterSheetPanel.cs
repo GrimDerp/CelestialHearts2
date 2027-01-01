@@ -94,7 +94,20 @@ public partial class CharacterSheetPanel : Control
         column.AddChild(_content);
 
         // Repaint live if something mutates the sheet while we're open.
-        CharacterSheetManager.Instance.Changed += () => { if (IsOpen) RebuildContent(); };
+        if (CharacterSheetManager.Instance != null)
+            CharacterSheetManager.Instance.Changed += OnSheetChanged;
+    }
+
+    public override void _ExitTree()
+    {
+        if (CharacterSheetManager.Instance != null)
+            CharacterSheetManager.Instance.Changed -= OnSheetChanged;
+    }
+
+    private void OnSheetChanged()
+    {
+        if (IsOpen)
+            RebuildContent();
     }
 
     private Button MakeTab(string text, Face face)
@@ -161,6 +174,28 @@ public partial class CharacterSheetPanel : Control
         // Use targeted entity's identity if selected via Tab; otherwise show the player's identity!
         GameEntity activeIdentity = game?.CurrentTarget?.Identity ?? game?.PlayerIdentity;
 
+        // Portrait header showing active ship/AI codename (Nearest-filtered 2D TextureRect, zero SubViewport).
+        if (_face == Face.Combined || _face == Face.Sheet)
+        {
+            string codename = SaveManager.Instance?.GetSelectedShipCodename() ?? "KEEL-0";
+            var portraitRow = new HBoxContainer();
+            portraitRow.AddThemeConstantOverride("separation", 10);
+            var texRect = new TextureRect
+            {
+                CustomMinimumSize = new Vector2(48f, 48f),
+                TextureFilter = TextureFilterEnum.Nearest,
+                ExpandMode = TextureRect.ExpandModeEnum.IgnoreSize,
+                StretchMode = TextureRect.StretchModeEnum.KeepAspectCentered,
+                Texture = CelestialHearts2.Ui.Hud.UnitFrame.ResolveCodenamePortrait(codename, game?.ControlMode == Game.ActiveControlMode.ShipCapsule)
+            };
+            portraitRow.AddChild(texRect);
+            int lv = CharacterSheetManager.Instance?.Level ?? 1;
+            int hp = activeIdentity?.Stats?.CurrentHp ?? 100;
+            int maxHp = activeIdentity?.Stats?.MaxHp ?? 100;
+            portraitRow.AddChild(new Label { Text = $"{codename}  •  Lv.{lv}  •  HP {hp}/{maxHp}" });
+            _content.AddChild(portraitRow);
+        }
+
         switch (_face)
         {
             case Face.Combined:
@@ -222,6 +257,15 @@ public partial class CharacterSheetPanel : Control
     private static string StatsText(CharacterSheetData sheet, GameEntity identity = null)
     {
         var lines = new List<string>();
+        var mgr = CharacterSheetManager.Instance;
+        if (mgr != null)
+        {
+            var jm = mgr.JobMastery;
+            int nextJp = ProgressionCalculator.JpRequiredForRank(jm.ActiveJobRank);
+            lines.Add($"LV {mgr.Level}  |  XP {mgr.Xp}/{mgr.XpForNextLevel}  |  PERK PTS {mgr.PerkPoints}");
+            lines.Add($"JOB: {jm.ActiveJobId}  R{jm.ActiveJobRank}/{ProgressionCalculator.MaxJobRank}  JP {jm.ActiveJobJp}/{nextJp}  |  CROSS-SLOTS {jm.ActiveCrossJobSlots}");
+            lines.Add("");
+        }
 
         if (identity != null && identity.Stats != null)
         {

@@ -80,6 +80,8 @@ public partial class ProgressionTreeController : AeroCyberPanel
         }
 
         overlay.Visible = !overlay.Visible;
+        if (overlay.Visible)
+            overlay.GetNodeOrNull<ProgressionTreeController>("CenterContainer/ProgressionTreeController")?.RefreshNodeVisuals();
         return overlay.Visible;
     }
     private const float HoldDurationSeconds = 0.55f;
@@ -130,12 +132,26 @@ public partial class ProgressionTreeController : AeroCyberPanel
         BuildUi();
 
         CharacterSheetManager.Instance?.RegisterModifierSource(_perkSource);
+        if (CharacterSheetManager.Instance != null)
+            CharacterSheetManager.Instance.Changed += RefreshNodeVisuals;
+        VisibilityChanged += OnVisibilityChanged;
         base._Ready();
     }
 
     public override void _ExitTree()
     {
-        CharacterSheetManager.Instance?.UnregisterModifierSource(_perkSource);
+        VisibilityChanged -= OnVisibilityChanged;
+        if (CharacterSheetManager.Instance != null)
+        {
+            CharacterSheetManager.Instance.Changed -= RefreshNodeVisuals;
+            CharacterSheetManager.Instance.UnregisterModifierSource(_perkSource);
+        }
+    }
+
+    private void OnVisibilityChanged()
+    {
+        if (IsVisibleInTree())
+            RefreshNodeVisuals();
     }
 
     private void LoadTree(string path)
@@ -289,8 +305,13 @@ public partial class ProgressionTreeController : AeroCyberPanel
         }
 
         _perkSource.AddPerk(def.UnlockTag, mods);
-        CharacterSheetManager.Instance?.RegisterModifierSource(_perkSource);
-        CharacterSheetManager.Instance?.AddStoryTag(def.UnlockTag);
+        if (sheet != null)
+        {
+            sheet.RegisterModifierSource(_perkSource);
+            sheet.AddStoryTag(def.UnlockTag);
+            sheet.Rebuild();
+            sheet.LogProgressionSnapshot($"Unlock:{id}");
+        }
 
         if (!string.IsNullOrEmpty(def.UnlockTag))
         {
@@ -311,7 +332,7 @@ public partial class ProgressionTreeController : AeroCyberPanel
         _canvas.QueueRedraw();
     }
 
-    private void RefreshNodeVisuals()
+    public void RefreshNodeVisuals()
     {
         var sheet = CharacterSheetManager.Instance;
         if (_detailLabel != null && sheet != null)

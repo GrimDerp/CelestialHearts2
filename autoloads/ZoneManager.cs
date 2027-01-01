@@ -230,32 +230,111 @@ public partial class ZoneManager : Node3D
 		};
 	}
 
+	private static readonly string[] BiomeKinds = { "lunar", "solar", "void", "terra", "astral" };
+
+	/// <summary>
+	/// Deterministically populates 3–6 well-spaced forward exits on a zone from its DerivedTerrainSeed.
+	/// </summary>
+	public void EnsureZoneExits(Zone zone)
+	{
+		if (zone == null || zone.Exits.Count > 0)
+			return;
+
+		int s = Math.Abs(zone.DerivedTerrainSeed ^ (zone.Seed * 17));
+		int count = 3 + (Math.Abs(zone.Seed) % 4); // 3..6 forward exits (min 1 guaranteed)
+		float baseAngle = (s % 360) * Mathf.Pi / 180.0f;
+		float stepAngle = Mathf.Tau / count;
+
+		for (int i = 0; i < count; i++)
+		{
+			int h = Math.Abs(TracerySeedRegistry.Derive(zone.DerivedTerrainSeed, $"exit:{zone.Id}:{i}"));
+			float jitter = ((h % 100) / 100f - 0.5f) * (stepAngle * 0.35f);
+			float angle = baseAngle + i * stepAngle + jitter;
+			float dist = 95f + (h % 41); // 95m..135m
+			string biome = BiomeKinds[(h >> 4) % BiomeKinds.Length];
+			string label = $"{char.ToUpperInvariant(biome[0])}{biome.Substring(1)} Gate {i + 1}";
+			zone.Exits.Add(new ZoneExitSpec(
+				ExitId: $"{zone.Id}_exit_{i}",
+				Label: label,
+				BiomeKind: biome,
+				AngleRad: angle,
+				DistanceM: dist));
+		}
+	}
+
+	/// <summary>
+	/// Resolves an existing linked target Zone for an exit or creates and links a new one.
+	/// Guarantees revisiting the same exit returns to the same destination Zone.
+	/// </summary>
+	public Zone ResolveOrCreateExitTarget(Zone fromZone, ZoneExitSpec exit, List<string>? derivedTags = null)
+	{
+		if (!string.IsNullOrEmpty(exit.TargetZoneId))
+		{
+			var existing = _allZones.FirstOrDefault(z => z.Id == exit.TargetZoneId);
+			if (existing != null)
+			{
+				CurrentZone = existing;
+				return existing;
+			}
+		}
+
+		float dx = Mathf.Cos(exit.AngleRad) * exit.DistanceM;
+		float dz = Mathf.Sin(exit.AngleRad) * exit.DistanceM;
+		string kind = string.IsNullOrWhiteSpace(exit.BiomeKind) ? "astral" : exit.BiomeKind;
+		var nextZone = GenerateNextZone(kind, dx, 0f, dz);
+		if (derivedTags != null && derivedTags.Count > 0)
+		{
+			nextZone.Description = $"{nextZone.Description} [{string.Join(", ", derivedTags)}]";
+			foreach (var t in derivedTags)
+				if (!nextZone.Tags.Contains(t))
+					nextZone.Tags.Add(t);
+		}
+		EnsureZoneExits(nextZone);
+
+		int idx = fromZone.Exits.FindIndex(e => e.ExitId == exit.ExitId);
+		if (idx >= 0)
+			fromZone.Exits[idx] = exit with { TargetZoneId = nextZone.Id };
+
+		return nextZone;
+	}
+
 	/// <summary>
 	/// Generates a new zone based on the current position and Tracery-driven growth.
 	/// </summary>
 	public Zone GenerateNextZone(string kind, float directionX, float directionY, float directionZ)
 	{
-		// Simplified logic: In full implementation, this would use Tracery storyGrowth 
-		// to determine the next zone's name and unique properties.
-		// Derive the next zone's seed from Tracery — stable and well-spread, no modulo roulette.
 		int newSeed = TracerySeedRegistry.Derive(WorldSeed, "zone:" + _allZones.Count);
+		string normKind = string.IsNullOrWhiteSpace(kind) ? "astral" : kind.Trim().ToLowerInvariant();
+		string prettyKind = $"{char.ToUpperInvariant(normKind[0])}{normKind.Substring(1)}";
 		var newZone = new Zone(
-			$"zone_{_allZones.Count}", 
-			$"New {kind} Region", 
-			newSeed, 
-			CurrentZone.X + directionX, 
-			CurrentZone.Y + directionY, 
+			$"zone_{_allZones.Count}",
+			$"{prettyKind} Sector {_allZones.Count}",
+			newSeed,
+			CurrentZone.X + directionX,
+			CurrentZone.Y + directionY,
 			CurrentZone.Z + directionZ
 		);
 
-		// Apply a specific Flux ability based on kind
-		switch (kind.ToLower())
+		switch (normKind)
 		{
-			case "lunar": newZone.PrimaryTag = new NarrativeTag("moon_tag", "Lunar Reach", "A moon-lit expanse.", "LunarFlux", "lunar"); break;
-			case "solar": newZone.PrimaryTag = new NarrativeTag("sun_tag", "Solar Crest", "Bathed in eternal light.", "SolarFlux", "solar"); break;
-			default: newZone.PrimaryTag = new NarrativeTag("void_tag", "Void Reach", "The great expanse.", "VoidFlux", "void"); break;
+			case "lunar":
+				newZone.PrimaryTag = new NarrativeTag("moon_tag", "Lunar Reach", "A moon-lit expanse.", "LunarFlux", "lunar");
+				break;
+			case "solar":
+				newZone.PrimaryTag = new NarrativeTag("sun_tag", "Solar Crest", "Bathed in eternal light.", "SolarFlux", "solar");
+				break;
+			case "terra":
+				newZone.PrimaryTag = new NarrativeTag("terra_tag", "Verdant Basin", "Wild stone and deep root networks.", "TerraFlux", "terra");
+				break;
+			case "astral":
+				newZone.PrimaryTag = new NarrativeTag("astral_tag", "Astral Spire", "Starlit currents drift between monoliths.", "AstralFlux", "astral");
+				break;
+			default:
+				newZone.PrimaryTag = new NarrativeTag("void_tag", "Void Reach", "The great expanse.", "VoidFlux", "void");
+				break;
 		}
 
+		EnsureZoneExits(newZone);
 		_allZones.Add(newZone);
 		CurrentZone = newZone;
 		return newZone;

@@ -180,7 +180,10 @@ public partial class SpitefulCartographer : Node3D
         if (!ContourExtrusionForge.IsActiveForCell(hitCellX, hitCellZ, _lastCenterCell.X, _lastCenterCell.Y))
             return;
 
-        SpawnDebrisBurst(hit.Point, hit.Normal, palette.Colors.Length > 5 ? palette.Colors[5] : Colors.Gray, 2);
+        Color terrainDebrisColor = palette.Colors.Length > 5 ? palette.Colors[5] : Colors.Gray;
+        SpawnDebrisBurst(hit.Point, hit.Normal, terrainDebrisColor, 2);
+        HitVfxSystem.Instance?.SpawnNumber(hit.Point, $"+{Mathf.Max(1, (int)(hit.Config.MiningPower * 10f))}", HitPopupKind.Mining);
+        HitVfxSystem.Instance?.SpawnHitSparks(hit.Point, hit.Normal, terrainDebrisColor, count: 5, heavy: false);
     }
 
     private void SpawnDebrisBurst(Vector3 worldPos, Vector3 normal, Color color, int count)
@@ -393,6 +396,13 @@ public partial class SpitefulCartographer : Node3D
         _zoneSeed = zone.DerivedPaletteSeed;
         _terrainBaseSeed = zone.DerivedTerrainSeed;
 
+        var visualCtx = BuildTerrainVisualContext(zone, out var visualTags);
+        float visualGridRes = PainterAdeptRydia.ResolveTagDrivenGridRes(visualTags);
+        Vector3 visualTagWeights = PainterAdeptRydia.ComputeTagWeights(visualCtx, out _);
+        string resolvedTheme = PixelPaletteForge.ResolveThemeTag(visualCtx);
+        string biomeId = zone.PrimaryTag?.FluxAbilityName ?? zone.PrimaryTag?.TagId ?? "none";
+        GD.Print($"[ZoneVisuals] zone={zone.Id} biome={biomeId} theme={resolvedTheme} seed={zone.DerivedPaletteSeed} gridRes={visualGridRes} tagWeights={visualTagWeights} tags=[{string.Join(", ", visualTags)}]");
+
         float chunkWorldSize = ChunkGridSize * ChunkCellSize;
         if (ZoneManager.AetherWeave != null)
         {
@@ -423,6 +433,44 @@ public partial class SpitefulCartographer : Node3D
         RefreshPocketsForActiveChunks();
     }
 
+    private ZoneVisualContext BuildTerrainVisualContext(CelestialHearts2.Systems.Zones.Zone zone, out List<string> terrainTags)
+    {
+        terrainTags = new List<string>();
+        // Put explicit biome identity first so PixelPaletteForge honors it before GM modifiers.
+        if (!string.IsNullOrWhiteSpace(zone?.PrimaryTag?.TagId))
+            terrainTags.Add(zone.PrimaryTag.TagId);
+        if (!string.IsNullOrWhiteSpace(zone?.PrimaryTag?.FluxAbilityName))
+            terrainTags.Add(zone.PrimaryTag.FluxAbilityName);
+        if (zone?.Tags != null)
+        {
+            foreach (var t in zone.Tags)
+                if (!string.IsNullOrWhiteSpace(t) && !terrainTags.Contains(t))
+                    terrainTags.Add(t);
+        }
+        if (WorldBlackboard.Instance != null)
+        {
+            foreach (var kvp in WorldBlackboard.Instance.Flags)
+            {
+                if (kvp.Key.StartsWith("zone.", System.StringComparison.OrdinalIgnoreCase) ||
+                    kvp.Key.StartsWith("perk:", System.StringComparison.OrdinalIgnoreCase) ||
+                    kvp.Key.StartsWith("gm.tag.", System.StringComparison.OrdinalIgnoreCase) ||
+                    kvp.Key.StartsWith("quest:", System.StringComparison.OrdinalIgnoreCase) ||
+                    kvp.Key.StartsWith("anomaly", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    if (!terrainTags.Contains(kvp.Key))
+                        terrainTags.Add(kvp.Key);
+                }
+            }
+        }
+        return new ZoneVisualContext
+        {
+            Seed = zone != null ? zone.DerivedPaletteSeed : _zoneSeed,
+            ZoneId = zone?.Id ?? "origin_planet",
+            AetherTags = terrainTags,
+            TraceryDescriptors = !string.IsNullOrEmpty(zone?.Description) ? new[] { zone.Description } : System.Array.Empty<string>()
+        };
+    }
+
     public void SpawnChunk(Vector2I cell, LithoForgeBasalt.ChunkData data)
     {
         if (_activeChunks.ContainsKey(cell))
@@ -434,33 +482,8 @@ public partial class SpitefulCartographer : Node3D
         pair.Mesh.Visible = true; // Ensure recycled mesh is visible
 
         var _zone = ZoneManager.Instance.CurrentZone;
-        // WHAT: Always assign the main terrain mesh (data.Mesh) to the chunk's MeshInstance3D.
-        // WHY: Previously, if data.EntranceHoleMesh was non-null it replaced data.Mesh completely,
-        //      discarding all surrounding terrain geometry and rendering only the hole quads.
-        // HOW: Bind data.Mesh directly and apply the biome shader material.
         pair.Mesh.Mesh = data.Mesh;
-        var terrainTags = new List<string>();
-        if (_zone?.PrimaryTag?.TagId != null) terrainTags.Add(_zone.PrimaryTag.TagId);
-        if (_zone?.PrimaryTag?.FluxAbilityName != null) terrainTags.Add(_zone.PrimaryTag.FluxAbilityName);
-        if (WorldBlackboard.Instance != null)
-        {
-            foreach (var kvp in WorldBlackboard.Instance.Flags)
-            {
-                if (kvp.Key.StartsWith("zone.", System.StringComparison.OrdinalIgnoreCase) ||
-                    kvp.Key.StartsWith("perk:", System.StringComparison.OrdinalIgnoreCase) ||
-                    kvp.Key.StartsWith("gm.tag.", System.StringComparison.OrdinalIgnoreCase))
-                {
-                    terrainTags.Add(kvp.Key);
-                }
-            }
-        }
-        var terrainCtx = new ZoneVisualContext
-        {
-            Seed = _zone != null ? _zone.DerivedPaletteSeed : _zoneSeed,
-            ZoneId = _zone?.Id ?? "origin_planet",
-            AetherTags = terrainTags,
-            TraceryDescriptors = !string.IsNullOrEmpty(_zone?.Description) ? new[] { _zone.Description } : System.Array.Empty<string>()
-        };
+        var terrainCtx = BuildTerrainVisualContext(_zone, out var terrainTags);
         // Dynamically choose 4x4 retro vs 8x8 indexed voxel studio based on active Tracery, GM, and AetherWeave tags.
         float gridRes = PainterAdeptRydia.ResolveTagDrivenGridRes(terrainTags);
         var terrainMat = PainterAdeptRydia.CreateVoxelSurfaceMaterial(
@@ -474,12 +497,23 @@ public partial class SpitefulCartographer : Node3D
             terrainMat.SetShaderParameter("grid_res", gridRes);
             terrainMat.SetShaderParameter("animate_row7", true);
             terrainMat.SetShaderParameter("invert_wake_blend", true);
-            // Use structured height/slope strata bands (1) or ruin/brick SDFs (2) instead of random confetti hash (0).
-            bool hasStructTag = terrainTags.Exists(t =>
-                t.Contains("ruin", System.StringComparison.OrdinalIgnoreCase) ||
-                t.Contains("temple", System.StringComparison.OrdinalIgnoreCase) ||
-                t.Contains("brick", System.StringComparison.OrdinalIgnoreCase));
-            terrainMat.SetShaderParameter("layout_mode", hasStructTag ? 2 : 1);
+            // Keep global wake blend at 0 on terrain chunks so multi-color trails, contours, and
+            // marching squares remain visible everywhere outside the player's proximity wake!
+            terrainMat.SetShaderParameter("flipbook_blend", 0.0f);
+            // Always bind fresh baked noise_tex and tile_index_tex for this zone seed.
+            string zoneId = _zone?.Id ?? "origin_planet";
+            terrainMat.SetShaderParameter("noise_tex", PixelTileRecipeForge.GetOrBakeNoiseTex(_terrainBaseSeed, zoneId));
+            terrainMat.SetShaderParameter("tile_index_tex", PixelTileRecipeForge.GetOrBakeTileIndexTex(_terrainBaseSeed, zoneId));
+            // Enable slow marching-squares contour morphing driven by Tracery, AetherWeave, and GM tags.
+            Vector3 tagWeights = PainterAdeptRydia.ComputeTagWeights(terrainCtx, out int motifSeed);
+            terrainMat.SetShaderParameter("enable_marching_squares", true);
+            terrainMat.SetShaderParameter("tag_weights", tagWeights);
+            terrainMat.SetShaderParameter("tag_motif_seed", motifSeed);
+            terrainMat.SetShaderParameter("tag_pattern_mix", 0.72f);
+            terrainMat.SetShaderParameter("ms_cell_scale", gridRes >= 8.0f ? 0.20f : 0.28f);
+            // Keep layout_mode = 1 (marching-squares contours & trails) on terrain chunks so GM tags
+            // like "ruin_rich" never collapse the whole world into repeating brick SDFs (mode 2).
+            terrainMat.SetShaderParameter("layout_mode", 1);
             // Drive the near-player obsidian wake accent from the active ship hull / StarShipAI flux tag.
             string activeFlux = WorldBlackboard.Instance?.GetFlag("ship.flux", "LunarFlux") ?? "LunarFlux";
             Color shipAccent = StarShipEvolutionDriver.ResolveFluxAccent(activeFlux);
